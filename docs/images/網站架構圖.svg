@@ -1,0 +1,141 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg viewBox="0 0 1056 668" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="venue-sitemap-title venue-sitemap-desc" id="_-root">
+        <title id="venue-sitemap-title">場地預約平台 網站架構</title>
+        <desc id="venue-sitemap-desc">從首頁經 LINE 登入，依查詢、寫入、修改資料庫分類列出 MVP 的功能，管理員專用的接在管理員底下。</desc>
+        <defs>
+      <style>#_-root { --color-paper:   #f5f5f5;
+      --color-ink:     #2d3142;
+      --color-muted:   #4f5d75;
+      --color-accent:  #bf4520;
+      --font-sans:     'Geist', 'Noto Sans TC', 'Microsoft JhengHei', system-ui, sans-serif;
+      --font-serif:    'Instrument Serif', 'Noto Serif TC', serif;
+      --font-mono:     'Geist Mono', ui-monospace, monospace; }
+      #_-root { font-family: var(--font-sans); color: var(--color-ink); }
+      #_-root .diagram-container { width: 100%; overflow-x: auto; }
+      @media print {
+#_-root .diagram-container { overflow-x: visible; }
+}</style>
+          <pattern id="_-dots" width="22" height="22" patternUnits="userSpaceOnUse">
+            <circle cx="1" cy="1" r="0.9" fill="#2d3142" fill-opacity="0.10"/>
+          </pattern>
+        </defs>
+
+        <rect width="100%" height="100%" fill="#f5f5f5"/>
+        <rect width="100%" height="100%" fill="url(#_-dots)" opacity="0.55"/>
+
+        <line x1="816" y1="320" x2="816" y2="400" stroke="#4f5d75" stroke-width="1"/>
+        <line x1="672" y1="400" x2="960" y2="400" stroke="#4f5d75" stroke-width="1"/>
+        <line x1="672" y1="400" x2="672" y2="424" stroke="#4f5d75" stroke-width="1"/>
+        <line x1="816" y1="400" x2="816" y2="424" stroke="#4f5d75" stroke-width="1"/>
+        <line x1="960" y1="400" x2="960" y2="424" stroke="#4f5d75" stroke-width="1"/>
+        <line x1="456" y1="80" x2="456" y2="112" stroke="#4f5d75" stroke-width="1"/>
+        <line x1="456" y1="152" x2="456" y2="184" stroke="#4f5d75" stroke-width="1"/>
+        <line x1="520" y1="204" x2="568" y2="204" stroke="#4f5d75" stroke-width="1"/>
+        <line x1="456" y1="224" x2="456" y2="256" stroke="#4f5d75" stroke-width="1"/>
+        <line x1="96" y1="256" x2="816" y2="256" stroke="#4f5d75" stroke-width="1"/>
+        <line x1="96" y1="256" x2="96" y2="280" stroke="#4f5d75" stroke-width="1"/>
+        <line x1="240" y1="256" x2="240" y2="280" stroke="#4f5d75" stroke-width="1"/>
+        <line x1="384" y1="256" x2="384" y2="280" stroke="#4f5d75" stroke-width="1"/>
+        <line x1="528" y1="256" x2="528" y2="280" stroke="#4f5d75" stroke-width="1"/>
+        <line x1="672" y1="256" x2="672" y2="280" stroke="#4f5d75" stroke-width="1"/>
+        <line x1="816" y1="256" x2="816" y2="280" stroke="#4f5d75" stroke-width="1"/>
+        <rect x="32" y="280" width="128" height="184" rx="6" fill="#ffffff"/>
+        <rect x="32" y="280" width="128" height="32" rx="6" fill="#d5e8d4"/>
+        <rect x="32" y="296" width="128" height="16" fill="#d5e8d4"/>
+        <line x1="32" y1="312" x2="160" y2="312" stroke="#82b366" stroke-width="0.8"/>
+        <rect x="32" y="280" width="128" height="184" rx="6" fill="none" stroke="#82b366" stroke-width="1"/>
+        <text x="96" y="301" fill="#2d3142" font-size="12" font-weight="600" font-family="'Geist', 'Noto Sans TC', 'Microsoft JhengHei', sans-serif" text-anchor="middle">預約查詢</text>
+        <text x="46" y="329" fill="#2d3142" font-size="12" font-weight="400" font-family="'Geist', 'Noto Sans TC', 'Microsoft JhengHei', sans-serif" text-anchor="start">我的預約</text>
+        <text x="46" y="353" fill="#2d3142" font-size="12" font-weight="400" font-family="'Geist', 'Noto Sans TC', 'Microsoft JhengHei', sans-serif" text-anchor="start">預約明細</text>
+        <text x="46" y="377" fill="#2d3142" font-size="12" font-weight="400" font-family="'Geist', 'Noto Sans TC', 'Microsoft JhengHei', sans-serif" text-anchor="start">付款結果</text>
+        <text x="46" y="401" fill="#2d3142" font-size="12" font-weight="400" font-family="'Geist', 'Noto Sans TC', 'Microsoft JhengHei', sans-serif" text-anchor="start">付款收據</text>
+        <text x="46" y="425" fill="#2d3142" font-size="12" font-weight="400" font-family="'Geist', 'Noto Sans TC', 'Microsoft JhengHei', sans-serif" text-anchor="start">退款結果</text>
+        <text x="46" y="449" fill="#2d3142" font-size="12" font-weight="400" font-family="'Geist', 'Noto Sans TC', 'Microsoft JhengHei', sans-serif" text-anchor="start">退款收據</text>
+        <rect x="176" y="280" width="128" height="64" rx="6" fill="#ffffff"/>
+        <rect x="176" y="280" width="128" height="32" rx="6" fill="#d5e8d4"/>
+        <rect x="176" y="296" width="128" height="16" fill="#d5e8d4"/>
+        <line x1="176" y1="312" x2="304" y2="312" stroke="#82b366" stroke-width="0.8"/>
+        <rect x="176" y="280" width="128" height="64" rx="6" fill="none" stroke="#82b366" stroke-width="1"/>
+        <text x="240" y="301" fill="#2d3142" font-size="12" font-weight="600" font-family="'Geist', 'Noto Sans TC', 'Microsoft JhengHei', sans-serif" text-anchor="middle">個人資料查詢</text>
+        <text x="190" y="329" fill="#2d3142" font-size="12" font-weight="400" font-family="'Geist', 'Noto Sans TC', 'Microsoft JhengHei', sans-serif" text-anchor="start">基本資料</text>
+        <rect x="320" y="280" width="128" height="88" rx="6" fill="#ffffff"/>
+        <rect x="320" y="280" width="128" height="32" rx="6" fill="#fff2cc"/>
+        <rect x="320" y="296" width="128" height="16" fill="#fff2cc"/>
+        <line x1="320" y1="312" x2="448" y2="312" stroke="#d6b656" stroke-width="0.8"/>
+        <rect x="320" y="280" width="128" height="88" rx="6" fill="none" stroke="#d6b656" stroke-width="1"/>
+        <text x="384" y="301" fill="#2d3142" font-size="12" font-weight="600" font-family="'Geist', 'Noto Sans TC', 'Microsoft JhengHei', sans-serif" text-anchor="middle">預約與付款</text>
+        <text x="334" y="329" fill="#2d3142" font-size="12" font-weight="400" font-family="'Geist', 'Noto Sans TC', 'Microsoft JhengHei', sans-serif" text-anchor="start">確認預約</text>
+        <text x="334" y="353" fill="#2d3142" font-size="12" font-weight="400" font-family="'Geist', 'Noto Sans TC', 'Microsoft JhengHei', sans-serif" text-anchor="start">線上付款</text>
+        <rect x="464" y="280" width="128" height="88" rx="6" fill="#ffffff"/>
+        <rect x="464" y="280" width="128" height="32" rx="6" fill="#f8cecc"/>
+        <rect x="464" y="296" width="128" height="16" fill="#f8cecc"/>
+        <line x1="464" y1="312" x2="592" y2="312" stroke="#b85450" stroke-width="0.8"/>
+        <rect x="464" y="280" width="128" height="88" rx="6" fill="none" stroke="#b85450" stroke-width="1"/>
+        <text x="528" y="301" fill="#2d3142" font-size="12" font-weight="600" font-family="'Geist', 'Noto Sans TC', 'Microsoft JhengHei', sans-serif" text-anchor="middle">預約修改</text>
+        <text x="478" y="329" fill="#2d3142" font-size="12" font-weight="400" font-family="'Geist', 'Noto Sans TC', 'Microsoft JhengHei', sans-serif" text-anchor="start">取消預約</text>
+        <text x="478" y="353" fill="#2d3142" font-size="12" font-weight="400" font-family="'Geist', 'Noto Sans TC', 'Microsoft JhengHei', sans-serif" text-anchor="start">填寫退款帳戶</text>
+        <rect x="608" y="280" width="128" height="88" rx="6" fill="#ffffff"/>
+        <rect x="608" y="280" width="128" height="32" rx="6" fill="#f8cecc"/>
+        <rect x="608" y="296" width="128" height="16" fill="#f8cecc"/>
+        <line x1="608" y1="312" x2="736" y2="312" stroke="#b85450" stroke-width="0.8"/>
+        <rect x="608" y="280" width="128" height="88" rx="6" fill="none" stroke="#b85450" stroke-width="1"/>
+        <text x="672" y="301" fill="#2d3142" font-size="12" font-weight="600" font-family="'Geist', 'Noto Sans TC', 'Microsoft JhengHei', sans-serif" text-anchor="middle">個人資料修改</text>
+        <text x="622" y="329" fill="#2d3142" font-size="12" font-weight="400" font-family="'Geist', 'Noto Sans TC', 'Microsoft JhengHei', sans-serif" text-anchor="start">修改基本資料</text>
+        <text x="622" y="353" fill="#2d3142" font-size="12" font-weight="400" font-family="'Geist', 'Noto Sans TC', 'Microsoft JhengHei', sans-serif" text-anchor="start">刪除帳號</text>
+        <rect x="752" y="280" width="128" height="40" rx="6" fill="#eceef2" stroke="#4f5d75" stroke-width="1"/>
+        <text x="816" y="304" fill="#2d3142" font-size="12" font-weight="600" font-family="'Geist', 'Noto Sans TC', 'Microsoft JhengHei', sans-serif" text-anchor="middle">管理員</text>
+        <rect x="608" y="424" width="128" height="184" rx="6" fill="#ffffff"/>
+        <rect x="608" y="424" width="128" height="32" rx="6" fill="#d5e8d4"/>
+        <rect x="608" y="440" width="128" height="16" fill="#d5e8d4"/>
+        <line x1="608" y1="456" x2="736" y2="456" stroke="#82b366" stroke-width="0.8"/>
+        <rect x="608" y="424" width="128" height="184" rx="6" fill="none" stroke="#82b366" stroke-width="1"/>
+        <text x="672" y="445" fill="#2d3142" font-size="12" font-weight="600" font-family="'Geist', 'Noto Sans TC', 'Microsoft JhengHei', sans-serif" text-anchor="middle">資料查詢</text>
+        <text x="622" y="473" fill="#2d3142" font-size="12" font-weight="400" font-family="'Geist', 'Noto Sans TC', 'Microsoft JhengHei', sans-serif" text-anchor="start">預約總覽</text>
+        <text x="622" y="497" fill="#2d3142" font-size="12" font-weight="400" font-family="'Geist', 'Noto Sans TC', 'Microsoft JhengHei', sans-serif" text-anchor="start">付款記錄</text>
+        <text x="622" y="521" fill="#2d3142" font-size="12" font-weight="400" font-family="'Geist', 'Noto Sans TC', 'Microsoft JhengHei', sans-serif" text-anchor="start">會員查詢</text>
+        <text x="622" y="545" fill="#2d3142" font-size="12" font-weight="400" font-family="'Geist', 'Noto Sans TC', 'Microsoft JhengHei', sans-serif" text-anchor="start">報表</text>
+        <text x="622" y="569" fill="#2d3142" font-size="12" font-weight="400" font-family="'Geist', 'Noto Sans TC', 'Microsoft JhengHei', sans-serif" text-anchor="start">操作紀錄</text>
+        <text x="622" y="593" fill="#2d3142" font-size="12" font-weight="400" font-family="'Geist', 'Noto Sans TC', 'Microsoft JhengHei', sans-serif" text-anchor="start">退款記錄</text>
+        <rect x="752" y="424" width="128" height="112" rx="6" fill="#ffffff"/>
+        <rect x="752" y="424" width="128" height="32" rx="6" fill="#fff2cc"/>
+        <rect x="752" y="440" width="128" height="16" fill="#fff2cc"/>
+        <line x1="752" y1="456" x2="880" y2="456" stroke="#d6b656" stroke-width="0.8"/>
+        <rect x="752" y="424" width="128" height="112" rx="6" fill="none" stroke="#d6b656" stroke-width="1"/>
+        <text x="816" y="445" fill="#2d3142" font-size="12" font-weight="600" font-family="'Geist', 'Noto Sans TC', 'Microsoft JhengHei', sans-serif" text-anchor="middle">資料新增</text>
+        <text x="766" y="473" fill="#2d3142" font-size="12" font-weight="400" font-family="'Geist', 'Noto Sans TC', 'Microsoft JhengHei', sans-serif" text-anchor="start">新增場地</text>
+        <text x="766" y="497" fill="#2d3142" font-size="12" font-weight="400" font-family="'Geist', 'Noto Sans TC', 'Microsoft JhengHei', sans-serif" text-anchor="start">暫停開放</text>
+        <text x="766" y="521" fill="#2d3142" font-size="12" font-weight="400" font-family="'Geist', 'Noto Sans TC', 'Microsoft JhengHei', sans-serif" text-anchor="start">發布公告</text>
+        <rect x="896" y="424" width="128" height="160" rx="6" fill="#ffffff"/>
+        <rect x="896" y="424" width="128" height="32" rx="6" fill="#f8cecc"/>
+        <rect x="896" y="440" width="128" height="16" fill="#f8cecc"/>
+        <line x1="896" y1="456" x2="1024" y2="456" stroke="#b85450" stroke-width="0.8"/>
+        <rect x="896" y="424" width="128" height="160" rx="6" fill="none" stroke="#b85450" stroke-width="1"/>
+        <text x="960" y="445" fill="#2d3142" font-size="12" font-weight="600" font-family="'Geist', 'Noto Sans TC', 'Microsoft JhengHei', sans-serif" text-anchor="middle">資料修改</text>
+        <text x="910" y="473" fill="#2d3142" font-size="12" font-weight="400" font-family="'Geist', 'Noto Sans TC', 'Microsoft JhengHei', sans-serif" text-anchor="start">場地設定</text>
+        <text x="910" y="497" fill="#2d3142" font-size="12" font-weight="400" font-family="'Geist', 'Noto Sans TC', 'Microsoft JhengHei', sans-serif" text-anchor="start">停權／解除停權</text>
+        <text x="910" y="521" fill="#2d3142" font-size="12" font-weight="400" font-family="'Geist', 'Noto Sans TC', 'Microsoft JhengHei', sans-serif" text-anchor="start">提前解除禁約</text>
+        <text x="910" y="545" fill="#2d3142" font-size="12" font-weight="400" font-family="'Geist', 'Noto Sans TC', 'Microsoft JhengHei', sans-serif" text-anchor="start">修改／刪除公告</text>
+        <text x="910" y="569" fill="#2d3142" font-size="12" font-weight="400" font-family="'Geist', 'Noto Sans TC', 'Microsoft JhengHei', sans-serif" text-anchor="start">重新備份</text>
+        <rect x="392" y="40" width="128" height="40" rx="6" fill="#dae8fc" stroke="#6c8ebf" stroke-width="1"/>
+        <text x="456" y="64" fill="#2d3142" font-size="12" font-weight="600" font-family="'Geist', 'Noto Sans TC', 'Microsoft JhengHei', sans-serif" text-anchor="middle">首頁</text>
+        <rect x="392" y="112" width="128" height="40" rx="6" fill="#dae8fc" stroke="#6c8ebf" stroke-width="1"/>
+        <text x="456" y="136" fill="#2d3142" font-size="12" font-weight="600" font-family="'Geist', 'Noto Sans TC', 'Microsoft JhengHei', sans-serif" text-anchor="middle">場地詳細頁</text>
+        <rect x="392" y="184" width="128" height="40" rx="6" fill="#eceef2" stroke="#4f5d75" stroke-width="1"/>
+        <text x="456" y="208" fill="#2d3142" font-size="12" font-weight="600" font-family="'Geist', 'Noto Sans TC', 'Microsoft JhengHei', sans-serif" text-anchor="middle">LINE 登入</text>
+        <rect x="568" y="184" width="128" height="40" rx="6" fill="#e1d5e7" stroke="#9673a6" stroke-width="1"/>
+        <text x="632" y="208" fill="#2d3142" font-size="12" font-weight="600" font-family="'Geist', 'Noto Sans TC', 'Microsoft JhengHei', sans-serif" text-anchor="middle">帳號註冊</text>
+        <line x1="32" y1="612" x2="1024" y2="612" stroke="#2d3142" stroke-width="0.8" stroke-opacity="0.10"/>
+        <text x="32" y="628" fill="#4f5d75" font-size="8" font-family="'Geist Mono', monospace" letter-spacing="0.18em">LEGEND</text>
+        <rect x="32" y="640" width="14" height="10" rx="2" fill="#dae8fc" stroke="#6c8ebf" stroke-width="1"/>
+        <text x="52" y="649" fill="#4f5d75" font-size="12" font-weight="500" font-family="'Geist', 'Noto Sans TC', 'Microsoft JhengHei', sans-serif" text-anchor="start">不用登入</text>
+        <rect x="148" y="640" width="14" height="10" rx="2" fill="#eceef2" stroke="#4f5d75" stroke-width="1"/>
+        <text x="168" y="649" fill="#4f5d75" font-size="12" font-weight="500" font-family="'Geist', 'Noto Sans TC', 'Microsoft JhengHei', sans-serif" text-anchor="start">入口</text>
+        <rect x="240" y="640" width="14" height="10" rx="2" fill="#e1d5e7" stroke="#9673a6" stroke-width="1"/>
+        <text x="260" y="649" fill="#4f5d75" font-size="12" font-weight="500" font-family="'Geist', 'Noto Sans TC', 'Microsoft JhengHei', sans-serif" text-anchor="start">帳號註冊</text>
+        <rect x="356" y="640" width="14" height="10" rx="2" fill="#d5e8d4" stroke="#82b366" stroke-width="1"/>
+        <text x="376" y="649" fill="#4f5d75" font-size="12" font-weight="500" font-family="'Geist', 'Noto Sans TC', 'Microsoft JhengHei', sans-serif" text-anchor="start">查詢</text>
+        <rect x="448" y="640" width="14" height="10" rx="2" fill="#fff2cc" stroke="#d6b656" stroke-width="1"/>
+        <text x="468" y="649" fill="#4f5d75" font-size="12" font-weight="500" font-family="'Geist', 'Noto Sans TC', 'Microsoft JhengHei', sans-serif" text-anchor="start">寫入資料庫</text>
+        <rect x="576" y="640" width="14" height="10" rx="2" fill="#f8cecc" stroke="#b85450" stroke-width="1"/>
+        <text x="596" y="649" fill="#4f5d75" font-size="12" font-weight="500" font-family="'Geist', 'Noto Sans TC', 'Microsoft JhengHei', sans-serif" text-anchor="start">修改資料庫</text>
+      </svg>

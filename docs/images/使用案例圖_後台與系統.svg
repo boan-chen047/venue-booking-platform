@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1060" height="640" viewBox="0 0 1060 640"><defs><marker id="open" markerWidth="12" markerHeight="10" refX="11" refY="5" orient="auto"><path d="M0,0 L11,5 L0,10" fill="none" stroke="#444"/></marker><marker id="tri" markerWidth="16" markerHeight="14" refX="15" refY="7" orient="auto"><path d="M0,0 L15,7 L0,14 z" fill="#fff" stroke="#444"/></marker></defs><rect width="100%" height="100%" fill="#fff"/><rect x="220" y="20" width="620" height="600" fill="none" stroke="#555" stroke-width="1.5"/>
+<text x="530.0" y="44" font-size="15" text-anchor="middle" fill="#222" font-family="Microsoft JhengHei, Noto Sans TC, sans-serif" font-weight="bold">場地預約平台（後台與系統）</text>
+<ellipse cx="400" cy="90" rx="50.0" ry="20" fill="#fff8e1" stroke="#b8860b" stroke-width="1.3"/>
+<text x="400" y="95" font-size="14" text-anchor="middle" fill="#222" font-family="Microsoft JhengHei, Noto Sans TC, sans-serif" >場地設定</text>
+<ellipse cx="400" cy="148" rx="50.0" ry="20" fill="#fff8e1" stroke="#b8860b" stroke-width="1.3"/>
+<text x="400" y="153" font-size="14" text-anchor="middle" fill="#222" font-family="Microsoft JhengHei, Noto Sans TC, sans-serif" >暫停開放</text>
+<ellipse cx="400" cy="206" rx="50.0" ry="20" fill="#fff8e1" stroke="#b8860b" stroke-width="1.3"/>
+<text x="400" y="211" font-size="14" text-anchor="middle" fill="#222" font-family="Microsoft JhengHei, Noto Sans TC, sans-serif" >預約總覽</text>
+<ellipse cx="400" cy="264" rx="50.0" ry="20" fill="#fff8e1" stroke="#b8860b" stroke-width="1.3"/>
+<text x="400" y="269" font-size="14" text-anchor="middle" fill="#222" font-family="Microsoft JhengHei, Noto Sans TC, sans-serif" >付款記錄</text>
+<ellipse cx="400" cy="322" rx="50.0" ry="20" fill="#fff8e1" stroke="#b8860b" stroke-width="1.3"/>
+<text x="400" y="327" font-size="14" text-anchor="middle" fill="#222" font-family="Microsoft JhengHei, Noto Sans TC, sans-serif" >退款記錄</text>
+<ellipse cx="400" cy="380" rx="78.0" ry="20" fill="#fff8e1" stroke="#b8860b" stroke-width="1.3"/>
+<text x="400" y="385" font-size="14" text-anchor="middle" fill="#222" font-family="Microsoft JhengHei, Noto Sans TC, sans-serif" >營收與使用率報表</text>
+<ellipse cx="400" cy="438" rx="50.0" ry="20" fill="#fff8e1" stroke="#b8860b" stroke-width="1.3"/>
+<text x="400" y="443" font-size="14" text-anchor="middle" fill="#222" font-family="Microsoft JhengHei, Noto Sans TC, sans-serif" >會員管理</text>
+<ellipse cx="400" cy="496" rx="50.0" ry="20" fill="#fff8e1" stroke="#b8860b" stroke-width="1.3"/>
+<text x="400" y="501" font-size="14" text-anchor="middle" fill="#222" font-family="Microsoft JhengHei, Noto Sans TC, sans-serif" >發布公告</text>
+<ellipse cx="400" cy="554" rx="64.0" ry="20" fill="#fff8e1" stroke="#b8860b" stroke-width="1.3"/>
+<text x="400" y="559" font-size="14" text-anchor="middle" fill="#222" font-family="Microsoft JhengHei, Noto Sans TC, sans-serif" >查詢操作紀錄</text>
+<g stroke="#333" stroke-width="1.6" fill="none"><circle cx="100" cy="300" r="10" fill="#fff"/><line x1="100" y1="310" x2="100" y2="338"/><line x1="84" y1="320" x2="116" y2="320"/><line x1="100" y1="338" x2="87" y2="360"/><line x1="100" y1="338" x2="113" y2="360"/></g>
+<text x="100" y="380" font-size="14" text-anchor="middle" fill="#222" font-family="Microsoft JhengHei, Noto Sans TC, sans-serif" >管理者</text>
+<line x1="120" y1="322" x2="350.0" y2="90" stroke="#444" stroke-width="1.2"/>
+<line x1="120" y1="322" x2="350.0" y2="148" stroke="#444" stroke-width="1.2"/>
+<line x1="120" y1="322" x2="350.0" y2="206" stroke="#444" stroke-width="1.2"/>
+<line x1="120" y1="322" x2="350.0" y2="264" stroke="#444" stroke-width="1.2"/>
+<line x1="120" y1="322" x2="350.0" y2="322" stroke="#444" stroke-width="1.2"/>
+<line x1="120" y1="322" x2="322.0" y2="380" stroke="#444" stroke-width="1.2"/>
+<line x1="120" y1="322" x2="350.0" y2="438" stroke="#444" stroke-width="1.2"/>
+<line x1="120" y1="322" x2="350.0" y2="496" stroke="#444" stroke-width="1.2"/>
+<line x1="120" y1="322" x2="336.0" y2="554" stroke="#444" stroke-width="1.2"/>
+<ellipse cx="680" cy="150" rx="64.0" ry="20" fill="#fff8e1" stroke="#b8860b" stroke-width="1.3"/>
+<text x="680" y="155" font-size="14" text-anchor="middle" fill="#222" font-family="Microsoft JhengHei, Noto Sans TC, sans-serif" >付款逾時釋放</text>
+<ellipse cx="680" cy="250" rx="71.0" ry="20" fill="#fff8e1" stroke="#b8860b" stroke-width="1.3"/>
+<text x="680" y="255" font-size="14" text-anchor="middle" fill="#222" font-family="Microsoft JhengHei, Noto Sans TC, sans-serif" >未付款自動禁約</text>
+<ellipse cx="680" cy="380" rx="85.0" ry="20" fill="#fff8e1" stroke="#b8860b" stroke-width="1.3"/>
+<text x="680" y="385" font-size="14" text-anchor="middle" fill="#222" font-family="Microsoft JhengHei, Noto Sans TC, sans-serif" >前一天 21:00 提醒</text>
+<ellipse cx="680" cy="500" rx="78.0" ry="20" fill="#fff8e1" stroke="#b8860b" stroke-width="1.3"/>
+<text x="680" y="505" font-size="14" text-anchor="middle" fill="#222" font-family="Microsoft JhengHei, Noto Sans TC, sans-serif" >每日 00:00 備份</text>
+<g stroke="#333" stroke-width="1.6" fill="none"><circle cx="960" cy="220" r="10" fill="#fff"/><line x1="960" y1="230" x2="960" y2="258"/><line x1="944" y1="240" x2="976" y2="240"/><line x1="960" y1="258" x2="947" y2="280"/><line x1="960" y1="258" x2="973" y2="280"/></g>
+<text x="960" y="300" font-size="14" text-anchor="middle" fill="#222" font-family="Microsoft JhengHei, Noto Sans TC, sans-serif" >系統排程</text>
+<g stroke="#333" stroke-width="1.6" fill="none"><circle cx="960" cy="370" r="10" fill="#fff"/><line x1="960" y1="380" x2="960" y2="408"/><line x1="944" y1="390" x2="976" y2="390"/><line x1="960" y1="408" x2="947" y2="430"/><line x1="960" y1="408" x2="973" y2="430"/></g>
+<text x="960" y="450" font-size="14" text-anchor="middle" fill="#222" font-family="Microsoft JhengHei, Noto Sans TC, sans-serif" >LINE</text>
+<g stroke="#333" stroke-width="1.6" fill="none"><circle cx="960" cy="510" r="10" fill="#fff"/><line x1="960" y1="520" x2="960" y2="548"/><line x1="944" y1="530" x2="976" y2="530"/><line x1="960" y1="548" x2="947" y2="570"/><line x1="960" y1="548" x2="973" y2="570"/></g>
+<text x="960" y="590" font-size="14" text-anchor="middle" fill="#222" font-family="Microsoft JhengHei, Noto Sans TC, sans-serif" >Google Drive</text>
+<line x1="940" y1="242" x2="744.0" y2="150" stroke="#444" stroke-width="1.2"/>
+<line x1="940" y1="242" x2="751.0" y2="250" stroke="#444" stroke-width="1.2"/>
+<line x1="940" y1="242" x2="765.0" y2="380" stroke="#444" stroke-width="1.2"/>
+<line x1="940" y1="242" x2="758.0" y2="500" stroke="#444" stroke-width="1.2"/>
+<line x1="765.0" y1="380" x2="940" y2="392" stroke="#444" stroke-width="1.2"/>
+<line x1="758.0" y1="500" x2="940" y2="532" stroke="#444" stroke-width="1.2"/>
+<line x1="680" y1="230" x2="680" y2="170" stroke="#444" stroke-width="1.2" stroke-dasharray="6 4" marker-end="url(#open)"/>
+<text x="688" y="205" font-size="12" text-anchor="start" fill="#666" font-family="Microsoft JhengHei, Noto Sans TC, sans-serif" >«extend» 累計 3 次</text></svg>
