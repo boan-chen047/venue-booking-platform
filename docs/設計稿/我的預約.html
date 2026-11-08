@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>我的預約</title>
+<link rel="stylesheet" href="assets/base.css">
+<style>
+.bar-top { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; align-items: center; margin-bottom: 18px; }
+.filters { display: flex; gap: 8px; flex-wrap: wrap; }
+.filters .input { height: 44px; width: auto; }
+.list { display: grid; gap: 14px; }
+.item { display: grid; grid-template-columns: 92px 1fr auto; gap: 18px; align-items: center; padding: 16px 18px; background: var(--surface); border: 1px solid var(--line); border-radius: 16px; box-shadow: var(--shadow-sm); text-decoration: none; color: inherit; }
+.date { text-align: center; border-radius: 12px; background: var(--soft); border: 1px solid var(--line); padding: 8px 0; line-height: 1.15; }
+.date b { display: block; font-family: "Barlow Condensed", sans-serif; font-size: 34px; font-style: italic; }
+.date small { font-size: 12.5px; color: var(--muted); }
+.info h3 { font-size: 18px; font-weight: 900; }
+.info p { color: var(--muted); font-size: 14.5px; }
+.info .left { color: #8A5600; font-weight: 700; font-size: 14px; }
+.right { display: flex; flex-direction: column; align-items: end; gap: 10px; }
+.pager { display: flex; justify-content: center; gap: 6px; margin-top: 22px; }
+.pager button { min-width: 44px; height: 44px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface); font-weight: 700; cursor: pointer; }
+.pager button[aria-current="page"] { background: var(--primary-600); color: #fff; border-color: var(--primary-600); }
+@media (max-width: 767px) {
+  .item { grid-template-columns: 72px 1fr; } .right { grid-column: 1 / -1; flex-direction: row; justify-content: space-between; align-items: center; }
+}
+</style>
+</head>
+<body data-states="now:正在進行,done:已完成">
+<header data-top="member"></header>
+<main class="wrap" style="padding-bottom:80px">
+  <div class="page-head"><h1>我的預約</h1><p>正在進行的依場次時間排，最近的在最上面。</p></div>
+
+  <div class="bar-top">
+    <div class="tabs" role="tablist"><button aria-selected="true" data-state="now">正在進行（4）</button><button data-state="now">已完成</button><button data-state="done">正在進行（4）</button><button aria-selected="true" data-state="done">已完成</button></div>
+    <div class="filters">
+      <select class="input"><option>全部狀態</option><option>待付款</option><option>已付款</option></select>
+      <select class="input"><option>全部場地</option><option>羽球 A 場</option></select>
+      <input class="input" type="month" value="2026-11">
+    </div>
+  </div>
+
+  <div class="list" data-state="now">
+    <a class="item reveal" href="預約明細.html?state=pending">
+      <div class="date"><small>11 月</small><b>8</b><small>週六</small></div>
+      <div class="info"><h3>桌球 1 號桌</h3><p>15:00–16:00・$300</p><p class="left">剩 12 分鐘付款</p></div>
+      <div class="right"><span class="chip sm" data-s="pending">待付款</span><span class="btn btn-primary" style="--btn-h:40px;--btn-w:96px;font-size:15px">繼續付款</span></div>
+    </a>
+    <a class="item reveal" href="預約明細.html?state=paid">
+      <div class="date"><small>11 月</small><b>9</b><small>週日</small></div>
+      <div class="info"><h3>羽球 A 場</h3><p>15:00–17:00・$600</p></div>
+      <div class="right"><span class="chip sm" data-s="paid">已付款</span></div>
+    </a>
+    <a class="item reveal" href="預約明細.html?state=failed">
+      <div class="date"><small>11 月</small><b>12</b><small>週三</small></div>
+      <div class="info"><h3>籃球場</h3><p>19:00–20:00・$500</p><p class="left" style="color:#7E1F1A">退款失敗：帳號有誤，請修改帳戶</p></div>
+      <div class="right"><span class="chip sm" data-s="cancelling">取消中</span></div>
+    </a>
+    <a class="item reveal" href="預約明細.html?state=refund">
+      <div class="date"><small>11 月</small><b>15</b><small>週六</small></div>
+      <div class="info"><h3>羽球 B 場</h3><p>10:00–11:00・$300</p><p class="left">期限過後才付款成功，時段已被訂走，請填退款帳戶</p></div>
+      <div class="right"><span class="chip sm" data-s="refund">待退款</span></div>
+    </a>
+  </div>
+
+  <div class="list" data-state="done">
+    <a class="item reveal" href="預約明細.html?state=done">
+      <div class="date"><small>11 月</small><b>1</b><small>週六</small></div>
+      <div class="info"><h3>羽球 A 場</h3><p>18:00–20:00・$700</p></div>
+      <div class="right"><span class="chip sm">已完成</span></div>
+    </a>
+    <a class="item reveal" href="預約明細.html?state=done">
+      <div class="date"><small>10 月</small><b>28</b><small>週二</small></div>
+      <div class="info"><h3>桌球 2 號桌</h3><p>20:00–21:00・$300</p><p style="font-size:14px">已退款 $300</p></div>
+      <div class="right"><span class="chip sm">已取消</span></div>
+    </a>
+    <a class="item reveal" href="預約明細.html?state=done">
+      <div class="date"><small>10 月</small><b>20</b><small>週一</small></div>
+      <div class="info"><h3>多功能教室</h3><p>14:00–15:00・$400</p><p style="font-size:14px">15 分鐘內沒有付款</p></div>
+      <div class="right"><span class="chip sm">已失效</span></div>
+    </a>
+    <div class="pager"><button aria-current="page">1</button><button>2</button><button>3</button></div>
+  </div>
+</main>
+<script src="assets/base.js"></script>
+</body>
+</html>

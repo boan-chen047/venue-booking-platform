@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>後台・付款記錄</title>
+<link rel="stylesheet" href="assets/base.css">
+</head>
+<body>
+<div class="admin">
+  <aside data-side="pay"></aside>
+  <main>
+    <div class="page-head">
+      <div><h1>付款記錄</h1><p>所有線上付款都在這裡對帳。紅色是金額跟資料庫對不上的異常通知。</p></div>
+      <div class="toolbar"><input class="input" type="month" value="2026-11"><select class="input"><option>全部狀態</option><option>已付款</option><option>付款失敗</option><option>異常</option></select><input class="input" placeholder="收據編號或姓名"></div>
+    </div>
+    <div class="kpis reveal" style="margin-bottom:20px">
+      <div class="panel kpi"><p class="lab">本月已收款</p><p class="val num">$48,600</p></div>
+      <div class="panel kpi"><p class="lab">筆數</p><p class="val num">121</p></div>
+      <div class="panel kpi"><p class="lab">異常要處理</p><p class="val num" style="color:#B3261E">1</p></div>
+    </div>
+    <section class="panel reveal"><div class="scroll-x"><table class="table">
+      <tr><th>付款時間</th><th>收據編號</th><th>顧客</th><th>場地與時段</th><th>綠界訂單</th><th style="text-align:right">金額</th><th>狀態</th></tr>
+      <tr class="alert"><td>11/08 16:02</td><td>—</td><td>李＊安</td><td>羽球 B 場・11/10 18:00–20:00</td><td>VB2611081602A</td><td style="text-align:right"><span class="num">$60</span><br><small style="color:#B3261E">資料庫是 $600</small></td><td><span class="chip sm" data-s="error">異常</span></td></tr>
+      <tr><td>11/08 14:38</td><td>R20261108-0042</td><td>王＊明</td><td>羽球 A 場・11/09 15:00–17:00</td><td>VB2611081436C</td><td style="text-align:right" class="num">$600</td><td><span class="chip sm" data-s="paid">已付款</span></td></tr>
+      <tr><td>11/08 13:10</td><td>R20261108-0041</td><td>黃＊芸</td><td>桌球 2 號桌・11/08 13:00–15:00</td><td>VB2611081309B</td><td style="text-align:right" class="num">$600</td><td><span class="chip sm" data-s="paid">已付款</span></td></tr>
+      <tr><td>11/08 12:55</td><td>—</td><td>吳＊翰</td><td>桌球 1 號桌・11/09 08:00–09:00</td><td>VB2611081254D</td><td style="text-align:right" class="num">$300</td><td><span class="chip sm" data-s="failed">付款失敗</span></td></tr>
+      <tr><td>11/07 20:41</td><td>R20261107-0038</td><td>已刪除帳號<br><small style="color:var(--muted)">收據姓名：陳＊婷</small></td><td>羽球 A 場・11/08 09:00–11:00</td><td>VB2611072040A</td><td style="text-align:right" class="num">$600</td><td><span class="chip sm" data-s="ok">已全額退款</span></td></tr>
+    </table></div></section>
+  </main>
+</div>
+<script src="assets/base.js"></script>
+</body>
+</html>

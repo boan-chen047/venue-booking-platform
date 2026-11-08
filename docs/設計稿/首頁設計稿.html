@@ -200,6 +200,18 @@ body.open .sheet { transform: none; } body.open .sheet-bg { opacity: 1; pointer-
   .hero .court .arc { opacity: 1; }
   .ticker .track { padding-left: 0; }
 }
+
+/* 頁尾（跟 assets/base.css 的 .foot-site 一樣） */
+.foot-site { background: #1C2B40; color: #B9C7DA; position: relative; }
+.foot-site::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 4px; background: linear-gradient(90deg, #1D5FA8, #2894FF, #FF8A3D); }
+.foot-site .cols3 { display: grid; grid-template-columns: 1.4fr 1fr 1fr; gap: 32px; padding: 44px 0 28px; }
+.foot-site .brand { color: #fff; }
+.foot-site p { font-size: 14.5px; margin-top: 10px; }
+.foot-site h3 { color: #fff; font-size: 15px; font-weight: 700; margin-bottom: 10px; }
+.foot-site ul { list-style: none; padding: 0; display: grid; gap: 8px; font-size: 14.5px; }
+.foot-site a { color: #B9C7DA; text-decoration: none; }
+.foot-site .copy { border-top: 1px solid rgb(255 255 255 / .1); padding: 16px 0 22px; font-size: 13px; color: #7F93AF; }
+@media (max-width: 767px) { .foot-site .cols3 { grid-template-columns: 1fr; gap: 22px; } }
 </style>
 </head>
 <body data-palette="sunrise">
@@ -265,6 +277,15 @@ body.open .sheet { transform: none; } body.open .sheet-bg { opacity: 1; pointer-
 <main>
   <div class="wrap grid" id="grid"></div>
 </main>
+
+<footer class="foot-site">
+  <div class="wrap cols3">
+    <div><a class="brand" href="#"><svg viewBox="0 0 32 32" aria-hidden="true"><rect x="2" y="6" width="28" height="20" rx="4" fill="#2894FF"/><path d="M16 6v20M2 16h6M24 16h6M8 10v12M24 10v12" stroke="#fff" stroke-width="1.8" fill="none"/></svg>場地預約</a><p>線上查空檔、預約、付款，前一天晚上 LINE 提醒你。</p></div>
+    <div><h3>場館資訊</h3><ul><li>開放時間 08:00–22:00</li><li>電話 03-123-4567</li><li>新竹市東區運動路 100 號</li></ul></div>
+    <div><h3>說明</h3><ul><li><a href="#">隱私權說明</a></li><li><a href="#">使用規則與取消退款</a></li></ul></div>
+  </div>
+  <div class="wrap copy">© 2026 場地預約平台</div>
+</footer>
 
 <div class="sheet-bg" onclick="document.body.classList.remove('open')"></div>
 <div class="sheet" role="dialog" aria-label="篩選">

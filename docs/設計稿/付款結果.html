@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>付款結果</title>
+<link rel="stylesheet" href="assets/base.css">
+<style>
+.result { text-align: center; padding: 36px 24px 28px; }
+.badge { width: 96px; height: 96px; margin: 0 auto 18px; border-radius: 50%; display: grid; place-items: center; }
+.badge.ok { background: #B7E6CC; color: #0B4F33; }
+.badge.wait { background: #FFE4A8; color: #6B4100; }
+.badge svg { width: 48px; height: 48px; }
+.badge.ok path { stroke-dasharray: 40; stroke-dashoffset: 40; animation: tick .8s .2s cubic-bezier(.2,.7,.2,1) forwards; }
+@keyframes tick { to { stroke-dashoffset: 0; } }
+.badge.wait svg { animation: spin 1.6s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+.result h1 { font-size: 30px; font-weight: 900; }
+.result p { color: var(--muted); margin-top: 6px; }
+.ticket { margin: 22px auto 0; max-width: 460px; text-align: left; border-radius: 16px; background: var(--soft); border: 1px solid var(--line); padding: 18px 20px; }
+.btns { display: flex; justify-content: center; gap: 12px; margin-top: 22px; flex-wrap: wrap; }
+.bar { height: 6px; border-radius: 3px; background: #F5E1B0; overflow: hidden; max-width: 320px; margin: 18px auto 0; }
+.bar i { display: block; height: 100%; width: 40%; background: #EDB13A; border-radius: 3px; animation: load 30s linear forwards; }
+@keyframes load { from { width: 0; } to { width: 100%; } }
+</style>
+</head>
+<body data-states="ok:預約完成,wait:付款確認中,late:等超過 30 秒">
+<header data-top="member"></header>
+<main class="narrow" style="padding:40px 0 80px">
+  <section class="panel reveal">
+    <div class="result" data-state="ok">
+      <div class="badge ok"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></div>
+      <h1>預約完成</h1>
+      <p>付款成功，收據已經開好了。前一天晚上 21:00 會用 LINE 提醒你。</p>
+      <div class="ticket"><dl class="kv">
+        <dt>場地</dt><dd>羽球 A 場</dd><dt>時段</dt><dd>11/08（六）15:00–17:00</dd>
+        <dt>金額</dt><dd>$600</dd><dt>收據編號</dt><dd>R20261108-0042</dd>
+      </dl></div>
+      <div class="btns"><a class="btn btn-ghost" href="收據.html" style="--btn-w:140px">查看收據</a><a class="btn btn-primary" href="我的預約.html" style="--btn-w:140px">我的預約</a></div>
+    </div>
+
+    <div class="result" data-state="wait">
+      <div class="badge wait"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 3a9 9 0 1 0 9 9"/></svg></div>
+      <h1>付款確認中</h1>
+      <p>綠界已經收到你的付款，正在等他們通知我們。時段會幫你保留，不用重新付款。</p>
+      <div class="bar"><i></i></div>
+      <p style="font-size:14px">畫面會自動更新，最多等 30 秒。</p>
+    </div>
+
+    <div class="result" data-state="late">
+      <div class="badge wait"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></div>
+      <h1>付款還在確認</h1>
+      <p>這筆預約已經放在「我的預約」的正在進行，時段會繼續幫你保留。確認完成後狀態會自動變成已付款，不用再付一次。</p>
+      <div class="btns"><a class="btn btn-primary" href="我的預約.html" style="--btn-w:160px">到我的預約查看</a></div>
+    </div>
+  </section>
+</main>
+<script src="assets/base.js"></script>
+</body>
+</html>

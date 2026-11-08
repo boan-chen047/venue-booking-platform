@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>第一次登入</title>
+<link rel="stylesheet" href="assets/base.css">
+<style>
+.steps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 18px; }
+.steps li { list-style: none; display: grid; gap: 8px; font-weight: 700; font-size: 14px; color: var(--muted); }
+.steps li::before { content: ""; height: 6px; border-radius: 3px; background: color-mix(in srgb, var(--primary-deep) 18%, var(--surface)); }
+.steps li.done::before, .steps li.now::before { background: var(--primary-600); }
+.steps li.now { color: var(--ink); }
+.policy { max-height: 280px; overflow: auto; padding: 16px 18px; border-radius: 12px; background: var(--surface); border: 1px solid var(--line); font-size: 15px; display: grid; gap: 10px; }
+.policy h3 { font-size: 15px; font-weight: 900; }
+.actions { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-top: 20px; }
+.friend { display: grid; grid-template-columns: auto 1fr; gap: 18px; align-items: center; }
+.friend .qr { width: 132px; height: 132px; border-radius: 14px; background:
+  repeating-conic-gradient(#12253F 0 25%, #fff 0 50%) 0 0 / 16px 16px; border: 8px solid #fff; box-shadow: var(--shadow-sm); }
+.preview { margin-top: 14px; border-radius: 16px; background: #8CABD8; padding: 14px; }
+.bubble { background: #fff; border-radius: 14px; padding: 12px 14px; font-size: 14.5px; max-width: 320px; box-shadow: var(--shadow-sm); }
+.bubble b { display: block; margin-bottom: 4px; }
+@media (max-width: 767px) { .friend { grid-template-columns: 1fr; } .friend .qr { display: none; } }
+</style>
+</head>
+<body data-states="s1:1 隱私權說明,s2:2 基本資料,s3:3 加入官方帳號">
+<header data-top="member"></header>
+<main class="narrow">
+  <div class="page-head">
+    <h1>歡迎第一次來</h1>
+    <p>完成三個步驟就能開始預約，之後登入不用再填。</p>
+  </div>
+
+  <section class="panel reveal">
+    <div class="pb">
+      <ol class="steps" style="padding:0">
+        <li class="now" data-state="s1">隱私權說明</li><li class="done" data-state="s2 s3">隱私權說明</li>
+        <li data-state="s1">基本資料</li><li class="now" data-state="s2">基本資料</li><li class="done" data-state="s3">基本資料</li>
+        <li data-state="s1 s2">加入官方帳號</li><li class="now" data-state="s3">加入官方帳號</li>
+      </ol>
+
+      <div data-state="s1">
+        <div class="policy" tabindex="0">
+          <h3>我們會蒐集哪些資料</h3><p>LINE 帳號編號與名稱、你填的姓名和電話、預約與付款紀錄。退款時填的銀行帳號只存在那一筆退款裡，畫面上只顯示遮罩後的帳號。</p>
+          <h3>用在哪裡</h3><p>確認預約身分、開立收據、聯絡預約相關事項、前一天的 LINE 提醒。不會提供給第三方行銷使用。</p>
+          <h3>保存多久</h3><p>付款與退款收據依法保存 5 年；其他資料在你刪除帳號滿 30 天後刪除。</p>
+          <h3>怎麼刪除</h3><p>在「個人資料」頁可以自己刪除帳號，30 天內再登入可以取消刪除。</p>
+        </div>
+        <label class="check" style="margin-top:16px"><input type="checkbox" checked> 我已閱讀並同意隱私權說明</label>
+        <div class="actions"><span></span><button class="btn btn-primary">下一步</button></div>
+      </div>
+
+      <div data-state="s2" class="stack" style="gap:16px">
+        <div class="field"><label for="n">姓名</label><input id="n" class="input" value="王小明"><span class="hint">會印在收據上，請填真實姓名。</span></div>
+        <div class="field"><label for="p">手機號碼</label><input id="p" class="input bad" value="0912-345-67" inputmode="tel"><span class="err">手機號碼是 10 碼數字，例如 0912345678。</span></div>
+        <div class="actions"><button class="btn btn-ghost">上一步</button><button class="btn btn-primary">下一步</button></div>
+      </div>
+
+      <div data-state="s3">
+        <div class="friend">
+          <div class="qr" aria-hidden="true"></div>
+          <div>
+            <h2 style="font-size:20px;font-weight:900">加入官方帳號，前一天晚上提醒你</h2>
+            <p style="color:var(--muted);margin-top:6px">每天 21:00 推播隔天的場次，只推這一種，不會洗版。沒加入也能預約，只是收不到提醒。</p>
+            <div class="preview"><div class="bubble"><b>明天的場次</b>11/09（日）15:00–17:00 羽球 A 場<br><span style="color:var(--primary-700);font-weight:700">查看我的預約</span></div></div>
+          </div>
+        </div>
+        <div class="actions"><button class="btn btn-ghost">先不要</button><button class="btn btn-line" style="--btn-w:160px"><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path fill="#fff" d="M12 3C6.5 3 2 6.6 2 11c0 3.9 3.5 7.2 8.3 7.9.3.1.8.2.9.5.1.3.1.7 0 1l-.1.9c0 .3-.2 1 .9.6 1.1-.5 6-3.5 8.2-6.1C21.7 14.2 22 12.7 22 11c0-4.4-4.5-8-10-8z"/><text x="12" y="13.2" text-anchor="middle" font-size="5.6" font-weight="900" font-family="Arial, sans-serif" fill="#07A04A">LINE</text></svg>加入好友</button></div>
+      </div>
+    </div>
+  </section>
+</main>
+<script src="assets/base.js"></script>
+</body>
+</html>

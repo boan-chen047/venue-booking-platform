@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>後台・預約總覽</title>
+<link rel="stylesheet" href="assets/base.css">
+<style>
+.board { display: grid; grid-template-columns: 140px repeat(14, minmax(56px, 1fr)); min-width: 980px; }
+.board > div { height: 56px; border-bottom: 1px solid var(--line); border-right: 1px solid #E8EEF5; position: relative; }
+.board .hd { height: 40px; font-family: "Barlow Condensed", sans-serif; font-size: 17px; color: var(--muted); display: grid; place-items: center; background: var(--soft); }
+.board .vn { display: flex; align-items: center; padding: 0 14px; font-weight: 700; background: var(--surface); position: sticky; left: 0; z-index: 2; }
+.blk { position: absolute; top: 7px; bottom: 7px; left: 3px; border-radius: 9px; padding: 4px 8px; font-size: 12.5px; font-weight: 700; line-height: 1.3; overflow: hidden; z-index: 1; }
+.blk small { display: block; font-weight: 500; opacity: .85; }
+.blk.paid { background: #B7E6CC; color: #0B4F33; border: 1.5px solid #3FAE79; }
+.blk.hold { background: #FFE4A8; color: #6B4100; border: 1.5px solid #EDB13A; }
+.blk.canc { background: #FFD7BE; color: #7A3A12; border: 1.5px solid #F08A4B; }
+.blk.closed { background: repeating-linear-gradient(135deg, #E1E5EC 0 8px, #D3D9E2 8px 16px); color: #3D4857; border: 1.5px solid #9DA8B8; }
+.now { position: absolute; top: 0; bottom: 0; width: 2px; background: var(--red); z-index: 3; }
+.now::before { content: "現在"; position: absolute; top: -22px; left: -16px; font-size: 12px; font-weight: 700; color: var(--red); }
+.legend { display: flex; gap: 16px; flex-wrap: wrap; font-size: 13.5px; color: var(--muted); }
+.legend i { display: inline-block; width: 14px; height: 14px; border-radius: 4px; vertical-align: -2px; margin-right: 6px; }
+</style>
+</head>
+<body>
+<div class="admin">
+  <aside data-side="overview"></aside>
+  <main>
+    <div class="page-head">
+      <div><h1>預約總覽</h1><p>11/08（六）所有場地的預約，點色塊看明細。</p></div>
+      <div class="toolbar"><button class="btn btn-ghost" style="--btn-w:44px">‹</button><input class="input" type="date" value="2026-11-08"><button class="btn btn-ghost" style="--btn-w:44px">›</button><button class="btn btn-ghost" style="--btn-w:72px">今天</button></div>
+    </div>
+    <div class="kpis reveal" style="margin-bottom:20px">
+      <div class="panel kpi"><p class="lab">今天已付款</p><p class="val num">12 場</p></div>
+      <div class="panel kpi"><p class="lab">等待付款</p><p class="val num">2 筆</p></div>
+      <div class="panel kpi"><p class="lab">今天使用率</p><p class="val num">58%</p></div>
+    </div>
+    <section class="panel reveal">
+      <div class="ph"><h2>時間軸</h2><div class="legend"><span><i style="background:#B7E6CC"></i>已付款</span><span><i style="background:#FFE4A8"></i>待付款</span><span><i style="background:#FFD7BE"></i>取消中</span><span><i style="background:#D3D9E2"></i>暫停開放</span></div></div>
+      <div class="scroll-x" style="padding-top:22px">
+        <div class="board" id="board"></div>
+      </div>
+    </section>
+  </main>
+</div>
+<script src="assets/base.js"></script>
+<script>
+const hours = Array.from({ length: 14 }, (_, i) => 8 + i);
+const rows = [
+  ["羽球 A 場", [[9, 2, "paid", "陳＊婷"], [15, 2, "paid", "王＊明"], [19, 1, "paid", "林＊宏"]]],
+  ["羽球 B 場", [[10, 1, "paid", "張＊華"], [15, 1, "hold", "剩 12 分"], [18, 2, "paid", "李＊安"]]],
+  ["桌球 1 號桌", [[8, 1, "paid", "吳＊翰"], [15, 1, "hold", "剩 2 分"], [20, 1, "canc", "退款中"]]],
+  ["桌球 2 號桌", [[13, 2, "paid", "黃＊芸"]]],
+  ["籃球場", [[16, 3, "paid", "周＊廷"]]],
+  ["多功能教室", [[8, 6, "closed", "保養"], [18, 2, "paid", "社團"]]],
+];
+const b = document.getElementById("board");
+let h = '<div class="hd"></div>' + hours.map(x => `<div class="hd">${String(x).padStart(2, "0")}</div>`).join("");
+rows.forEach(([name, list]) => {
+  h += `<div class="vn">${name}</div>`;
+  hours.forEach(x => {
+    const bk = list.find(l => l[0] === x);
+    const now = name === "羽球 A 場" && x === 14 ? '<span class="now" style="left:58%"></span>' : "";
+    h += `<div>${now}${bk ? `<span class="blk ${bk[2]}" style="width:calc(${bk[1] * 100}% + ${(bk[1] - 1)}px - 6px)">${bk[3]}<small>${String(x).padStart(2,"0")}:00–${String(x + bk[1]).padStart(2,"0")}:00</small></span>` : ""}</div>`;
+  });
+});
+b.innerHTML = h;
+</script>
+</body>
+</html>

@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>後台・會員管理</title>
+<link rel="stylesheet" href="assets/base.css">
+<style>
+.split { display: grid; grid-template-columns: 1fr 380px; gap: 24px; align-items: start; }
+.table tr[aria-current="true"] td { background: color-mix(in srgb, var(--primary) 10%, var(--surface)); }
+.dots { display: inline-flex; gap: 4px; } .dots i { width: 12px; height: 12px; border-radius: 50%; background: #D3D9E2; } .dots i.on { background: #D9645B; }
+@media (max-width: 1279px) { .split { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body data-states="view:會員資料,suspend:停權中">
+<div class="admin">
+  <aside data-side="member"></aside>
+  <main>
+    <div class="page-head"><div><h1>會員管理</h1><p>查詢顧客、停權與解除停權、提前解除禁約。</p></div><div class="toolbar"><input class="input" placeholder="姓名或電話" style="min-width:220px"></div></div>
+    <div class="split">
+      <section class="panel reveal"><div class="scroll-x"><table class="table">
+        <tr><th>姓名</th><th>電話</th><th>本月未付款</th><th>狀態</th></tr>
+        <tr aria-current="true"><td><b>林＊宏</b></td><td>0912＊＊＊678</td><td><span class="dots"><i class="on"></i><i class="on"></i><i></i></span></td><td><span class="chip sm" data-state="view">正常</span><span class="chip sm" data-s="failed" data-state="suspend">停權中</span></td></tr>
+        <tr><td><b>周＊廷</b></td><td>0933＊＊＊210</td><td><span class="dots"><i class="on"></i><i class="on"></i><i class="on"></i></span></td><td><span class="chip sm" data-s="pending">禁約中</span></td></tr>
+        <tr><td><b>王＊明</b></td><td>0912＊＊＊678</td><td><span class="dots"><i></i><i></i><i></i></span></td><td><span class="chip sm">正常</span></td></tr>
+        <tr><td style="color:var(--muted)">已刪除帳號</td><td>—</td><td>—</td><td><small style="color:var(--muted)">10/20 刪除</small></td></tr>
+        <tr><td><b>陳＊婷</b></td><td>0955＊＊＊901</td><td><span class="dots"><i></i><i></i><i></i></span></td><td><small style="color:#8A5600;font-weight:700">刪除申請中<br>12/02 刪除</small></td></tr>
+      </table></div></section>
+
+      <aside class="panel reveal">
+        <div class="ph"><h2>林＊宏</h2><span class="chip sm" data-state="view">正常</span><span class="chip sm" data-s="failed" data-state="suspend">停權中</span></div>
+        <div class="pb stack" style="gap:16px">
+          <dl class="kv"><dt>電話</dt><dd>0912345678</dd><dt>加入日期</dt><dd>2026/09/14</dd><dt>預約次數</dt><dd>18 次</dd><dt>本月未付款</dt><dd>2 次（再 1 次會自動禁約 1 個月）</dd></dl>
+          <div data-state="view" class="stack" style="gap:10px">
+            <div class="field"><label>停權原因（必填）</label><textarea class="input" placeholder="例如：多次在場地內抽菸，經勸導不改"></textarea><span class="hint">停權只是不能新增預約，已付款的預約照常保留。沒有期限，要手動解除。</span></div>
+            <button class="btn btn-danger wide">停權</button>
+          </div>
+          <div data-state="suspend" class="stack" style="gap:10px">
+            <div class="note bad"><svg viewBox="0 0 24 24" fill="none" stroke="#B3261E" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M5 5l14 14"/></svg><div><b>11/08 停權</b><br>多次在場地內抽菸，經勸導不改。<br><small>操作人：管理者 張＊</small></div></div>
+            <button class="btn btn-primary wide">解除停權</button>
+          </div>
+        </div>
+      </aside>
+    </div>
+  </main>
+</div>
+<script src="assets/base.js"></script>
+</body>
+</html>

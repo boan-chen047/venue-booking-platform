@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>取消預約與退款帳戶</title>
+<link rel="stylesheet" href="assets/base.css">
+<style>
+.amount { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 18px 20px; border-radius: 16px; background: #B7E6CC33; border: 1.5px solid #3FAE79; }
+.amount .num { font-size: 44px; font-weight: 800; font-style: italic; color: var(--ok); }
+.combo { position: relative; }
+.combo ul { position: absolute; left: 0; right: 0; top: calc(100% + 6px); list-style: none; padding: 6px; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; box-shadow: var(--shadow); z-index: 5; }
+.combo li { display: flex; gap: 12px; height: 44px; align-items: center; padding: 0 12px; border-radius: 8px; cursor: pointer; }
+.combo li:hover, .combo li[aria-selected="true"] { background: color-mix(in srgb, var(--primary) 12%, var(--surface)); }
+.combo li b { font-family: "Barlow Condensed", sans-serif; font-size: 20px; width: 40px; }
+.combo li mark { background: #FFE4A8; border-radius: 3px; }
+.mask { font-family: "Barlow Condensed", sans-serif; font-size: 20px; letter-spacing: .04em; }
+</style>
+</head>
+<body data-states="fill:填寫中,bank:輸入銀行名稱,short:帳號位數不對">
+<header data-top="member"></header>
+<main class="narrow" style="padding-bottom:80px">
+  <div class="page-head"><p class="crumb"><a href="我的預約.html">我的預約</a>　/　<a href="預約明細.html">預約明細</a>　/　取消並退款</p>
+    <h1>取消並退款</h1><p>羽球 A 場・11/09（日）15:00–17:00</p></div>
+
+  <div class="stack">
+    <div class="amount reveal"><div><p style="font-weight:700">可退金額</p><p style="font-size:14px;color:var(--muted)">開場前 15 分鐘以前取消，全額退款</p></div><p class="price"><span class="cur num" style="color:var(--ok)">$</span><span class="num">600</span></p></div>
+
+    <section class="panel reveal">
+      <div class="ph"><h2>退款帳戶</h2></div>
+      <div class="pb stack" style="gap:18px">
+        <div class="field">
+          <label for="bank">銀行</label>
+          <div class="combo">
+            <input id="bank" class="input" value="012 台北富邦銀行" data-state="fill short">
+            <input class="input" value="富邦" data-state="bank" style="border-color:var(--primary);box-shadow:0 0 0 4px #2894FF2E">
+            <ul role="listbox" data-state="bank">
+              <li aria-selected="true"><b>012</b>台北<mark>富邦</mark>銀行</li>
+            </ul>
+          </div>
+          <span class="hint">可以打代號（例如 012）或銀行名稱（例如 富邦）。</span>
+        </div>
+        <div class="field">
+          <label for="acc">帳號</label>
+          <input id="acc" class="input" value="1234 5678 9012 345" inputmode="numeric" data-state="fill bank">
+          <input class="input bad" value="12345678901" inputmode="numeric" data-state="short">
+          <span class="hint" data-state="fill bank">空白和「-」會自動去掉，照存摺抄就可以。</span>
+          <span class="err" data-state="short">台北富邦的帳號是 14 碼，你填了 11 碼，請再確認一次。</span>
+        </div>
+        <div class="note"><svg viewBox="0 0 24 24" fill="none" stroke="#0A5EB8" stroke-width="2"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg><div>帳號會加密保存，之後畫面和收據上只顯示 <span class="mask">123＊＊＊＊＊＊45678</span>。這個帳號只用在這一筆退款。</div></div>
+      </div>
+    </section>
+
+    <div class="reveal" style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap">
+      <a class="btn btn-ghost" href="預約明細.html">先不要</a>
+      <a class="btn btn-danger lg" href="退款結果.html">確認取消並退款</a>
+    </div>
+  </div>
+</main>
+<script src="assets/base.js"></script>
+</body>
+</html>

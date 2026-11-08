@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>退款結果</title>
+<link rel="stylesheet" href="assets/base.css">
+<style>
+.result { text-align: center; padding: 36px 24px 28px; }
+.badge { width: 96px; height: 96px; margin: 0 auto 18px; border-radius: 50%; display: grid; place-items: center; }
+.badge svg { width: 48px; height: 48px; }
+.badge.ok { background: #B7E6CC; color: #0B4F33; } .badge.wait { background: #FFE4A8; color: #6B4100; } .badge.bad { background: #F8C9C5; color: #7E1F1A; }
+.badge.ok path { stroke-dasharray: 40; stroke-dashoffset: 40; animation: tick .8s .2s cubic-bezier(.2,.7,.2,1) forwards; }
+@keyframes tick { to { stroke-dashoffset: 0; } }
+.badge.wait svg { animation: spin 1.6s linear infinite; } @keyframes spin { to { transform: rotate(360deg); } }
+.result h1 { font-size: 30px; font-weight: 900; } .result > p { color: var(--muted); margin-top: 6px; }
+.ticket { margin: 22px auto 0; max-width: 460px; text-align: left; border-radius: 16px; background: var(--soft); border: 1px solid var(--line); padding: 18px 20px; }
+.btns { display: flex; justify-content: center; gap: 12px; margin-top: 22px; flex-wrap: wrap; }
+</style>
+</head>
+<body data-states="ok:退款成功,wait:退款確認中,bad:退款失敗">
+<header data-top="member"></header>
+<main class="narrow" style="padding:40px 0 80px">
+  <section class="panel reveal">
+    <div class="result" data-state="ok">
+      <div class="badge ok"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></div>
+      <h1>退款成功</h1><p>$600 已經轉到你的帳戶，預約已取消，退款收據也開好了。</p>
+      <div class="ticket"><dl class="kv"><dt>退款金額</dt><dd>$600</dd><dt>退回帳戶</dt><dd>台北富邦 012＊＊＊＊＊＊45678</dd><dt>退款收據</dt><dd>RF20261108-0007</dd></dl></div>
+      <div class="btns"><a class="btn btn-ghost" href="收據.html?state=refund" style="--btn-w:160px">查看退款收據</a><a class="btn btn-primary" href="我的預約.html" style="--btn-w:140px">我的預約</a></div>
+    </div>
+    <div class="result" data-state="wait">
+      <div class="badge wait"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 3a9 9 0 1 0 9 9"/></svg></div>
+      <h1>退款確認中</h1><p>銀行還沒回覆轉帳結果，我們正在確認，確認前不會重複轉帳。你可以先離開，結果會顯示在「我的預約」。</p>
+      <div class="btns"><a class="btn btn-ghost" href="我的預約.html" style="--btn-w:160px">到我的預約</a></div>
+    </div>
+    <div class="result" data-state="bad">
+      <div class="badge bad"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 7v6M12 17h.01"/></svg></div>
+      <h1>退款沒有成功</h1><p>銀行回覆帳號有誤。錢還在場館，時段也還保留著，修改帳戶後會重新退款。</p>
+      <div class="btns"><a class="btn btn-primary" href="取消與退款.html?state=short" style="--btn-w:160px">修改退款帳戶</a></div>
+    </div>
+  </section>
+</main>
+<script src="assets/base.js"></script>
+</body>
+</html>

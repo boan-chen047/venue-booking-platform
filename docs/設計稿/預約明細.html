@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>預約明細</title>
+<link rel="stylesheet" href="assets/base.css">
+<style>
+.hero-card { display: grid; grid-template-columns: 220px 1fr; overflow: hidden; }
+.hero-card .art { background: linear-gradient(135deg, #3F7BBF, #64A3DD); position: relative; min-height: 180px; }
+.hero-card .art svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.hero-card .art .ln { fill: none; stroke: rgb(255 255 255 / .85); stroke-width: 2; }
+.hero-card .body { padding: 20px 22px; display: grid; gap: 10px; background: var(--soft); }
+.hero-card .head { display: flex; justify-content: space-between; gap: 12px; align-items: start; }
+.hero-card h2 { font-size: 24px; font-weight: 900; }
+.hero-card .when { font-size: 17px; font-weight: 700; }
+.left { display: flex; align-items: center; gap: 10px; color: #8A5600; font-weight: 700; font-size: 15px; }
+.left .bar { width: 160px; height: 8px; border-radius: 4px; background: #F5E1B0; overflow: hidden; }
+.left .bar i { display: block; height: 100%; width: 80%; background: currentColor; border-radius: 4px; }
+.timeline { list-style: none; padding: 0; display: grid; gap: 0; }
+.timeline li { display: grid; grid-template-columns: 22px 1fr auto; gap: 12px; padding-bottom: 18px; position: relative; }
+.timeline li::before { content: ""; width: 12px; height: 12px; border-radius: 50%; margin: 6px 5px 0; background: #9DA8B8; }
+.timeline li::after { content: ""; position: absolute; left: 10px; top: 20px; bottom: 0; width: 2px; background: var(--line); }
+.timeline li:not(:has(~ li:not([hidden])))::after { display: none; }
+.timeline li.ok::before { background: #3FAE79; } .timeline li.bad::before { background: #D9645B; } .timeline li.wait::before { background: #EDB13A; }
+.timeline b { display: block; } .timeline small { color: var(--muted); }
+.timeline time { color: var(--muted); font-size: 14px; }
+.acts { display: flex; gap: 10px; flex-wrap: wrap; }
+.cols { align-items: stretch; }
+.act { display: flex; flex-direction: column; }
+.act .pb { flex: 1; display: flex; flex-direction: column; }
+.act .bottom { margin-top: auto; display: grid; gap: 10px; }
+.due { padding: 18px; border-radius: 14px; background: var(--surface); border: 1px solid var(--line); }
+.due .l { font-size: 14px; font-weight: 700; color: var(--muted); }
+.due .v { font-size: 22px; font-weight: 900; margin-top: 2px; }
+.due .v .num { font-size: 32px; font-style: italic; font-weight: 800; }
+.due p.s { font-size: 14px; color: var(--muted); margin-top: 6px; }
+@media (max-width: 767px) { .hero-card { grid-template-columns: 1fr; } .hero-card .art { min-height: 140px; } }
+</style>
+</head>
+<body data-states="pending:待付款,paid:已付款,failed:取消中・退款失敗,refund:待退款,done:已完成">
+<header data-top="member"></header>
+<main class="wrap" style="padding-bottom:80px">
+  <div class="page-head"><p class="crumb"><a href="我的預約.html">我的預約</a>　/　預約明細</p><h1>預約明細</h1></div>
+  <div class="cols">
+    <div class="stack">
+      <section class="panel hero-card reveal">
+        <div class="art"><svg viewBox="0 0 220 180" preserveAspectRatio="xMidYMid slice"><g class="ln"><rect x="14" y="40" width="192" height="100"/><line x1="14" y1="48" x2="206" y2="48"/><line x1="14" y1="132" x2="206" y2="132"/><line x1="110" y1="34" x2="110" y2="146"/><line x1="80" y1="40" x2="80" y2="140"/><line x1="140" y1="40" x2="140" y2="140"/><line x1="24" y1="40" x2="24" y2="140"/><line x1="196" y1="40" x2="196" y2="140"/><line x1="24" y1="90" x2="80" y2="90"/><line x1="140" y1="90" x2="196" y2="90"/></g></svg></div>
+        <div class="body">
+          <div class="head">
+            <div><p style="color:var(--muted);font-size:14px">羽球場</p><h2>羽球 A 場</h2></div>
+            <span class="chip" data-s="pending" data-state="pending">待付款</span>
+            <span class="chip" data-s="paid" data-state="paid">已付款</span>
+            <span class="chip" data-s="cancelling" data-state="failed">取消中</span>
+            <span class="chip" data-s="refund" data-state="refund">待退款</span>
+            <span class="chip" data-state="done">已完成</span>
+          </div>
+          <p class="when">11/09（日）15:00–17:00・2 小時</p>
+          <p class="price"><span class="cur num">$</span><span class="num">600</span></p>
+          <p class="left" data-state="pending"><span class="bar"><i></i></span>剩 12 分鐘付款，時間到會自動取消</p>
+        </div>
+      </section>
+
+      <section class="panel reveal">
+        <div class="ph"><h2>進度</h2></div>
+        <div class="pb white">
+          <ol class="timeline">
+            <li class="ok"><div><b>送出預約</b><small>時段保留 15 分鐘</small></div><time>11/08 14:35</time></li>
+            <li class="wait" data-state="pending"><div><b>等待付款</b><small>在 14:50 前完成付款</small></div><time></time></li>
+            <li class="ok" data-state="paid failed done"><div><b>付款成功</b><small>收據 R20261108-0042</small></div><time>11/08 14:38</time></li>
+            <li class="ok" data-state="refund"><div><b>付款成功</b><small>但已超過付款期限，時段被別人訂走</small></div><time>11/08 14:52</time></li>
+            <li class="ok" data-state="failed"><div><b>申請取消</b><small>退款到 台北富邦 012＊＊＊＊＊＊45678</small></div><time>11/08 18:02</time></li>
+            <li class="bad" data-state="failed"><div><b>退款失敗</b><small>銀行回覆帳號有誤，請修改帳戶</small></div><time>11/08 18:02</time></li>
+            <li class="wait" data-state="refund"><div><b>等你填退款帳戶</b><small>填好後系統會自動全額退款</small></div><time></time></li>
+            <li class="ok" data-state="done"><div><b>場次結束</b><small>謝謝使用</small></div><time>11/09 17:00</time></li>
+          </ol>
+        </div>
+      </section>
+    </div>
+
+    <aside class="panel act reveal">
+      <div class="ph"><h2>可以做什麼</h2></div>
+      <div class="pb">
+        <div class="due" data-state="pending"><p class="l">付款期限</p><p class="v"><span class="num">14:50</span> 前</p><p class="s">還沒付款就取消，不用退款，時段會馬上釋放。</p></div>
+        <div class="due" data-state="paid"><p class="l">可以取消到</p><p class="v">11/09（日）<span class="num">14:45</span></p><p class="s">開場前 15 分鐘以前取消，全額退款 $600。</p></div>
+        <div class="note bad" data-state="failed"><svg viewBox="0 0 24 24" fill="none" stroke="#B3261E" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 8v4M12 16h.01"/></svg>退款沒有成功，錢還在場館、時段也還保留著。修改帳戶後會重新退款。</div>
+        <div class="due" data-state="refund"><p class="l">可退金額</p><p class="v"><span class="num">$600</span></p><p class="s">付款時已超過期限、時段被訂走，填好帳戶後全額退回。</p></div>
+        <div class="due" data-state="done"><p class="l">這場已經結束</p><p class="v">謝謝使用</p><p class="s">已完成的預約只能查看收據。</p></div>
+
+        <div class="bottom" data-state="pending"><a class="btn btn-primary wide" href="付款結果.html">繼續付款</a><button class="btn btn-ghost wide">取消預約</button></div>
+        <div class="bottom" data-state="paid"><a class="btn btn-ghost wide" href="收據.html">查看付款收據</a><a class="btn btn-danger wide" href="取消與退款.html">取消並退款</a></div>
+        <div class="bottom" data-state="failed"><a class="btn btn-ghost wide" href="收據.html">查看付款收據</a><a class="btn btn-primary wide" href="取消與退款.html">修改退款帳戶</a></div>
+        <div class="bottom" data-state="refund"><a class="btn btn-ghost wide" href="收據.html">查看付款收據</a><a class="btn btn-primary wide" href="取消與退款.html">填退款帳戶</a></div>
+        <div class="bottom" data-state="done"><a class="btn btn-ghost wide" href="收據.html">查看付款收據</a></div>
+      </div>
+    </aside>
+  </div>
+</main>
+<script src="assets/base.js"></script>
+</body>
+</html>

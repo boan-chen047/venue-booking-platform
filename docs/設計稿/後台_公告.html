@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>後台・公告</title>
+<link rel="stylesheet" href="assets/base.css">
+<style>
+.split { display: grid; grid-template-columns: 1fr 420px; gap: 24px; align-items: start; }
+.ann { display: grid; gap: 12px; }
+.ann article { display: grid; grid-template-columns: 1fr auto; gap: 12px; padding: 16px 18px; border-radius: 14px; background: var(--surface); border: 1px solid var(--line); }
+.ann h3 { font-size: 17px; font-weight: 900; } .ann p { color: var(--muted); font-size: 14px; }
+.ann .past { opacity: .55; }
+.preview { border-radius: 12px; background: #1C2B40; color: #fff; height: 44px; display: flex; align-items: center; gap: 12px; padding: 0 12px; overflow: hidden; white-space: nowrap; }
+.preview .tag { background: #FF8A3D; padding: 2px 10px; border-radius: 6px; font-weight: 700; font-size: 14px; }
+@media (max-width: 1279px) { .split { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<div class="admin">
+  <aside data-side="notice"></aside>
+  <main>
+    <div class="page-head"><div><h1>公告</h1><p>顯示在首頁的跑馬燈，最多 3 則，依開始日由新到舊。</p></div></div>
+    <div class="split">
+      <section class="panel reveal">
+        <div class="ph"><h2>公告列表</h2></div>
+        <div class="pb ann">
+          <article><div><h3>11/10 颱風停館，全館暫停開放</h3><p>顯示期間 11/08–11/10</p></div><span class="chip sm" data-s="ok">顯示中</span></article>
+          <article><div><h3>11/15 起 2 號場地板整修，暫停一週</h3><p>顯示期間 11/05–11/22</p></div><span class="chip sm" data-s="ok">顯示中</span></article>
+          <article><div><h3>11/20 桌球 2 號桌更換球網，暫停半天</h3><p>顯示期間 11/15–11/20</p></div><span class="chip sm" data-s="processing">還沒開始</span></article>
+          <article class="past"><div><h3>國慶連假正常開放</h3><p>顯示期間 10/08–10/11</p></div><span class="chip sm">已結束</span></article>
+        </div>
+      </section>
+      <section class="panel reveal">
+        <div class="ph"><h2>新增公告</h2></div>
+        <div class="pb stack" style="gap:16px">
+          <div class="field"><label>內容</label><input class="input" value="11/10 颱風停館，全館暫停開放"><span class="hint">跑馬燈一行顯示，建議 30 字以內。</span></div>
+          <div class="grid2">
+            <div class="field"><label>開始日</label><input class="input" type="date" value="2026-11-08"></div>
+            <div class="field"><label>結束日（必填）</label><input class="input" type="date" value="2026-11-10"></div>
+          </div>
+          <div class="field"><label>首頁預覽</label><div class="preview"><span class="tag">公告</span>11/10 颱風停館，全館暫停開放　｜　11/15 起 2 號場地板整修</div></div>
+          <div class="note warn"><svg viewBox="0 0 24 24" fill="none" stroke="#8A5600" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 8v4M12 16h.01"/></svg>公告不會自動暫停開放，記得到「場地設定」設定暫停的時段。</div>
+          <div style="display:flex;justify-content:end"><button class="btn btn-primary">發布</button></div>
+        </div>
+      </section>
+    </div>
+  </main>
+</div>
+<script src="assets/base.js"></script>
+</body>
+</html>

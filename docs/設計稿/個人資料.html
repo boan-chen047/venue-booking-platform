@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>個人資料</title>
+<link rel="stylesheet" href="assets/base.css">
+<style>
+.me { display: flex; align-items: center; gap: 16px; }
+.me .av { width: 64px; height: 64px; border-radius: 50%; display: grid; place-items: center; color: #fff; font-weight: 900; font-size: 26px; background: linear-gradient(135deg, var(--primary), var(--primary-700)); }
+.row { display: flex; justify-content: space-between; align-items: center; gap: 16px; flex-wrap: wrap; }
+.danger { border-color: #E9B3AE; }
+.danger .ph { background: #FDF1F0; }
+.todo { list-style: none; padding: 0; display: grid; gap: 8px; margin-top: 10px; }
+.todo li { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 10px 14px; border-radius: 12px; background: var(--surface); border: 1px solid var(--line); }
+.info .l { font-size: 14px; font-weight: 700; color: var(--muted); }
+.info .v { font-size: 20px; font-weight: 900; margin-top: 2px; }
+.info .v.num { font-size: 24px; font-style: italic; }
+</style>
+</head>
+<body data-states="normal:可以刪除,blocked:還有預約不能刪">
+<header data-top="member"></header>
+<main class="narrow" style="padding-bottom:80px">
+  <div class="page-head"><h1>個人資料</h1></div>
+  <div class="stack">
+    <section class="panel reveal">
+      <div class="pb white"><div class="me"><span class="av">王</span><div><p style="font-size:20px;font-weight:900">王小明</p><p style="color:var(--muted);font-size:14px">用 LINE 登入</p></div></div></div>
+    </section>
+
+    <section class="panel reveal">
+      <div class="ph"><h2>基本資料</h2><button class="btn btn-ghost" style="--btn-w:88px;--btn-h:40px;font-size:15px" data-state="normal blocked" onclick="toggleEdit(true)">編輯</button></div>
+      <div class="pb" data-state="normal blocked" id="view">
+        <div class="grid2 info">
+          <div><p class="l">姓名</p><p class="v">王小明</p></div>
+          <div><p class="l">手機號碼</p><p class="v num">0912-345-678</p></div>
+        </div>
+      </div>
+      <div class="pb stack" style="gap:16px" id="edit" hidden>
+        <div class="grid2">
+          <div class="field"><label for="n">姓名</label><input id="n" class="input" value="王小明"><span class="hint">之後開的收據會用新名字，已開的不會變。</span></div>
+          <div class="field"><label for="p">手機號碼</label><input id="p" class="input" value="0912345678" inputmode="tel"><span class="hint">只用來聯絡預約相關的事，不會公開。</span></div>
+        </div>
+        <div style="display:flex;justify-content:end;gap:10px"><button class="btn btn-ghost" onclick="toggleEdit(false)">取消</button><button class="btn btn-primary" onclick="toggleEdit(false)">儲存</button></div>
+      </div>
+    </section>
+
+    <section class="panel reveal">
+      <div class="ph"><h2>LINE 提醒</h2></div>
+      <div class="pb"><div class="row">
+        <div><p style="font-weight:700">還沒加入官方帳號</p><p style="color:var(--muted);font-size:14.5px">加入後，每天 21:00 會提醒你隔天的場次。</p></div>
+        <button class="btn btn-line" style="--btn-w:150px"><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path fill="#fff" d="M12 3C6.5 3 2 6.6 2 11c0 3.9 3.5 7.2 8.3 7.9.3.1.8.2.9.5.1.3.1.7 0 1l-.1.9c0 .3-.2 1 .9.6 1.1-.5 6-3.5 8.2-6.1C21.7 14.2 22 12.7 22 11c0-4.4-4.5-8-10-8z"/><text x="12" y="13.2" text-anchor="middle" font-size="5.6" font-weight="900" font-family="Arial, sans-serif" fill="#07A04A">LINE</text></svg>加入好友</button>
+      </div></div>
+    </section>
+
+    <section class="panel danger reveal">
+      <div class="ph"><h2>刪除帳號</h2></div>
+      <div class="pb white stack" style="gap:14px">
+        <p>刪除後會立刻登出所有裝置。<b>30 天內</b>再用 LINE 登入可以取消刪除；滿 30 天後姓名、電話會刪除，付款與退款收據依法保存 5 年。</p>
+        <div data-state="normal" style="display:flex;justify-content:end"><button class="btn btn-danger" style="--btn-w:140px">刪除帳號</button></div>
+        <div data-state="blocked">
+          <div class="note warn"><svg viewBox="0 0 24 24" fill="none" stroke="#8A5600" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 8v4M12 16h.01"/></svg>還有下面這些要先處理，處理完才能刪除帳號。</div>
+          <ul class="todo">
+            <li><span>羽球 A 場・11/09 15:00（已付款）</span><a href="預約明細.html?state=paid">查看</a></li>
+            <li><span>籃球場・11/12 19:00（退款失敗）</span><a href="預約明細.html?state=failed">修改帳戶</a></li>
+          </ul>
+        </div>
+      </div>
+    </section>
+  </div>
+</main>
+<script src="assets/base.js"></script>
+<script>
+// 平常只顯示資料，按「編輯」才換成輸入框
+function toggleEdit(on) { document.getElementById("view").hidden = on; document.getElementById("edit").hidden = !on; document.querySelector(".ph [onclick]").hidden = on; }
+</script>
+</body>
+</html>

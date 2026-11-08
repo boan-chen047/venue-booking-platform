@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>後台・退款記錄</title>
+<link rel="stylesheet" href="assets/base.css">
+</head>
+<body>
+<div class="admin">
+  <aside data-side="refund"></aside>
+  <main>
+    <div class="page-head">
+      <div><h1>退款記錄</h1><p>退款由系統自動轉帳，這裡只看狀態。紅色是 30 分鐘還查不到結果的，請按「重新查詢」。</p></div>
+      <div class="toolbar"><input class="input" type="month" value="2026-11"><select class="input"><option>全部狀態</option><option>處理中</option><option>確認中</option><option>退款成功</option><option>退款失敗</option></select></div>
+    </div>
+    <section class="panel reveal"><div class="scroll-x"><table class="table">
+      <tr><th>申請時間</th><th>退款編號</th><th>顧客</th><th>原付款收據</th><th>退回帳戶</th><th style="text-align:right">金額</th><th>狀態</th><th></th></tr>
+      <tr class="alert"><td>11/08 17:20</td><td>RF-0009</td><td>周＊廷</td><td>R20261106-0030</td><td>國泰世華 013＊＊＊＊＊＊88123</td><td style="text-align:right" class="num">$1,500</td><td><span class="chip sm" data-s="confirming">確認中</span><br><small style="color:#B3261E">已查 30 分鐘</small></td><td><button class="btn btn-primary" style="--btn-w:96px;--btn-h:36px;font-size:14px">重新查詢</button></td></tr>
+      <tr><td>11/08 18:02</td><td>RF-0008</td><td>林＊宏</td><td>R20261105-0021</td><td>台北富邦 012＊＊＊＊＊＊00011</td><td style="text-align:right" class="num">$500</td><td><span class="chip sm" data-s="failed">退款失敗</span><br><small style="color:var(--muted)">帳號有誤，等顧客修改</small></td><td></td></tr>
+      <tr><td>11/08 18:03</td><td>RF-0007</td><td>王＊明</td><td>R20261108-0042</td><td>台北富邦 012＊＊＊＊＊＊45678</td><td style="text-align:right" class="num">$600</td><td><span class="chip sm" data-s="ok">退款成功</span></td><td></td></tr>
+      <tr><td>11/08 18:10</td><td>RF-0010</td><td>張＊華</td><td>R20261107-0035</td><td>玉山 808＊＊＊＊＊＊3456</td><td style="text-align:right" class="num">$300</td><td><span class="chip sm" data-s="processing">處理中</span></td><td></td></tr>
+    </table></div></section>
+    <p class="reveal" style="color:var(--muted);font-size:14px;margin-top:14px">管理者看不到完整帳號，也不能代為退款；退款失敗請顧客在「我的預約」修改帳戶。</p>
+  </main>
+</div>
+<script src="assets/base.js"></script>
+</body>
+</html>

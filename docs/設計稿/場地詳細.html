@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>場地詳細頁</title>
+<link rel="stylesheet" href="assets/base.css">
+<style>
+/* 主視覺：整張大照片，名稱壓在照片上 */
+.cover { position: relative; height: clamp(300px, 46vh, 460px); overflow: hidden; color: #fff;
+  background: linear-gradient(135deg, #2F6FB4, #5A9BDB); }
+.cover svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.cover .ln { fill: none; stroke: rgb(255 255 255 / .55); stroke-width: 3; vector-effect: non-scaling-stroke; }
+.cover::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, transparent 35%, rgb(10 30 60 / .65)); }
+.cover .wrap { position: relative; z-index: 1; height: 100%; display: flex; flex-direction: column; justify-content: end; padding-bottom: 34px; }
+.cover .crumb, .cover .crumb a { color: rgb(255 255 255 / .85); }
+.cover h1 { font-size: clamp(36px, 6vw, 64px); font-weight: 900; line-height: 1.1; transform: skewX(-8deg); transform-origin: left; margin-top: 6px; }
+.cover .sub { margin-top: 8px; font-size: 17px; opacity: .92; max-width: 34em; }
+.cover .count { position: absolute; right: 0; bottom: 34px; height: 40px; padding: 0 14px; border-radius: 999px; border: 0;
+  background: rgb(255 255 255 / .18); backdrop-filter: blur(8px); color: #fff; font-weight: 700; cursor: pointer; display: flex; align-items: center; gap: 8px; }
+
+/* 內容區：左資訊、右預約（預約卡往上壓住照片） */
+.body { display: grid; grid-template-columns: 1fr 380px; gap: 28px; align-items: start; }
+
+.body { align-items: stretch; padding-bottom: 72px; }
+.book { margin-top: 28px; display: flex; flex-direction: column; }
+.book .pb { flex: 1; display: flex; flex-direction: column; gap: 16px; }
+.book .foot { margin-top: auto; }
+.book .slots { grid-template-columns: repeat(4, 1fr); }
+
+/* 三個重點：同一條「計分板」 */
+.score { display: grid; grid-template-columns: repeat(3, 1fr); background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); margin-top: 28px; }
+.score div { padding: 18px 22px; }
+.score div + div { border-left: 1px solid var(--line); }
+.score .l { font-size: 13.5px; color: var(--muted); font-weight: 700; }
+.score .v { font-size: 22px; font-weight: 900; margin-top: 2px; }
+.score .v .num { font-size: 34px; font-style: italic; font-weight: 800; }
+
+/* 設備：圖示格 */
+.equip { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 12px; }
+.equip div { display: grid; justify-items: center; gap: 8px; padding: 18px 10px 14px; border-radius: 14px; background: var(--surface); border: 1px solid var(--line); text-align: center; font-weight: 700; font-size: 14.5px; }
+.equip svg { width: 30px; height: 30px; color: var(--primary-600); }
+.rules { list-style: none; padding: 0; display: grid; gap: 12px; }
+.rules li { display: grid; grid-template-columns: 28px 1fr; gap: 10px; align-items: start; }
+.rules svg { width: 22px; height: 22px; color: var(--spark); margin-top: 2px; }
+.section-t { font-size: 20px; font-weight: 900; margin: 34px 0 14px; }
+
+/* 預約卡 */
+.book .slots { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.book .slot { height: 56px; border-radius: 12px; border: 1.5px solid var(--line); background: var(--surface); cursor: pointer; display: grid; place-items: center; line-height: 1.1; }
+.book .slot b { font-family: "Barlow Condensed", sans-serif; font-size: 20px; font-style: italic; }
+.book .slot small { font-size: 11.5px; color: var(--muted); }
+.book .slot[aria-pressed="true"] { background: #BDD8FF; border-color: #4F9DFF; color: #08468C; }
+.book .slot[disabled] { background: #E1E5EC; border-color: #E1E5EC; color: #8A96A8; cursor: not-allowed; }
+.book .foot { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding-top: 16px; border-top: 1px dashed var(--line); }
+.book .lab { font-size: 14px; font-weight: 700; color: var(--muted); }
+
+@media (max-width: 1023px) {
+  .body { grid-template-columns: 1fr; }
+  body { padding-bottom: 88px; }   /* 頁尾不被底部的預約列擋住 */
+  .book { position: fixed; left: 0; right: 0; bottom: 0; top: auto; margin: 0; border-radius: 18px 18px 0 0; }
+  .book .ph, .book .slots, .book .lab, .book .hint2 { display: none !important; }
+  .book .pb { padding: 12px 16px 16px; } .book .foot { border: 0; padding: 0; }
+}
+@media (max-width: 767px) {
+  .score { grid-template-columns: 1fr 1fr; } .score div:nth-child(3) { grid-column: 1 / -1; border-left: 0; border-top: 1px solid var(--line); }
+  .cover .count { bottom: auto; top: 16px; }
+}
+</style>
+</head>
+<body>
+<header data-top="guest"></header>
+
+<section class="cover">
+  <svg viewBox="0 0 1340 610" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><g class="ln">
+    <rect x="20" y="20" width="1300" height="570"/><line x1="20" y1="66" x2="1320" y2="66"/><line x1="20" y1="544" x2="1320" y2="544"/>
+    <line x1="670" y1="0" x2="670" y2="610"/><line x1="472" y1="20" x2="472" y2="590"/><line x1="868" y1="20" x2="868" y2="590"/>
+    <line x1="96" y1="20" x2="96" y2="590"/><line x1="1244" y1="20" x2="1244" y2="590"/><line x1="20" y1="305" x2="472" y2="305"/><line x1="868" y1="305" x2="1320" y2="305"/></g></svg>
+  <div class="wrap">
+    <p class="crumb"><a href="首頁設計稿.html">首頁</a>　/　羽球場</p>
+    <h1>羽球 A 場</h1>
+    <p class="sub">標準羽球場，木質地板、防眩燈光，適合雙打練習與比賽。</p>
+    <button class="count" type="button"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="11" r="2"/><path d="M21 17l-5-5-8 8"/></svg>5 張照片</button>
+  </div>
+</section>
+
+<main class="wrap body">
+  <div>
+    <div class="score reveal">
+      <div><p class="l">類型</p><p class="v">羽球場</p></div>
+      <div><p class="l">可容納人數</p><p class="v"><span class="num">8</span> 人</p></div>
+      <div><p class="l">開放時間</p><p class="v"><span class="num">08:00–22:00</span></p></div>
+    </div>
+    <section class="reveal"><h2 class="section-t">設備</h2>
+    <div class="equip">
+      <div><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 2v20M4 7l16 10M20 7L4 17"/></svg>冷氣</div>
+      <div><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M9 18h6M10 22h4M12 2a7 7 0 0 0-4 12.7V17h8v-2.3A7 7 0 0 0 12 2z"/></svg>防眩燈光</div>
+      <div><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 20 13 11M13 11a5 5 0 1 0 7-7 5 5 0 0 0-7 7z"/></svg>球拍 4 支可借</div>
+      <div><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 20V6M21 20V6M3 9h18M3 13h18M3 17h18M8 9v8M13 9v8M18 9v8"/></svg>球網、網柱</div>
+      <div><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M7 21h10M12 17v4M6 3h12l-1 9a5 5 0 0 1-10 0z"/></svg>飲水機</div>
+    </div></section>
+
+    <section class="reveal"><h2 class="section-t">注意事項</h2>
+    <ul class="rules">
+      <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 18h16M6 18l2-8h8l2 8M9 10V6h6v4"/></svg>請穿室內運動鞋，鞋底不可有黑色橡膠。</li>
+      <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>開場前 15 分鐘以前都可以取消，已付款會全額退回。</li>
+      <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 12a8 8 0 1 0 3-6.2M4 4v4h4"/></svg>時間到請讓出場地給下一組，器材放回原位。</li>
+    </ul></section>
+
+  </div>
+
+  <aside class="panel book reveal">
+    <div class="ph"><h2>預約這個場地</h2><span class="chip sm" data-s="free">15:00 空閒</span></div>
+    <div class="pb">
+      <p class="lab">今天還能預約的時段</p>
+      <div class="slots">
+        <button class="slot" aria-pressed="true"><b>15:00</b><small>$300</small></button>
+        <button class="slot"><b>16:00</b><small>$300</small></button>
+        <button class="slot" disabled><b>17:00</b><small>已預約</small></button>
+        <button class="slot"><b>19:00</b><small>$350</small></button>
+        <button class="slot"><b>20:00</b><small>$350</small></button>
+        <button class="slot" disabled><b>21:00</b><small>暫停開放</small></button>
+      </div>
+      <a href="確認預約.html" style="font-size:14.5px;font-weight:700">看更多日期 ›</a>
+      <p class="hint2" style="font-size:14px;color:var(--muted)">下一步可以選連續時段，最多 3 小時；送出後保留 15 分鐘讓你付款。</p>
+      <div class="foot">
+        <p class="price"><span class="cur num">$</span><span class="num">300</span><span class="unit">／小時</span></p>
+        <a class="btn btn-book" href="確認預約.html">預約</a>
+      </div>
+    </div>
+  </aside>
+</main>
+
+<script src="assets/base.js"></script>
+</body>
+</html>

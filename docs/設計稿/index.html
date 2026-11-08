@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>設計稿總覽</title>
+<link rel="stylesheet" href="assets/base.css">
+<style>
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 16px; }
+.pg { display: grid; gap: 4px; padding: 18px 20px; background: var(--surface); border: 1px solid var(--line); border-radius: 16px; box-shadow: var(--shadow-sm); text-decoration: none; color: inherit; transition: transform .2s, box-shadow .2s; }
+.pg:hover { transform: translateY(-3px); box-shadow: var(--shadow); }
+.pg b { font-size: 18px; font-weight: 900; } .pg span { color: var(--muted); font-size: 14px; }
+h2 { font-size: 20px; font-weight: 900; margin: 28px 0 12px; }
+</style>
+</head>
+<body>
+<main class="wrap" style="padding-bottom:80px">
+  <div class="page-head"><h1>設計稿總覽</h1><p>晨跑橘配色。有多種狀態的頁面，右下角可以切換狀態；網址加 <code>?clean</code> 可以隱藏切換面板。</p></div>
+  <h2>顧客端</h2>
+  <div class="grid">
+    <a class="pg reveal" href="首頁設計稿.html"><b>首頁</b><span>公告跑馬燈、選擇器、場地卡片</span></a>
+    <a class="pg reveal" href="場地詳細.html"><b>場地詳細頁</b><span>照片、設備、注意事項、預約</span></a>
+    <a class="pg reveal" href="第一次登入.html"><b>第一次登入</b><span>隱私權說明 → 基本資料 → 加入官方帳號</span></a>
+    <a class="pg reveal" href="確認預約.html"><b>選時段與確認預約</b><span>日期、連續時段、金額</span></a>
+    <a class="pg reveal" href="付款結果.html"><b>付款結果</b><span>預約完成／付款確認中</span></a>
+    <a class="pg reveal" href="我的預約.html"><b>我的預約</b><span>正在進行／已完成</span></a>
+    <a class="pg reveal" href="預約明細.html"><b>預約明細</b><span>五種狀態的進度與操作</span></a>
+    <a class="pg reveal" href="取消與退款.html"><b>取消並退款</b><span>可退金額、銀行與帳號</span></a>
+    <a class="pg reveal" href="退款結果.html"><b>退款結果</b><span>成功／確認中／失敗</span></a>
+    <a class="pg reveal" href="收據.html"><b>收據</b><span>付款收據、退款收據，可列印</span></a>
+    <a class="pg reveal" href="個人資料.html"><b>個人資料</b><span>基本資料、LINE 提醒、刪除帳號</span></a>
+  </div>
+  <h2>管理者後台</h2>
+  <div class="grid">
+    <a class="pg reveal" href="後台_預約總覽.html"><b>預約總覽</b><span>當天所有場地的時間軸</span></a>
+    <a class="pg reveal" href="後台_場地設定.html"><b>場地設定</b><span>場地資訊、照片、暫停開放</span></a>
+    <a class="pg reveal" href="後台_付款記錄.html"><b>付款記錄</b><span>對帳、異常標紅</span></a>
+    <a class="pg reveal" href="後台_退款記錄.html"><b>退款記錄</b><span>狀態、重新查詢</span></a>
+    <a class="pg reveal" href="後台_會員管理.html"><b>會員管理</b><span>停權、解除禁約</span></a>
+    <a class="pg reveal" href="後台_公告.html"><b>公告</b><span>發布與顯示期間</span></a>
+    <a class="pg reveal" href="後台_報表.html"><b>報表</b><span>營收與使用率</span></a>
+    <a class="pg reveal" href="後台_操作紀錄.html"><b>操作紀錄</b><span>管理者的每一筆操作</span></a>
+  </div>
+</main>
+<script src="assets/base.js"></script>
+</body>
+</html>

@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>後台・操作紀錄</title>
+<link rel="stylesheet" href="assets/base.css">
+<style>.act { display: inline-flex; height: 28px; align-items: center; padding: 0 10px; border-radius: 8px; background: color-mix(in srgb, var(--primary) 12%, var(--surface)); color: var(--primary-700); font-weight: 700; font-size: 13.5px; }</style>
+</head>
+<body>
+<div class="admin">
+  <aside data-side="log"></aside>
+  <main>
+    <div class="page-head">
+      <div><h1>操作紀錄</h1><p>管理者所有會改資料的操作都記在這裡。</p></div>
+      <div class="toolbar"><input class="input" type="date" value="2026-11-08"><select class="input"><option>全部操作人</option><option>張＊</option></select><select class="input"><option>全部類型</option><option>場地</option><option>會員</option><option>公告</option></select></div>
+    </div>
+    <section class="panel reveal"><div class="scroll-x"><table class="table">
+      <tr><th>時間</th><th>操作人</th><th>類型</th><th>內容</th></tr>
+      <tr><td>11/08 18:20</td><td>張＊</td><td><span class="act">會員停權</span></td><td>停權 林＊宏，原因：多次在場地內抽菸</td></tr>
+      <tr><td>11/08 17:05</td><td>張＊</td><td><span class="act">調整價格</span></td><td>籃球場 $450 → $500（已送出的預約不受影響）</td></tr>
+      <tr><td>11/08 16:40</td><td>李＊</td><td><span class="act">發布公告</span></td><td>11/10 颱風停館，全館暫停開放（11/08–11/10）</td></tr>
+      <tr><td>11/08 10:12</td><td>李＊</td><td><span class="act">暫停開放</span></td><td>羽球 A 場 11/20 08:00–12:00 地板保養</td></tr>
+      <tr><td>11/08 09:30</td><td>張＊</td><td><span class="act">重新備份</span></td><td>11/07 備份檔重新上傳 Google Drive</td></tr>
+    </table></div></section>
+  </main>
+</div>
+<script src="assets/base.js"></script>
+</body>
+</html>

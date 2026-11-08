@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>後台・場地設定</title>
+<link rel="stylesheet" href="assets/base.css">
+<style>
+.vlist { display: grid; gap: 8px; }
+.vrow { display: grid; grid-template-columns: 64px 1fr auto; gap: 14px; align-items: center; padding: 10px; border-radius: 14px; border: 1.5px solid transparent; cursor: pointer; }
+.vrow:hover { background: var(--surface); }
+.vrow[aria-current="true"] { background: var(--surface); border-color: var(--primary); }
+.vrow .th { width: 64px; height: 44px; border-radius: 10px; background: linear-gradient(135deg, #3F7BBF, #64A3DD); }
+.vrow b { display: block; } .vrow small { color: var(--muted); }
+.vrow.off { opacity: .55; }
+.switch { position: relative; width: 52px; height: 30px; border-radius: 999px; background: #3FAE79; flex: none; }
+.switch::after { content: ""; position: absolute; top: 3px; right: 3px; width: 24px; height: 24px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgb(0 0 0 / .25); }
+.switch.off { background: #C3CCD8; } .switch.off::after { right: auto; left: 3px; }
+.photos { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; }
+.photos div { aspect-ratio: 4 / 3; border-radius: 12px; background: linear-gradient(135deg, #3F7BBF, #64A3DD); position: relative; }
+.photos div:first-child::after { content: "卡片照片"; position: absolute; left: 6px; top: 6px; font-size: 11.5px; font-weight: 700; color: #fff; background: rgb(0 0 0 / .3); padding: 0 6px; border-radius: 5px; }
+.photos .add { background: var(--surface); border: 2px dashed #AFC0D6; display: grid; place-items: center; color: var(--muted); font-size: 13px; text-align: center; }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.chips span { height: 34px; padding: 0 12px; border-radius: 999px; background: var(--surface); border: 1px solid var(--line); display: inline-flex; align-items: center; gap: 6px; font-size: 14px; font-weight: 700; }
+.split { display: grid; grid-template-columns: 340px 1fr; gap: 24px; align-items: start; }
+@media (max-width: 1023px) { .split { grid-template-columns: 1fr; } .photos { grid-template-columns: repeat(3, 1fr); } }
+</style>
+</head>
+<body data-states="edit:編輯場地,conflict:停用時有預約">
+<div class="admin">
+  <aside data-side="venue"></aside>
+  <main>
+    <div class="page-head"><div><h1>場地設定</h1><p>新增場地、調整價格與開放時間、設定暫停開放。</p></div><button class="btn btn-primary" style="--btn-w:132px">＋ 新增場地</button></div>
+    <div class="split">
+      <section class="panel reveal">
+        <div class="pb vlist">
+          <div class="vrow" aria-current="true"><span class="th"></span><div><b>羽球 A 場</b><small>$300／小時・8 人</small></div><span class="switch"></span></div>
+          <div class="vrow"><span class="th"></span><div><b>羽球 B 場</b><small>$300／小時・8 人</small></div><span class="switch"></span></div>
+          <div class="vrow"><span class="th" style="background:linear-gradient(135deg,#2A5285,#4C7FBE)"></span><div><b>桌球 1 號桌</b><small>$300／小時・4 人</small></div><span class="switch"></span></div>
+          <div class="vrow"><span class="th" style="background:linear-gradient(135deg,#B57A55,#CFA273)"></span><div><b>籃球場</b><small>$500／小時・20 人</small></div><span class="switch"></span></div>
+          <div class="vrow off"><span class="th" style="background:linear-gradient(135deg,#6870AE,#8B91C8)"></span><div><b>韻律教室</b><small>已停用</small></div><span class="switch off"></span></div>
+        </div>
+      </section>
+
+      <div class="stack">
+        <div class="note bad reveal" data-state="conflict"><svg viewBox="0 0 24 24" fill="none" stroke="#B3261E" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 8v4M12 16h.01"/></svg><div><b>還有 3 筆預約，不能停用。</b>MVP 沒有場館因素取消，已付款的預約不能作廢：11/09 15:00 王＊明（已付款）、11/12 19:00 林＊宏（已付款）、11/15 10:00 保留中，最晚 10:12 結束。</div></div>
+        <section class="panel reveal">
+          <div class="ph"><h2>羽球 A 場</h2><label class="check" style="font-weight:700">啟用<span class="switch"></span></label></div>
+          <div class="pb stack" style="gap:16px">
+            <div class="grid2">
+              <div class="field"><label>名稱</label><input class="input" value="羽球 A 場"></div>
+              <div class="field"><label>類型</label><input class="input" value="羽球場"><span class="hint">首頁的「場地類型」選項會自動多一個。</span></div>
+              <div class="field"><label>價格（每小時）</label><input class="input" value="300" inputmode="numeric"><span class="hint">已送出的預約照原本價格，不受影響。</span></div>
+              <div class="field"><label>可容納人數</label><input class="input" value="8" inputmode="numeric"></div>
+              <div class="field"><label>開放時間</label><div style="display:flex;gap:8px;align-items:center"><input class="input" type="time" value="08:00"> – <input class="input" type="time" value="22:00"></div></div>
+            </div>
+            <div class="field"><label>設備</label><div class="chips"><span>冷氣 ✕</span><span>防眩燈光 ✕</span><span>可借球拍 4 支 ✕</span><span style="border-style:dashed">＋ 新增</span></div></div>
+            <div class="field"><label>照片（最多 5 張，每張 5MB 以內，JPG／PNG）</label>
+              <div class="photos"><div></div><div style="background:linear-gradient(135deg,#2A5285,#4C7FBE)"></div><div></div><div class="add">＋<br>拖曳或點選上傳</div></div>
+            </div>
+            <div class="field"><label>注意事項</label><textarea class="input">請穿室內運動鞋。超過時間請讓出場地給下一組。</textarea></div>
+            <div style="display:flex;justify-content:end;gap:10px"><button class="btn btn-ghost">取消</button><button class="btn btn-primary">儲存</button></div>
+          </div>
+        </section>
+        <section class="panel reveal">
+          <div class="ph"><h2>暫停開放</h2><button class="btn btn-ghost" style="--btn-w:132px">＋ 新增時段</button></div>
+          <div class="scroll-x"><table class="table">
+            <tr><th>日期</th><th>時段</th><th>原因</th><th></th></tr>
+            <tr><td>11/20（四）</td><td>08:00–12:00</td><td>地板保養</td><td style="text-align:right"><button class="btn btn-ghost" style="--btn-w:72px;--btn-h:36px;font-size:14px">刪除</button></td></tr>
+            <tr><td>11/29（六）</td><td>全天</td><td>校內比賽包場</td><td style="text-align:right"><button class="btn btn-ghost" style="--btn-w:72px;--btn-h:36px;font-size:14px">刪除</button></td></tr>
+          </table></div>
+        </section>
+      </div>
+    </div>
+  </main>
+</div>
+<script src="assets/base.js"></script>
+</body>
+</html>
