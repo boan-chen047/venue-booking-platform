@@ -1,0 +1,374 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>首頁設計稿</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,600;0,700;1,700;1,800&family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet">
+<style>
+/* ── 配色（四套，用右下角切換；正式網站只會留一套） ── */
+:root, [data-palette="court"] {
+  --primary: #2894FF; --primary-deep: #0B4A8C; --secondary: #28C8FF;
+  --accent: #B8F23A; --accent-ink: #1E3300;
+  --ink: #0E2240; --muted: #5A6B85; --bg: #F4F8FF; --surface: #FFFFFF; --line: #DCE6F5;
+  --hero-from: #2894FF; --hero-to: #28C8FF; --ticker: #0B4A8C; --spark: #B8F23A; --spark-ink: #1E3300;
+}
+[data-palette="electric"] {
+  --primary: #2894FF; --primary-deep: #2A2F8F; --secondary: #7B5CFF;
+  --accent: #3DFFC5; --accent-ink: #003D2C;
+  --ink: #161A3A; --muted: #5E6283; --bg: #F6F5FF; --surface: #FFFFFF; --line: #E1DEF7;
+  --hero-from: #2894FF; --hero-to: #7B5CFF; --ticker: #2A2F8F; --spark: #3DFFC5; --spark-ink: #003D2C;
+}
+[data-palette="sunrise"] {
+  --primary: #2894FF; --primary-deep: #0A5EB8; --secondary: #FF8A3D;
+  --accent: #12B886; --accent-ink: #FFFFFF;
+  --ink: #12253F; --muted: #5C6B80; --bg: #EEF5FF; --surface: #FFFFFF; --line: #DCE6F3;
+  --page: #D9E4F1;
+  --hero-from: #1D5FA8; --hero-to: #3B8FE3; --ticker: #1C2B40; --spark: #FF8A3D; --spark-ink: #FFFFFF;
+}
+[data-palette="night"] {
+  --primary: #2894FF; --primary-deep: #071A33; --secondary: #4DF0FF;
+  --accent: #C6FF3D; --accent-ink: #1E3300;
+  --ink: #EAF4FF; --muted: #93A8C6; --bg: #081A33; --surface: #0F2A4D; --line: #1D3C66;
+  --hero-from: #0F2A4D; --hero-to: #0B4A8C; --ticker: #2894FF; --spark: #C6FF3D; --spark-ink: #1E3300;
+}
+:root { --red: #C8473F; --chip-w: 112px; --chip-h: 52px; --btn-h: 46px; --hold: #FFB020; --hold-ink: #8A5600; --radius: 18px; }
+
+* { box-sizing: border-box; margin: 0; }
+body { background: var(--page, var(--bg)) fixed; font-family: "Noto Sans TC", system-ui, sans-serif; font-size: 16px; line-height: 1.6;
+  color: var(--ink); transition: color .4s; min-height: 100vh; position: relative; }
+body::before { content: ""; position: fixed; inset: -25%; z-index: -2; pointer-events: none;
+  background:
+    radial-gradient(40% 35% at 30% 30%, color-mix(in srgb, var(--primary) 22%, transparent), transparent 70%),
+    radial-gradient(35% 30% at 75% 70%, color-mix(in srgb, var(--spark) 16%, transparent), transparent 70%),
+    radial-gradient(30% 30% at 80% 20%, color-mix(in srgb, var(--primary) 12%, transparent), transparent 70%);
+  filter: blur(30px); animation: drift 40s ease-in-out infinite alternate; }
+@keyframes drift { 0% { transform: translate(0, 0) scale(1); } 50% { transform: translate(4%, -3%) scale(1.06); } 100% { transform: translate(-4%, 3%) scale(1); } }
+button, select { font: inherit; color: inherit; }
+:focus-visible { outline: 3px solid var(--secondary); outline-offset: 2px; }
+.num { font-family: "Barlow Condensed", sans-serif; }
+.wrap { width: min(1200px, 100% - 32px); margin-inline: auto; }
+
+/* 頂端列 */
+.top { background: color-mix(in srgb, var(--surface) 78%, transparent); backdrop-filter: blur(10px); border-bottom: 1px solid var(--line); position: sticky; top: 0; z-index: 10; }
+.top .wrap { display: flex; align-items: center; justify-content: space-between; height: 60px; }
+.brand { display: flex; align-items: center; gap: 10px; font-weight: 900; font-size: 19px; letter-spacing: .02em; color: var(--ink); text-decoration: none; }
+.brand svg { width: 30px; height: 30px; }
+.login { height: 44px; padding: 0 22px; border-radius: 999px; border: 0; cursor: pointer;
+  background: var(--ink); color: var(--surface); font-weight: 700; }
+[data-palette="night"] .login { background: var(--primary); color: #fff; }
+
+/* 公告：球場電子看板 */
+.ticker { background: var(--ticker); color: #fff; overflow: hidden; }
+.ticker .wrap { display: flex; align-items: center; gap: 12px; height: 44px; }
+.ticker .tag { flex: none; font-weight: 700; font-size: 14px; padding: 2px 10px; border-radius: 6px;
+  background: var(--spark); color: var(--spark-ink); }
+.ticker .lane { flex: 1; overflow: hidden; mask-image: linear-gradient(90deg, transparent, #000 4%, #000 92%, transparent); }
+.ticker .track { display: inline-flex; gap: 56px; white-space: nowrap; animation: run 28s linear infinite; padding-left: 100%; }
+.ticker:hover .track, .ticker:active .track { animation-play-state: paused; }
+.ticker .track span::before { content: ""; display: inline-block; width: 6px; height: 6px; border-radius: 50%;
+  background: var(--spark); margin-right: 10px; vertical-align: middle; }
+@keyframes run { to { transform: translateX(-100%); } }
+
+/* 主視覺：球場線 */
+.hero { position: relative; overflow: hidden; color: #fff;
+  background: linear-gradient(120deg, var(--hero-from), var(--hero-to)); }
+.hero .court { position: absolute; inset: -20px -40px auto auto; width: min(760px, 120%); opacity: .35; pointer-events: none; }
+.hero .court path, .hero .court rect, .hero .court line { fill: none; stroke: #fff; stroke-width: 2.2;
+  stroke-dasharray: 1600; stroke-dashoffset: 1600; animation: draw 2.2s cubic-bezier(.6,.1,.2,1) forwards; }
+.hero .court .arc { stroke: var(--spark); stroke-width: 3; stroke-dasharray: 8 10; stroke-dashoffset: 0;
+  opacity: 0; animation: fadein .6s 1.6s forwards; }
+.hero .court .shuttle { fill: var(--spark); stroke: none; }
+@keyframes draw { to { stroke-dashoffset: 0; } }
+@keyframes fadein { to { opacity: 1; } }
+.hero .wrap { position: relative; padding: 44px 0 28px; }
+.hero h1 { font-weight: 900; font-size: clamp(34px, 6vw, 60px); line-height: 1.15; letter-spacing: .01em;
+  transform: skewX(-8deg); transform-origin: left; text-shadow: 0 2px 24px rgb(0 0 0 / .12); }
+.hero p.lead { margin-top: 10px; font-size: 17px; opacity: .92; max-width: 30em; }
+
+/* 選擇器 */
+.filters { margin-top: 26px; display: grid; grid-template-columns: repeat(5, 1fr) auto; gap: 10px;
+  background: var(--surface); color: var(--ink); padding: 12px; border-radius: 16px;
+  box-shadow: 0 18px 40px -18px rgb(8 40 90 / .45); }
+.field { display: grid; gap: 2px; padding: 6px 12px; border-radius: 10px; background: var(--bg); }
+.field label { font-size: 12.5px; color: var(--muted); }
+.field select { border: 0; background: transparent; font-weight: 700; font-size: 16px; padding: 0; cursor: pointer; appearance: none; }
+.check { display: flex; align-items: center; gap: 8px; padding: 0 14px; font-weight: 700; cursor: pointer; }
+.check input { width: 22px; height: 22px; accent-color: var(--primary); }
+.summary { display: none; }
+
+/* 卡片 */
+main { padding: 40px 0 110px; }
+.grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 22px; }
+.card { opacity: 0; transform: translateY(48px) scale(.97); transition: opacity 1.4s cubic-bezier(.2,.7,.2,1), transform 1.4s cubic-bezier(.2,.7,.2,1); transition-delay: var(--d, 0ms);
+  position: relative; z-index: 1; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden;
+  box-shadow: 0 2px 4px rgb(16 40 80 / .10), 0 10px 20px -6px rgb(16 40 80 / .22), 0 24px 44px -16px rgb(16 40 80 / .38); border-color: #D8E1EC;
+  display: flex; flex-direction: column; }
+.art { position: relative; aspect-ratio: 2 / 1; overflow: hidden; }
+.art svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.art .floor { fill: url(#g-floor); }
+.art .ln { fill: none; stroke: rgb(255 255 255 / .85); stroke-width: 2; }
+.art-badminton { background: linear-gradient(135deg, #3F7BBF, #64A3DD); }
+.art-tt { background: linear-gradient(135deg, #2A5285, #4C7FBE); }
+.art-basket { background: linear-gradient(135deg, #B57A55, #CFA273); }
+.art-room { background: linear-gradient(135deg, #6870AE, #8B91C8); }
+.art .photo-note { position: absolute; left: 12px; bottom: 10px; font-size: 12px; color: rgb(255 255 255 / .9);
+  background: rgb(0 0 0 / .18); padding: 1px 8px; border-radius: 6px; }
+.body { padding: 16px 18px 18px; display: grid; gap: 6px; flex: 1; background: var(--card-body, #F7F9FC); }
+[data-palette="night"] .body { --card-body: var(--surface); }
+.head { display: grid; grid-template-columns: 1fr auto; gap: 12px; align-items: stretch; }
+.kind { font-size: 14px; color: var(--muted); }
+.card h3 { font-size: 20px; font-weight: 900; line-height: 1.3; }
+.status { --c: #3D4857; --bg: #D3D9E2; --bd: #9DA8B8;
+  display: flex; align-items: center; justify-content: center; gap: 8px; width: var(--chip-w); height: var(--chip-h); align-self: start;
+  border-radius: 12px; font-weight: 900; font-size: 17px; white-space: nowrap;
+  color: var(--c); background: var(--bg); border: 1.5px solid var(--bd); }
+.card[data-status="free"] .status { --c: #0B4F33; --bg: #B7E6CC; --bd: #3FAE79; }
+.card[data-status="hold"] .status { --c: #6B4100; --bg: #FFE4A8; --bd: #EDB13A; }
+.card[data-status="mine"] .status { --c: #08468C; --bg: #BDD8FF; --bd: #4F9DFF; }
+
+.left { font-size: 14px; font-weight: 700; color: var(--hold-ink); display: flex; align-items: center; gap: 6px; }
+[data-palette="night"] .left { color: var(--hold); }
+.card[data-status="mine"] .left { color: var(--primary); }
+.left .bar { flex: 0 0 90px; height: 6px; border-radius: 3px; background: color-mix(in srgb, currentColor 20%, transparent); overflow: hidden; }
+.left { transition: color .6s ease; }
+.left .bar i { display: block; height: 100%; width: 100%; background: currentColor; border-radius: 3px; transform-origin: left; will-change: transform; }
+.left.urgent { color: #C9302C !important; }
+.left.urgent .bar i, .left.urgent .t { animation: breathe 1.6s ease-in-out infinite; }
+@keyframes breathe { 0%, 100% { opacity: 1; } 50% { opacity: .4; } }
+.foot { display: flex; align-items: end; justify-content: space-between; margin-top: auto; padding-top: 10px; }
+.price { display: flex; align-items: baseline; gap: 2px; }
+.price .num { font-size: 32px; font-weight: 800; font-style: italic; line-height: 1; }
+.price .cur { font-size: 18px; font-weight: 700; }
+.price .unit { font-size: 14px; color: var(--muted); margin-left: 4px; }
+.btn { width: var(--chip-w); height: var(--btn-h); padding: 0; border-radius: 12px; white-space: nowrap; border: 0; cursor: pointer; font-weight: 900; font-size: 16px; color: #fff; }
+.btn { box-shadow: inset 0 -3px 0 rgb(0 0 0 / .18); transition: background .15s, transform .1s; }
+.btn:active { transform: translateY(1px); box-shadow: inset 0 -1px 0 rgb(0 0 0 / .18); }
+.btn-book { background: var(--red); } .btn-book:hover { background: #AF3D36; }
+.btn-pay { background: #0E78E6; } .btn-pay:hover { background: #0A64C2; }
+.card[data-status="booked"] .art, .card[data-status="closed"] .art { filter: saturate(.25) brightness(.95); }
+
+.card.in { opacity: 1; transform: none; }
+
+/* 手機篩選面板 */
+.sheet-bg { position: fixed; inset: 0; background: rgb(8 20 40 / .45); opacity: 0; pointer-events: none; transition: opacity .25s; z-index: 20; }
+.sheet { position: fixed; left: 0; right: 0; bottom: 0; background: var(--surface); color: var(--ink);
+  border-radius: 22px 22px 0 0; padding: 10px 16px 22px; transform: translateY(105%); transition: transform .32s cubic-bezier(.2,.8,.2,1); z-index: 21; }
+.sheet::before { content: ""; display: block; width: 44px; height: 5px; border-radius: 3px; background: var(--line); margin: 0 auto 12px; }
+.sheet .sh { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+.sheet .sh b { font-size: 19px; font-weight: 900; }
+.sheet .sh button { border: 0; background: none; color: var(--primary); font-weight: 700; min-height: 44px; cursor: pointer; }
+.sheet .fs { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.sheet .apply { margin-top: 16px; width: 100%; height: 50px; border-radius: 14px; border: 0; background: var(--primary); color: #fff; font-weight: 900; font-size: 17px; cursor: pointer; }
+body.open .sheet { transform: none; } body.open .sheet-bg { opacity: 1; pointer-events: auto; }
+
+/* 配色試看（設計稿用） */
+.review { position: fixed; right: 16px; bottom: 16px; z-index: 30; background: #fff; color: #1f2937; border-radius: 14px;
+  box-shadow: 0 12px 30px rgb(0 0 0 / .18); padding: 10px 12px; font-size: 13px; display: grid; gap: 6px; }
+.review p { color: #6b7280; }
+.review .row { display: flex; gap: 6px; flex-wrap: wrap; }
+.review button { border: 2px solid transparent; border-radius: 10px; padding: 4px 8px 4px 4px; background: #f3f4f6; cursor: pointer; display: flex; align-items: center; gap: 6px; font-size: 13px; }
+.review button[aria-pressed="true"] { border-color: #2894FF; background: #fff; }
+.review .sw { display: inline-flex; border-radius: 6px; overflow: hidden; }
+.review .sw i { width: 12px; height: 22px; }
+
+/* RWD */
+@media (max-width: 1023px) {
+  .grid { grid-template-columns: repeat(2, 1fr); }
+  .filters { display: none; }
+  .summary { display: flex; gap: 10px; margin-top: 20px; }
+  .summary .now { flex: 1; background: var(--surface); color: var(--ink); border-radius: 14px; padding: 8px 14px; }
+  .summary .now b { display: block; font-size: 16px; }
+  .summary .now span { font-size: 13px; color: var(--muted); }
+  .summary .open { flex: none; min-width: 92px; border-radius: 14px; border: 2px solid #fff; background: rgb(255 255 255 / .14);
+    color: #fff; font-weight: 900; display: flex; align-items: center; justify-content: center; gap: 6px; cursor: pointer; }
+}
+@media (max-width: 767px) {
+  main { padding: 24px 0 70px; }
+  .grid { grid-template-columns: 1fr; }
+  .hero .wrap { padding: 28px 0 20px; }
+  .hero .court { width: 150%; right: -45%; top: -10px; opacity: .45; }
+  .hero p.lead { font-size: 15px; }
+  .review { left: 12px; right: 12px; bottom: 12px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before { animation: none !important; transition: none !important; }
+  .card { opacity: 1; transform: none; }
+  .hero .court path, .hero .court rect, .hero .court line { stroke-dashoffset: 0; }
+  .hero .court .arc { opacity: 1; }
+  .ticker .track { padding-left: 0; }
+}
+</style>
+</head>
+<body data-palette="sunrise">
+
+<svg width="0" height="0" style="position:absolute"><defs>
+  <linearGradient id="g-floor" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".10"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
+</defs></svg>
+
+<header class="top">
+  <div class="wrap">
+    <a class="brand" href="#">
+      <svg viewBox="0 0 32 32" aria-hidden="true"><rect x="2" y="6" width="28" height="20" rx="4" fill="var(--primary)"/><path d="M16 6v20M2 16h6M24 16h6M8 10v12M24 10v12" stroke="#fff" stroke-width="1.8" fill="none"/></svg>
+      場地預約
+    </a>
+    <button class="login">登入</button>
+  </div>
+</header>
+
+<div class="ticker" aria-label="公告">
+  <div class="wrap">
+    <span class="tag">公告</span>
+    <div class="lane"><div class="track">
+      <span>11/10 颱風停館，全館暫停開放</span>
+      <span>11/15 起 2 號場地板整修，暫停一週</span>
+      <span>11/20 桌球 2 號桌更換球網，暫停半天</span>
+    </div></div>
+  </div>
+</div>
+
+<section class="hero">
+  <svg class="court" viewBox="0 0 680 340" aria-hidden="true">
+    <rect x="40" y="40" width="600" height="260"/>
+    <line x1="40" y1="62" x2="640" y2="62"/><line x1="40" y1="278" x2="640" y2="278"/>
+    <line x1="340" y1="40" x2="340" y2="300"/>
+    <line x1="250" y1="40" x2="250" y2="300"/><line x1="430" y1="40" x2="430" y2="300"/>
+    <line x1="72" y1="40" x2="72" y2="300"/><line x1="608" y1="40" x2="608" y2="300"/>
+    <line x1="72" y1="170" x2="250" y2="170"/><line x1="430" y1="170" x2="608" y2="170"/>
+    <path class="arc" d="M60 300 Q 330 -40 610 250"/>
+    <circle class="shuttle" r="7" opacity="0"><set attributeName="opacity" to="1" begin="1.6s" fill="freeze"/><animateMotion dur="1.4s" begin="1.6s" fill="freeze" calcMode="spline" keyTimes="0;1" keySplines=".3 .1 .3 1" path="M60 300 Q 330 -40 610 250"/></circle>
+  </svg>
+  <div class="wrap">
+    <h1>找個空場，<br>今天就上場</h1>
+    <p class="lead">選好日期和時段，馬上知道哪些場地還空著。</p>
+
+    <form class="filters" aria-label="篩選場地">
+      <div class="field"><label for="d">日期</label><select id="d"><option>11/08（六）</option></select></div>
+      <div class="field"><label for="t">開始時間</label><select id="t"><option>15:00</option></select></div>
+      <div class="field"><label for="h">時數</label><select id="h"><option>1 小時</option><option>2 小時</option><option>3 小時</option></select></div>
+      <div class="field"><label for="k">場地類型</label><select id="k"><option>全部</option><option>羽球場</option><option>桌球</option></select></div>
+      <div class="field"><label for="p">可容納人數</label><select id="p"><option>不限</option></select></div>
+      <label class="check"><input type="checkbox"> 只看空閒</label>
+    </form>
+
+    <div class="summary">
+      <div class="now"><b>11/08（六）15:00・1 小時</b><span>全部類型・人數不限</span></div>
+      <button class="open" type="button" onclick="document.body.classList.add('open')">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M3 5h18l-7 8v6l-4-2v-4z"/></svg>篩選
+      </button>
+    </div>
+  </div>
+</section>
+
+<main>
+  <div class="wrap grid" id="grid"></div>
+</main>
+
+<div class="sheet-bg" onclick="document.body.classList.remove('open')"></div>
+<div class="sheet" role="dialog" aria-label="篩選">
+  <div class="sh"><b>篩選</b><button type="button">清除</button></div>
+  <div class="fs">
+    <div class="field"><label>日期（30 天內）</label><select><option>11/08（六）</option></select></div>
+    <div class="field"><label>開始時間</label><select><option>15:00</option></select></div>
+    <div class="field"><label>時數（1～3 小時）</label><select><option>1 小時</option></select></div>
+    <div class="field"><label>場地類型</label><select><option>全部</option></select></div>
+    <div class="field"><label>可容納人數</label><select><option>不限</option></select></div>
+    <label class="check"><input type="checkbox"> 只看空閒</label>
+  </div>
+  <button class="apply" type="button" onclick="document.body.classList.remove('open')">套用</button>
+</div>
+
+<aside class="review" aria-label="配色試看">
+  <p>配色試看（設計稿用，正式網站不會有）</p>
+  <div class="row" id="pal"></div>
+</aside>
+
+<script>
+const art = {
+  badminton: `<rect class="floor" width="400" height="200"/><g class="ln"><rect x="40" y="30" width="320" height="140"/><line x1="40" y1="42" x2="360" y2="42"/><line x1="40" y1="158" x2="360" y2="158"/><line x1="200" y1="30" x2="200" y2="170"/><line x1="152" y1="30" x2="152" y2="170"/><line x1="248" y1="30" x2="248" y2="170"/><line x1="56" y1="30" x2="56" y2="170"/><line x1="344" y1="30" x2="344" y2="170"/><line x1="56" y1="100" x2="152" y2="100"/><line x1="248" y1="100" x2="344" y2="100"/></g>`,
+  tt: `<rect class="floor" width="400" height="200"/><g class="ln"><rect x="80" y="45" width="240" height="110" rx="3"/><line x1="200" y1="38" x2="200" y2="162" stroke-width="4"/><line x1="80" y1="100" x2="320" y2="100" stroke-dasharray="6 6"/></g>`,
+  basket: `<rect class="floor" width="400" height="200"/><g class="ln"><rect x="30" y="20" width="340" height="160"/><rect x="30" y="68" width="80" height="64"/><circle cx="110" cy="100" r="32"/><path d="M30 34 H70 A 96 96 0 0 1 70 166 H30"/><line x1="200" y1="20" x2="200" y2="180"/><circle cx="200" cy="100" r="30"/></g>`,
+  room: `<rect class="floor" width="400" height="200"/><g class="ln" stroke-opacity=".6"><path d="M0 50H400M0 100H400M0 150H400M80 0V200M160 0V200M240 0V200M320 0V200"/><circle cx="200" cy="100" r="40" stroke-opacity="1"/></g>`
+};
+const venues = [
+  ["badminton", "羽球場", "羽球 A 場", "free"],
+  ["badminton", "羽球場", "羽球 B 場", "hold"],
+  ["tt", "桌球", "桌球 1 號桌", "mine"],
+  ["basket", "籃球場", "籃球場", "booked"],
+  ["room", "多功能教室", "多功能教室", "closed"],
+  ["tt", "桌球", "桌球 2 號桌", "free"],
+];
+const label = { free: "空閒", hold: "保留中", mine: "你的保留", booked: "已預約", closed: "暫停開放" };
+// 模擬後端資料：保留中的卡片帶保留到期時間
+const now = Date.now();
+const expires = { "羽球 B 場": now + 12 * 60e3 - 5e3, "桌球 1 號桌": now + 2 * 60e3 - 5e3 };
+const HOLD = 15 * 60e3;
+const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+function cardHTML([a, kind, name, st]) {
+  return `<article class="card" data-status="${st}" data-name="${name}">
+    <div class="art art-${a}"><svg viewBox="0 0 400 200" preserveAspectRatio="xMidYMid slice" aria-hidden="true">${art[a]}</svg><span class="photo-note">場地照片</span></div>
+    <div class="body">
+      <div class="head"><div><p class="kind">${kind}</p><h3>${name}</h3></div><div class="status">${label[st]}</div></div>
+      ${st === "hold" || st === "mine" ? `<p class="left"><span class="bar"><i></i></span><span class="t"></span></p>` : ""}
+      <div class="foot">
+        <p class="price"><span class="cur num">$</span><span class="num">300</span><span class="unit">／小時</span></p>
+        ${st === "free" ? `<button class="btn btn-book">預約</button>` : st === "mine" ? `<button class="btn btn-pay">繼續付款</button>` : ""}
+      </div>
+    </div>
+  </article>`;
+}
+const grid = document.getElementById("grid");
+grid.innerHTML = venues.map(cardHTML).join("");
+
+// 卡片捲進畫面才出現：同一批進來的，照順序（左到右、上到下）一張接一張
+const io = new IntersectionObserver(entries => {
+  const coming = entries.filter(e => e.isIntersecting).map(e => e.target)
+    .sort((a, b) => [...grid.children].indexOf(a) - [...grid.children].indexOf(b));
+  coming.forEach(el => {
+    const t = performance.now(); nextAt = Math.max(nextAt, t);      // 排隊：每張比前一張晚 140ms
+    el.style.setProperty("--d", Math.round(nextAt - t) + "ms"); nextAt += 140;
+    el.classList.add("in"); io.unobserve(el);
+  });
+}, { threshold: 0.2 });
+let nextAt = 0;
+[...grid.children].forEach(el => io.observe(el));
+function frame() {
+  const t = Date.now();
+  venues.forEach((v, i) => {
+    if (v[3] !== "hold" && v[3] !== "mine") return;
+    const left = Math.max(0, expires[v[2]] - t);
+    const card = grid.children[i];
+    if (left === 0) { v[3] = "free"; card.outerHTML = cardHTML(v); grid.children[i].classList.add("in"); return; }
+    const mins = Math.ceil(left / 60e3);
+    const ratio = reduce ? mins * 60e3 / HOLD : left / HOLD;   // 減少動態：每分鐘跳一格
+    card.querySelector(".bar i").style.transform = `scaleX(${ratio})`;  // 每一幀更新，連續縮短
+    const label = `剩 ${mins} 分鐘`, el = card.querySelector(".t");
+    if (el.textContent !== label) el.textContent = label;
+    card.querySelector(".left").classList.toggle("urgent", left <= 3 * 60e3);
+  });
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+
+const palettes = [
+  ["court", "球場藍", ["#2894FF", "#28C8FF", "#B8F23A", "#0B4A8C"]],
+  ["electric", "電光紫", ["#2894FF", "#7B5CFF", "#3DFFC5", "#2A2F8F"]],
+  ["sunrise", "晨跑橘", ["#0A5EB8", "#2894FF", "#FF8A3D", "#12B886"]],
+  ["night", "夜賽", ["#081A33", "#2894FF", "#4DF0FF", "#C6FF3D"]],
+];
+const pal = document.getElementById("pal");
+const start = new URLSearchParams(location.search).get("p") || "sunrise";
+pal.innerHTML = palettes.map(([id, n, c]) => `<button type="button" data-id="${id}" aria-pressed="${id === start}"><span class="sw">${c.map(x => `<i style="background:${x}"></i>`).join("")}</span>${n}</button>`).join("");
+document.body.dataset.palette = start;
+pal.addEventListener("click", e => {
+  const b = e.target.closest("button"); if (!b) return;
+  document.body.dataset.palette = b.dataset.id;
+  pal.querySelectorAll("button").forEach(x => x.setAttribute("aria-pressed", x === b));
+});
+if (new URLSearchParams(location.search).has("sheet")) document.body.classList.add("open");
+if (new URLSearchParams(location.search).has("clean")) document.querySelector(".review").remove();
+</script>
+</body>
+</html>
