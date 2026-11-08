@@ -5,7 +5,7 @@
 <title>後台・預約總覽</title>
 <link rel="stylesheet" href="assets/base.css">
 <style>
-.board { display: grid; grid-template-columns: 140px repeat(14, minmax(56px, 1fr)); min-width: 980px; }
+.board { display: grid; grid-template-columns: 140px repeat(12, minmax(60px, 1fr)); min-width: 900px; }
 .board > div { height: 56px; border-bottom: 1px solid var(--line); border-right: 1px solid #E8EEF5; position: relative; }
 .board .hd { height: 40px; font-family: "Barlow Condensed", sans-serif; font-size: 17px; color: var(--muted); display: grid; place-items: center; background: var(--soft); }
 .board .vn { display: flex; align-items: center; padding: 0 14px; font-weight: 700; background: var(--surface); position: sticky; left: 0; z-index: 2; }
@@ -44,14 +44,14 @@
 </div>
 <script src="assets/base.js"></script>
 <script>
-const hours = Array.from({ length: 14 }, (_, i) => 8 + i);
+const hours = Array.from({ length: 12 }, (_, i) => 9 + i);   // 09:00–21:00，最後一場 20:00
 const rows = [
   ["羽球 A 場", [[9, 2, "paid", "陳＊婷"], [15, 2, "paid", "王＊明"], [19, 1, "paid", "林＊宏"]]],
   ["羽球 B 場", [[10, 1, "paid", "張＊華"], [15, 1, "hold", "剩 12 分"], [18, 2, "paid", "李＊安"]]],
-  ["桌球 1 號桌", [[8, 1, "paid", "吳＊翰"], [15, 1, "hold", "剩 2 分"], [20, 1, "canc", "退款中"]]],
+  ["桌球 1 號桌", [[9, 1, "paid", "吳＊翰"], [15, 1, "hold", "剩 2 分"], [20, 1, "canc", "退款中"]]],
   ["桌球 2 號桌", [[13, 2, "paid", "黃＊芸"]]],
   ["籃球場", [[16, 3, "paid", "周＊廷"]]],
-  ["多功能教室", [[8, 6, "closed", "保養"], [18, 2, "paid", "社團"]]],
+  ["多功能教室", [[9, 5, "closed", "保養"], [18, 2, "paid", "社團"]]],
 ];
 const b = document.getElementById("board");
 let h = '<div class="hd"></div>' + hours.map(x => `<div class="hd">${String(x).padStart(2, "0")}</div>`).join("");

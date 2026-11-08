@@ -21,7 +21,7 @@ if (document.querySelector("header[data-top]")) {
   f.className = "foot-site";
   f.innerHTML = `<div class="wrap">
     <div><a class="brand" href="首頁設計稿.html">${LOGO}場地預約</a><p>線上查空檔、預約、付款，前一天晚上 LINE 提醒你。</p></div>
-    <div><h3>場館資訊</h3><ul><li>開放時間 08:00–22:00</li><li>電話 03-123-4567</li><li>新竹市東區運動路 100 號</li></ul></div>
+    <div><h3>場館資訊</h3><ul><li>開放時間 09:00–21:00</li><li>電話 03-123-4567</li><li>新竹市東區運動路 100 號</li></ul></div>
     <div><h3>說明</h3><ul><li><a href="#">隱私權說明</a></li><li><a href="#">使用規則與取消退款</a></li><li><a href="首頁設計稿.html">回首頁</a></li></ul></div>
   </div><div class="wrap copy">© 2026 場地預約平台</div>`;
   document.body.append(f);
