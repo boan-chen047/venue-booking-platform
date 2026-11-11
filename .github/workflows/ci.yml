@@ -1,0 +1,45 @@
+# 每次推送和開 PR 都自動檢查：程式碼檢查 → 型別檢查 → 單元測試 → 正式版建置。
+# 任何一步失敗，GitHub 上那次 commit 會標紅色叉叉。
+# BDD 情境（pnpm test:bdd）還沒有步驟定義，等寫好再加進來。
+name: CI
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+
+# 同一個分支連續推送時，取消還在跑的舊檢查，只留最新的
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    name: 檢查與建置
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+
+      # pnpm 版本讀 package.json 的 packageManager 欄位
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: pnpm
+
+      # --frozen-lockfile：照 pnpm-lock.yaml 安裝，鎖定檔跟 package.json 對不上就失敗
+      - run: pnpm install --frozen-lockfile
+
+      - name: 程式碼檢查（ESLint）
+        run: pnpm lint
+
+      - name: 型別檢查（vue-tsc）
+        run: pnpm typecheck
+
+      - name: 單元測試（Vitest）
+        run: pnpm test
+
+      - name: 正式版建置
+        run: pnpm build

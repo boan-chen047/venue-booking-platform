@@ -5,7 +5,8 @@
 import type { VenueCardData } from '#shared/types/venue'
 import type { Slot } from '#shared/utils/slot'
 
-const props = defineProps<{ venue: VenueCardData, slot: Slot }>()
+// 屬性叫 timeSlot 不叫 slot：slot 是 Vue 以前的保留屬性名（現在的 <template #名稱>），容易搞混，ESLint 也會擋
+const props = defineProps<{ venue: VenueCardData, timeSlot: Slot }>()
 
 // 倒數到 0 先在畫面上變回空閒，不用等下一次查詢（3 秒內查詢結果也會是空閒）
 const expired = ref(false)
@@ -15,7 +16,7 @@ const status = computed(() => (expired.value ? 'free' : props.venue.status))
 // 「預約」帶著首頁選的時段進場地詳細頁；「繼續付款」回到確認預約頁（頁面之後做）
 const bookTo = computed(() => ({
   path: `/venues/${props.venue.id}`,
-  query: { date: props.slot.date, hour: props.slot.hour, hours: props.slot.hours },
+  query: { date: props.timeSlot.date, hour: props.timeSlot.hour, hours: props.timeSlot.hours },
 }))
 </script>
 

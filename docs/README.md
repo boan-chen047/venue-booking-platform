@@ -62,4 +62,6 @@
   - 狀態標籤改成膠囊形，跟按鈕區分。
   - 設計稿（`設計稿/`）還是舊顏色，以程式為準。
 
+- 2026/11/12：加上程式碼檢查（ESLint）、型別檢查（vue-tsc）和 GitHub Actions 自動檢查；專案推上 GitHub（boan-chen047/venue-booking-platform）。場地卡片的 `slot` 屬性改名 `timeSlot`（`slot` 是 Vue 以前的保留屬性名）。
+
 **下一步：** 預約明細（送出後要去的頁面）、第 5 週的頁面（第一次登入、個人資料、刪除帳號）；再連接 Supabase 與 Vercel、建資料表，照 A1、A2 情境做帳號系統。

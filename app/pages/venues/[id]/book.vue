@@ -117,7 +117,7 @@ async function submit() {
 
     <div class="grid items-stretch gap-6 lg:grid-cols-[1.6fr_1fr]">
       <div class="grid min-w-0 content-start gap-5">
-        <AppPanel title="日期" class="reveal" v-reveal>
+        <AppPanel v-reveal title="日期" class="reveal">
           <template #actions><span class="text-sm text-muted-foreground">今天起 30 天內</span></template>
           <div class="days -mx-1 flex gap-2 overflow-x-auto px-1 pb-1">
             <button
@@ -134,7 +134,7 @@ async function submit() {
           </div>
         </AppPanel>
 
-        <AppPanel title="時段" class="reveal" v-reveal>
+        <AppPanel v-reveal title="時段" class="reveal">
           <template #actions>
             <div class="legend flex flex-wrap gap-3.5 text-[13.5px] text-muted-foreground">
               <span><i />空閒</span><span><i class="s" />你選的</span><span><i class="h" />保留中</span><span><i class="x" />不可預約</span>
@@ -146,7 +146,7 @@ async function submit() {
         </AppPanel>
       </div>
 
-      <AppPanel title="確認預約" class="reveal flex flex-col [&>div]:flex [&>div]:flex-1 [&>div]:flex-col" v-reveal>
+      <AppPanel v-reveal title="確認預約" class="reveal flex flex-col [&>div]:flex [&>div]:flex-1 [&>div]:flex-col">
         <InfoList :items="summary" />
         <div class="mt-3.5 flex items-baseline justify-between border-t border-dashed border-border pt-3.5">
           <span class="font-bold">金額</span>

@@ -11,8 +11,9 @@ export default defineNuxtConfig({
     plugins: [tailwindcss()],
   },
 
-  // shadcn-vue 元件放在 app/components/ui，用的時候不用 import
-  modules: ['shadcn-nuxt'],
+  // shadcn-nuxt：shadcn-vue 元件放在 app/components/ui，用的時候不用 import
+  // @nuxt/eslint：程式碼檢查（pnpm lint），規則在 eslint.config.mjs
+  modules: ['shadcn-nuxt', '@nuxt/eslint'],
   shadcn: {
     prefix: '',
     componentDir: './app/components/ui',

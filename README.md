@@ -18,11 +18,15 @@
 pnpm install
 pnpm dev            # 開發伺服器，http://localhost:3000
 pnpm test           # 單元測試（Vitest）
+pnpm lint           # 程式碼檢查（ESLint，規則在 eslint.config.mjs）
+pnpm typecheck      # 型別檢查（vue-tsc）
 pnpm test:bdd       # BDD 情境（Playwright，手機與電腦兩種寬度各跑一次）
 pnpm build          # 正式打包
 ```
 
 第一次跑 BDD 前要先裝瀏覽器：`pnpm exec playwright install chromium`。
+
+推上 GitHub 後會自動跑一次 lint、型別檢查、單元測試和建置（`.github/workflows/ci.yml`）；推之前可以先在本機跑同樣四個指令。
 
 ## 資料夾
 

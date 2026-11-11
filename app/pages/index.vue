@@ -92,7 +92,7 @@ useIntervalFn(() => { if (visibility.value === 'visible') refresh() }, 3000)
 
     <main class="mx-auto w-[min(1200px,100%-32px)] pt-6 pb-16 md:pt-10 md:pb-24">
       <div v-if="data?.venues.length" class="grid grid-cols-1 gap-[22px] md:grid-cols-2 lg:grid-cols-3">
-        <VenueCard v-for="v in data.venues" :key="v.id" :venue="v" :slot="data.slot" />
+        <VenueCard v-for="v in data.venues" :key="v.id" :venue="v" :time-slot="data.slot" />
       </div>
       <AppPanel v-else-if="data" title="沒有符合條件的場地" body="white">
         <p class="text-muted-foreground">換個時段，或把「只看空閒」、場地類型、人數的條件拿掉看看。</p>
