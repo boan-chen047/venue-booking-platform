@@ -1,0 +1,117 @@
+@import "tailwindcss";
+@import "tw-animate-css";   /* shadcn-vue 面板滑出、淡入的動畫 class（animate-in、slide-in-from-bottom…） */
+
+/* 深色模式只在 <html class="dark"> 時才套用，不跟著系統設定。
+   設計稿目前只有淺色；不改的話，系統開深色模式時 shadcn 元件會變成深色樣式。 */
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* 配色與尺寸照 docs/設計稿/assets/base.css（晨跑橘）。
+   名稱沿用 shadcn-vue 的慣例（primary、muted、border…），shadcn 元件拿來就是我們的顏色。 */
+@theme {
+  --font-sans: "Noto Sans TC", system-ui, sans-serif;
+  --font-num: "Barlow Condensed", sans-serif;      /* 價格、時間等數字 */
+
+  --color-background: #D9E4F1;                    /* 頁面底色：霧藍 */
+  --color-foreground: #12253F;
+  --color-card: #FFFFFF;
+  --color-card-foreground: #12253F;
+  --color-popover: #FFFFFF;
+  --color-popover-foreground: #12253F;
+  --color-soft: #F7F9FC;                          /* 面板內容區、卡片下半部 */
+
+  --color-primary: #0A6FD6;                       /* 主色 #2894FF 深一階：白字 4.9:1（原本 #0E78E6 只有 4.33:1，不到 4.5） */
+  --color-primary-foreground: #FFFFFF;
+  --color-brand: #2894FF;                         /* 主色本身，用在大面積、圖示 */
+  --color-brand-deep: #1D5FA8;
+  --color-spark: #FF8A3D;                         /* 晨跑橘的橘 */
+
+  --color-secondary: #FFFFFF;
+  --color-secondary-foreground: #12253F;
+  --color-muted: #E1E5EC;
+  --color-muted-foreground: #4F5D70;              /* 灰色說明字：在霧藍底上 5.3:1（原本 #5C6B80 只有 4.2:1） */
+  --color-accent: #E8F1FC;
+  --color-accent-foreground: #12253F;
+  --color-destructive: #C8473F;                   /* 「預約」按鈕、危險操作 */
+  --color-destructive-foreground: #FFFFFF;
+
+  --color-border: #D8E1EC;
+  --color-input: #7A8699;                         /* 輸入框外框：深灰 */
+  --color-ring: #2894FF;
+
+  /* 狀態標籤（StatusChip）：同色系的淺底、中間色邊框、深色字 */
+  --color-free-bg: #B7E6CC;  --color-free-bd: #3FAE79;  --color-free-fg: #0B4F33;
+  --color-hold-bg: #FFE4A8;  --color-hold-bd: #EDB13A;  --color-hold-fg: #6B4100;
+  --color-mine-bg: #BDD8FF;  --color-mine-bd: #4F9DFF;  --color-mine-fg: #08468C;
+  --color-off-bg: #D3D9E2;   --color-off-bd: #9DA8B8;   --color-off-fg: #3D4857;
+
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 18px;
+  --radius-xl: 22px;
+}
+
+@layer base {
+  :root {
+    --radius: 12px;
+    /* 固定尺寸元件：按鈕、狀態標籤只換文字，大小不跟著字數變 */
+    --chip-w: 104px;
+    --chip-h: 36px;   /* 比按鈕（46px）矮、做成膠囊形，才不會被當成能點的按鈕 */
+    --btn-w: 112px;
+    --btn-h: 46px;
+  }
+  * {
+    @apply border-border;
+  }
+  html {
+    -webkit-text-size-adjust: 100%;
+  }
+  body {
+    @apply bg-background text-foreground font-sans;
+    font-size: 16px;   /* 內文至少 16px；iOS 輸入框小於 16px 會自動放大畫面 */
+    line-height: 1.6;
+  }
+}
+
+/* 頁面背景：霧藍底上慢慢飄的柔光（設計稿 base.css 的 body::before） */
+@layer base {
+  body { position: relative; min-height: 100vh; }
+  body::before {
+    content: ""; position: fixed; inset: -25%; z-index: -1; pointer-events: none;
+    background:
+      radial-gradient(40% 35% at 30% 30%, color-mix(in srgb, var(--color-brand) 22%, transparent), transparent 70%),
+      radial-gradient(35% 30% at 75% 70%, color-mix(in srgb, var(--color-spark) 16%, transparent), transparent 70%),
+      radial-gradient(30% 30% at 80% 20%, color-mix(in srgb, var(--color-brand) 12%, transparent), transparent 70%);
+    filter: blur(30px);
+    animation: drift 40s ease-in-out infinite alternate;
+  }
+}
+@keyframes drift {
+  0% { transform: translate(0, 0) scale(1); }
+  50% { transform: translate(4%, -3%) scale(1.06); }
+  100% { transform: translate(-4%, 3%) scale(1); }
+}
+
+/* 三層陰影：卡片、面板浮在霧藍底上 */
+@utility shadow-panel {
+  box-shadow: 0 2px 4px rgb(16 40 80 / .10), 0 10px 20px -6px rgb(16 40 80 / .22), 0 24px 44px -16px rgb(16 40 80 / .38);
+}
+@utility shadow-soft {
+  box-shadow: 0 1px 2px rgb(16 40 80 / .08), 0 6px 14px -8px rgb(16 40 80 / .25);
+}
+
+/* v-reveal（app/plugins/reveal.ts）：捲到才出現，1.4 秒浮起淡入 */
+.reveal {
+  opacity: 0; transform: translateY(48px) scale(.97);
+  transition: opacity 1.4s cubic-bezier(.2,.7,.2,1), transform 1.4s cubic-bezier(.2,.7,.2,1);
+  transition-delay: var(--reveal-delay, 0ms);
+}
+.reveal.in { opacity: 1; transform: none; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+  .reveal { opacity: 1; transform: none; }
+}

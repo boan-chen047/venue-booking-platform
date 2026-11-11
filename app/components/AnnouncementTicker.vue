@@ -1,0 +1,52 @@
+<script setup lang="ts">
+// 公告跑馬燈（04 第六章（二））：一行、從右往左慢慢捲、循環。
+// 會一直動的內容要能讓人停下來（WCAG 2.2.2）：右邊有暫停／播放鈕，手機也能按；滑鼠移上去也會暫停。
+// 開了「減少動態」的人不捲動，改成每 5 秒換一則（暫停時也不換）。後台公告頁的預覽也用這個元件。
+import type { Announcement } from '#shared/types/venue'
+import { useIntervalFn, usePreferredReducedMotion } from '@vueuse/core'
+import { Pause, Play } from '@lucide/vue'
+
+const props = defineProps<{ items: Announcement[] }>()
+
+const reduce = usePreferredReducedMotion()
+const paused = ref(false)
+const index = ref(0)
+useIntervalFn(() => {
+  if (!paused.value && reduce.value === 'reduce' && props.items.length > 1) index.value = (index.value + 1) % props.items.length
+}, 5000)
+</script>
+
+<template>
+  <div v-if="items.length" class="ticker overflow-clip bg-[#1C2B40] text-white" :class="{ paused }" role="region" aria-label="公告">
+    <div class="mx-auto flex h-11 w-[min(1200px,100%-32px)] items-center gap-3">
+      <!-- 深藍字配橘底 6.2:1（白字只有 2.35:1） -->
+      <span class="flex-none rounded-[6px] bg-spark px-2.5 py-0.5 text-sm font-bold text-[#1C2B40]">公告</span>
+      <!-- min-w-0：不設的話跑馬燈的長文字會把這一欄撐寬，右邊的暫停鈕被擠出畫面 -->
+      <div class="lane min-w-0 flex-1 overflow-clip">
+        <p v-if="reduce === 'reduce'" class="truncate">{{ items[index]?.text }}</p>
+        <div v-else class="track">
+          <span v-for="a in items" :key="a.id">{{ a.text }}</span>
+        </div>
+      </div>
+      <button
+        type="button"
+        class="-mr-2.5 grid size-11 flex-none cursor-pointer place-items-center rounded-full text-[#B9C7DA] hover:text-white focus-visible:outline-3 focus-visible:outline-ring"
+        :aria-label="paused ? '繼續播放公告' : '暫停公告'"
+        @click="paused = !paused"
+      >
+        <component :is="paused ? Play : Pause" class="size-[18px]" aria-hidden="true" />
+      </button>
+    </div>
+  </div>
+</template>
+
+<style scoped>
+.lane { mask-image: linear-gradient(90deg, transparent, #000 4%, #000 92%, transparent); }
+.track { display: inline-flex; gap: 56px; white-space: nowrap; padding-left: 100%; animation: run 28s linear infinite; }
+.ticker.paused .track, .lane:hover .track { animation-play-state: paused; }
+.track span::before {
+  content: ""; display: inline-block; width: 6px; height: 6px; border-radius: 50%;
+  background: var(--color-spark); margin-right: 10px; vertical-align: middle;
+}
+@keyframes run { to { transform: translateX(-100%); } }
+</style>

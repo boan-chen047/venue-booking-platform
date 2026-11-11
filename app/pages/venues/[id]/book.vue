@@ -1,0 +1,195 @@
+<script setup lang="ts">
+// 選時段＋確認預約（設計稿 docs/設計稿/確認預約.html、功能清單 B2）。
+// 點開始的時段、再點結束的時段，中間自動連起來，最多 3 小時；右邊即時顯示時段和金額，送出後保留 15 分鐘等付款。
+import type { CreateBookingResult, DaySlots, VenueDetail } from '#shared/types/venue'
+import { dateOptions, defaultSlot, formatHour, formatSlotDate, isBookable, maxHours, todayTaipei } from '#shared/utils/slot'
+import { pickRange, type HourRange } from '#shared/utils/slotRange'
+
+// 手機、平板有固定在底部的送出列，版面會在頁尾底下留空間
+definePageMeta({ bottomBar: true })
+
+const route = useRoute()
+const id = Number(route.params.id)
+const { me, login } = useMe()
+
+const { data: venue, error } = await useFetch<VenueDetail>(`/api/venues/${id}`)
+if (error.value || !venue.value) throw createError({ statusCode: 404, statusMessage: '找不到這個場地', fatal: true })
+useHead({ title: `選時段｜${venue.value.name}` })
+
+const dates = dateOptions()
+const qDate = String(route.query.date ?? '')
+const date = ref(dates.includes(qDate) ? qDate : defaultSlot().date)
+const { data: day, refresh } = await useFetch<DaySlots>(`/api/venues/${id}/slots`, { query: { date } })
+
+const free = computed(() => (day.value?.slots ?? []).filter(s => s.status === 'free' && isBookable(date.value, s.hour)).map(s => s.hour))
+
+// 從前一頁帶來的時段：整段都還空著才先選好
+function initialRange(): HourRange | null {
+  const h = Number(route.query.hour)
+  if (!free.value.includes(h)) return null
+  const n = Math.min(Math.max(Number(route.query.hours) || 1, 1), maxHours(h))
+  for (let i = 0; i < n; i++) if (!free.value.includes(h + i)) return { start: h, end: h }
+  return { start: h, end: h + n - 1 }
+}
+const range = ref<HourRange | null>(initialRange())
+const warning = ref<'max' | null>(null)
+const takenHour = ref<number | null>(null)
+
+function pick(h: number) {
+  const r = pickRange(range.value, h, free.value)
+  range.value = r.range
+  warning.value = r.warning
+  takenHour.value = null
+}
+function pickDate(d: string) {
+  if (d === date.value) return
+  date.value = d
+  range.value = null
+  warning.value = null
+  takenHour.value = null
+}
+
+const hours = computed(() => (range.value ? range.value.end - range.value.start + 1 : 0))
+// 金額只是試算，以後端送出時算的為準（B2）
+const amount = computed(() => hours.value * (venue.value?.price_per_hour ?? 0))
+const summary = computed(() => [
+  { label: '場地', value: venue.value!.name },
+  { label: '日期', value: formatSlotDate(date.value) },
+  { label: '時段', value: range.value ? `${formatHour(range.value.start)}–${formatHour(range.value.end + 1)}（${hours.value} 小時）` : '還沒選' },
+])
+
+// 日期列的文字：今天顯示「今天」，其他顯示月份
+const today = todayTaipei()
+const WEEK = ['日', '一', '二', '三', '四', '五', '六']
+const dayChip = (d: string) => ({
+  top: d === today ? '今天' : `${Number(d.slice(5, 7))} 月`,
+  num: Number(d.slice(8, 10)),
+  week: WEEK[new Date(`${d}T00:00:00Z`).getUTCDay()],
+})
+
+// 按鈕文字：還沒選時段時直接寫原因，不只是變灰（手機底部列較窄，用短一點的字）
+const buttonText = (short = false) =>
+  sending.value ? '送出中…' : !range.value ? '請先選時段' : me.value ? (short ? '送出並付款' : '送出並前往付款') : '登入並送出'
+const rangeText = computed(() => range.value
+  ? `${formatSlotDate(date.value)} ${formatHour(range.value.start)}–${formatHour(range.value.end + 1)}`
+  : '還沒選時段')
+
+const sending = ref(false)
+async function submit() {
+  if (!range.value || sending.value) return
+  // 要登入才能預約（B2）；登入完繼續送出，不用重選（A1）
+  if (!me.value && !(await login())) return
+  sending.value = true
+  try {
+    const r = await $fetch<CreateBookingResult>('/api/bookings', {
+      method: 'POST',
+      body: { venue_id: id, date: date.value, start_hour: range.value.start, hours: hours.value },
+    })
+    // 下一步是綠界付款；付款頁還沒做，先到預約明細
+    await navigateTo(`/my/bookings/${r.id}`)
+  }
+  catch (e: unknown) {
+    const err = e as { statusCode?: number, data?: { data?: { hour?: number } } }
+    if (err.statusCode === 409) {
+      takenHour.value = err.data?.data?.hour ?? range.value.start
+      range.value = null
+      warning.value = null
+      await refresh()
+    }
+    else {
+      throw e
+    }
+  }
+  finally {
+    sending.value = false
+  }
+}
+</script>
+
+<template>
+  <div v-if="venue">
+  <main class="mx-auto w-[min(1200px,100%-32px)] pb-16">
+    <PageHead
+      title="選時段"
+      description="點一下開始的時段，再點結束的時段，中間會自動連起來，最多連續 3 小時。"
+      :crumbs="[{ label: '首頁', to: '/' }, { label: venue.name, to: `/venues/${id}` }, { label: '選時段' }]"
+    />
+
+    <div class="grid items-stretch gap-6 lg:grid-cols-[1.6fr_1fr]">
+      <div class="grid min-w-0 content-start gap-5">
+        <AppPanel title="日期" class="reveal" v-reveal>
+          <template #actions><span class="text-sm text-muted-foreground">今天起 30 天內</span></template>
+          <div class="days -mx-1 flex gap-2 overflow-x-auto px-1 pb-1">
+            <button
+              v-for="d in dates"
+              :key="d"
+              type="button"
+              class="day"
+              :aria-pressed="d === date"
+              :aria-label="formatSlotDate(d)"
+              @click="pickDate(d)"
+            >
+              <small>{{ dayChip(d).top }}</small><b>{{ dayChip(d).num }}</b><small>{{ dayChip(d).week }}</small>
+            </button>
+          </div>
+        </AppPanel>
+
+        <AppPanel title="時段" class="reveal" v-reveal>
+          <template #actions>
+            <div class="legend flex flex-wrap gap-3.5 text-[13.5px] text-muted-foreground">
+              <span><i />空閒</span><span><i class="s" />你選的</span><span><i class="h" />保留中</span><span><i class="x" />不可預約</span>
+            </div>
+          </template>
+          <SlotPicker v-if="day" :day="day" :selected="range" @pick="pick" />
+          <NoticeBox v-if="warning === 'max'" tone="warn" class="mt-4">一次最多 3 小時。要打更久，請送出後再預約下一段。</NoticeBox>
+          <NoticeBox v-if="takenHour !== null" tone="error" class="mt-4">{{ formatHour(takenHour) }} 剛剛被別人保留了。請改選其他時段。</NoticeBox>
+        </AppPanel>
+      </div>
+
+      <AppPanel title="確認預約" class="reveal flex flex-col [&>div]:flex [&>div]:flex-1 [&>div]:flex-col" v-reveal>
+        <InfoList :items="summary" />
+        <div class="mt-3.5 flex items-baseline justify-between border-t border-dashed border-border pt-3.5">
+          <span class="font-bold">金額</span>
+          <PriceTag :amount="amount" unit="" size="lg" />
+        </div>
+        <p class="mt-2.5 mb-4 text-sm text-muted-foreground">送出後時段會保留 15 分鐘，請在時間內完成付款。金額以送出時的價格為準。</p>
+        <!-- 電腦版才在面板裡放按鈕；手機、平板改用底部固定列，選完時段不用往下捲找 -->
+        <ActionButton kind="book" size="wide" class="mt-auto hidden h-[52px] text-[17px] lg:inline-flex" :disabled="!range || sending" @click="submit">
+          {{ buttonText() }}
+        </ActionButton>
+      </AppPanel>
+    </div>
+  </main>
+
+  <!-- 手機、平板的底部固定列：時段＋金額＋送出（跟場地詳細頁的預約列同一種樣式） -->
+  <div
+    class="fixed inset-x-0 bottom-0 z-20 flex items-center justify-between gap-3 rounded-t-[18px] border border-border bg-card px-4 pt-3 pb-4 shadow-panel lg:hidden"
+  >
+    <div class="min-w-0" aria-live="polite">
+      <p class="truncate text-sm font-bold" :class="range ? 'text-foreground' : 'text-muted-foreground'">{{ rangeText }}</p>
+      <PriceTag :amount="amount" unit="" />
+    </div>
+    <ActionButton kind="book" :disabled="!range || sending" @click="submit">{{ buttonText(true) }}</ActionButton>
+  </div>
+  </div>
+</template>
+
+<style scoped>
+.days { scrollbar-width: thin; scrollbar-color: #C3CCD8 transparent; }
+.day {
+  flex: none; width: 72px; height: 72px; border-radius: 14px; border: 1.5px solid var(--color-border); background: var(--color-card);
+  cursor: pointer; display: grid; place-items: center; line-height: 1.2;
+}
+.day b { font-family: var(--font-num); font-size: 26px; font-style: italic; }
+.day small { font-size: 12.5px; color: var(--color-muted-foreground); }
+.day[aria-pressed="true"] { background: var(--color-primary); border-color: var(--color-primary); color: #fff; }
+.day[aria-pressed="true"] small { color: #fff; } /* 淺藍字在主色上只有 3.6:1，改白字 */
+.day:focus-visible { outline: 3px solid var(--color-ring); outline-offset: 2px; }
+.legend i {
+  display: inline-block; width: 14px; height: 14px; border-radius: 4px; vertical-align: -2px; margin-right: 6px;
+  border: 1.5px solid var(--color-border); background: var(--color-card);
+}
+.legend i.s { background: var(--color-mine-bg); border-color: var(--color-mine-bd); }
+.legend i.h { background: #FFF3D6; border-color: #F5D58A; }
+.legend i.x { background: var(--color-muted); border-color: var(--color-muted); }
+</style>

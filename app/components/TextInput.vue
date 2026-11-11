@@ -1,0 +1,17 @@
+<script setup lang="ts">
+// 輸入框：shadcn-vue 的 Input 套上設計稿的樣子（深灰外框、48px 高；輸入時藍框、錯誤時紅框）。
+import { Input } from '@/components/ui/input'
+
+defineProps<{ invalid?: boolean }>()
+const model = defineModel<string>()
+</script>
+
+<template>
+  <Input
+    v-model="model"
+    :aria-invalid="invalid || undefined"
+    class="h-12 min-w-0 rounded-md border-[1.5px] border-input bg-card px-3.5 text-base md:text-base shadow-none
+           focus-visible:border-ring focus-visible:ring-4 focus-visible:ring-ring/20
+           aria-invalid:border-[#D9645B] aria-invalid:ring-4 aria-invalid:ring-[#D9645B]/15"
+  />
+</template>
