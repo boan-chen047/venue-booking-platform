@@ -14,7 +14,8 @@
 | 首頁：場地卡片、篩選、公告、每 3 秒更新狀態 | 完成（讀資料庫） |
 | 場地詳細頁、選時段＋確認預約頁 | 完成（讀資料庫；送出預約呼叫資料庫函式） |
 | 資料庫：13 張資料表、權限、銀行代號、範例資料 | 完成，已套到 Supabase |
-| LINE 登入、第一次登入、個人資料、刪除帳號 | 還沒做（開發模式先用假登入「王小明」） |
+| LINE 登入、第一次登入（隱私權說明、姓名電話） | 完成 |
+| 加入官方帳號好友、停權與禁約提示、個人資料頁、刪除帳號 | 還沒做 |
 | 預約明細、取消、綠界付款、退款 | 還沒做 |
 | 管理後台、LINE 提醒、Google Drive 備份 | 還沒做 |
 
@@ -60,8 +61,12 @@ pnpm dev
 |---|---|
 | `SUPABASE_URL` | Supabase 專案網址 |
 | `SUPABASE_SECRET_KEY` | 後端專用金鑰，可以繞過所有權限，只能放在後端 |
+| `LINE_LOGIN_CHANNEL_ID`、`LINE_LOGIN_CHANNEL_SECRET` | LINE Login channel 的編號與密鑰 |
+| `SESSION_SECRET` | 簽登入憑證用的亂數，至少 32 個字元；產生方式寫在 `.env.example` |
 
-**開發模式的假登入：** LINE 登入還沒做，開發模式（`pnpm dev`）按「登入」會直接變成範例資料裡的「王小明」。正式環境不認這個登入，所以線上版目前不能送出預約。
+**LINE 登入要登記 Callback URL：** 在 LINE Developers Console 的 channel → LINE Login 分頁，登記 `<網站網址>/api/auth/line/callback`。本機是 `http://localhost:3000/api/auth/line/callback`，正式環境是 Vercel 的網址。channel 是 Developing 狀態時只有自己能登入，要給別人用得切成 Published。
+
+**開發用的登入頁：** 開發模式（`pnpm dev`）可以開 `/dev/login`，選一個假的 LINE 使用者（老顧客、管理者、新顧客），不用真的操作 LINE。沒填 LINE 金鑰時，按「登入」會自動到這一頁。正式環境沒有這一頁。
 
 其他指令：
 
@@ -108,7 +113,7 @@ supabase db push --include-seed
 | 資料夾 | 放什麼 |
 |---|---|
 | `app/` | 網頁畫面：`pages/` 頁面、`components/` 元件（`ui/` 是 shadcn-vue）、`assets/css/main.css` 配色 |
-| `server/` | 後端 API：`api/` 路由、`utils/supabase.ts` 資料庫連線、`utils/venueStore.ts` 查詢、`utils/currentUser.ts` 目前是誰在操作 |
+| `server/` | 後端 API：`api/` 路由、`utils/supabase.ts` 資料庫連線、`utils/venueStore.ts` 查詢、`utils/session.ts` 登入憑證、`utils/currentUser.ts` 目前是誰在操作 |
 | `shared/` | 前端和後端共用的邏輯：`utils/slot.ts` 時段規則、`utils/slotStatus.ts` 時段狀態判斷、`utils/phone.ts` 手機號碼檢查；`types/database.ts` 是從資料庫產生的型別 |
 | `supabase/` | 資料庫的 migration 與範例資料 |
 | `features/` | BDD 情境檔（繁體中文 Gherkin） |

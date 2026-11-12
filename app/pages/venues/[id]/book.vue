@@ -4,13 +4,14 @@
 import type { CreateBookingResult, DaySlots, VenueDetail } from '#shared/types/venue'
 import { dateOptions, defaultSlot, formatHour, formatSlotDate, isBookable, maxHours, todayTaipei } from '#shared/utils/slot'
 import { pickRange, type HourRange } from '#shared/utils/slotRange'
+import { WELCOME_PATH } from '#shared/utils/paths'
 
 // 手機、平板有固定在底部的送出列，版面會在頁尾底下留空間
 definePageMeta({ bottomBar: true })
 
 const route = useRoute()
 const id = Number(route.params.id)
-const { me, login } = useMe()
+const { auth, me, login } = useMe()
 
 const { data: venue, error } = await useFetch<VenueDetail>(`/api/venues/${id}`)
 if (error.value || !venue.value) throw createError({ statusCode: 404, statusMessage: '找不到這個場地', fatal: true })
@@ -78,10 +79,12 @@ const rangeText = computed(() => range.value
 const sending = ref(false)
 async function submit() {
   if (!range.value || sending.value) return
-  // 要登入才能預約（B2）；登入完繼續送出，不用重選（A1）
-  if (!me.value && !(await login())) {
-    problem.value = '登入功能還沒開放，目前不能送出預約。'
-    return
+  // 要登入、而且完成第一次登入才能預約（B2）。
+  // 登入會離開這一頁，所以把選好的日期和時段放在網址裡帶著走，回來時還是選好的，不用重選（A1）。
+  if (!me.value) {
+    const back = `/venues/${id}/book?date=${date.value}&hour=${range.value.start}&hours=${hours.value}`
+    if (auth.value.state === 'onboarding') return navigateTo(`${WELCOME_PATH}?redirect=${encodeURIComponent(back)}`)
+    return login(back)
   }
   problem.value = null
   sending.value = true
@@ -114,7 +117,11 @@ async function submit() {
         problem.value = `你的帳號已被停權，不能預約${info.reason ? `。原因：${info.reason}` : '。'}`
         break
       case 'UNAUTHENTICATED':
-        problem.value = '請先登入再送出預約。'
+        // 登入過期了（例如在別的裝置申請過刪除帳號）
+        problem.value = '登入已經過期，請重新登入再送出。'
+        break
+      case 'ONBOARDING_REQUIRED':
+        problem.value = '請先完成註冊（同意隱私權說明、填姓名電話）再預約。'
         break
       default:
         problem.value = '送出失敗，請稍後再試一次。'

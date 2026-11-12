@@ -5,8 +5,13 @@ import type { StatusCode } from '#shared/types/status'
 // 只在開發模式（pnpm dev）看得到；正式環境當成沒有這一頁，回 404
 if (!import.meta.dev) throw createError({ statusCode: 404, statusMessage: 'Page Not Found', fatal: true })
 
-const { me } = useMe()
-const toggleLogin = () => { me.value = me.value ? null : { id: 1, name: '王小明', role: 'customer' } }
+// 切換頁首的樣子：直接改畫面上的登入狀態，不會真的登入（重新整理就恢復）
+const { auth, me } = useMe()
+const toggleLogin = () => {
+  auth.value = me.value
+    ? { state: 'guest' }
+    : { state: 'member', id: 1, name: '王小明', phone: '0912345678', role: 'customer', is_line_friend: false, suspended_reason: null, banned_until: null }
+}
 
 const slotStatuses: StatusCode[] = ['free', 'held', 'mine', 'booked', 'closed']
 const bookingStatuses: StatusCode[] = ['pending', 'payment_confirming', 'paid', 'cancelling', 'refund_pending', 'cancelled', 'expired', 'done']

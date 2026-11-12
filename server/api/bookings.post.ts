@@ -22,8 +22,8 @@ function fail(code: string, extra: Record<string, unknown> = {}): never {
 }
 
 export default defineEventHandler(async (event): Promise<CreateBookingResult> => {
-  const userId = await currentUserId(event)
-  if (userId === null) fail('UNAUTHENTICATED')
+  // 「顧客」權限：要登入，而且已完成第一次登入（沒登入 401、還沒填完資料 403）
+  const userId = (await requireMember(event)).id
 
   const body = (await readBody<Partial<CreateBookingBody>>(event)) ?? {}
   const venueId = Number(body.venue_id)

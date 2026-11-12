@@ -1,34 +1,36 @@
-// 目前登入的顧客。現在是開發用的假登入；接上 LINE 登入後改成向後端 GET /api/me 取得。
-export interface Me {
-  id: number
-  name: string
-  role: 'customer' | 'admin'
-}
+// 目前是誰在用網站。資料來自後端的 GET /api/me（登入憑證在 httpOnly Cookie，前端讀不到也不用管）。
+import type { Member, MeResponse } from '#shared/types/me'
 
-// 假登入的身分：對應範例資料裡的 dev-customer（supabase/seed.sql）。id 只是給畫面用，後端不看這個數字
-const DEV_ME: Me = { id: 1, name: '王小明', role: 'customer' }
+export type Me = Member
 
 export function useMe() {
-  // 後端靠這個 Cookie 知道「現在是王小明」（server/utils/currentUser.ts），所以「你的保留」才認得出來；
-  // 重新整理也不會掉登入。只在開發模式有效，正式環境後端不認這個 Cookie。
-  const devLogin = useCookie<string | null>('dev_login', { sameSite: 'lax', maxAge: 60 * 60 * 24 * 7 })
+  const route = useRoute()
 
-  // useState 讓伺服器端和瀏覽器端看到同一份，所有元件共用
-  const me = useState<Me | null>('me', () => (import.meta.dev && devLogin.value === 'yes' ? DEV_ME : null))
+  // useState：伺服器端算好的結果會帶到瀏覽器，所有元件共用同一份
+  // 由 app/plugins/me.ts 在每次載入網頁時填入
+  const auth = useState<MeResponse>('me', () => ({ state: 'guest' }))
 
-  /**
-   * 登入。⚠ 現在是假的：開發模式直接當成王小明登入；正式環境還沒有登入功能，回 false。
-   * 接上 LINE 後改成導到 /api/auth/line（帶 redirect），登入完回到原頁繼續原本的動作（A1）。
-   */
-  async function login(): Promise<boolean> {
-    if (!import.meta.dev) return false
-    // 值用 yes 不用 1：Nuxt 會把 '1' 當成數字，寫回瀏覽器時變成帶引號的 "1"，後端就比對不到（實測踩到過）
-    devLogin.value = 'yes'
-    me.value = DEV_ME
-    // useCookie 是在下一輪畫面更新時才把 Cookie 寫進瀏覽器，等它寫好，緊接著送出的預約請求才帶得到
-    await nextTick()
-    return true
+  /** 已完成註冊的顧客；訪客、還沒完成第一次登入的人是 null */
+  const me = computed<Me | null>(() => (auth.value.state === 'member' ? auth.value : null))
+
+  /** 重新向後端問一次（伺服器端算畫面時，要把瀏覽器帶來的 Cookie 一起轉送，useRequestFetch 會處理） */
+  async function refresh() {
+    auth.value = await useRequestFetch()<MeResponse>('/api/me')
   }
 
-  return { me, login }
+  /**
+   * 去登入。會離開這個網站到 LINE 登入頁，登入完回到 redirect 指定的頁面（沒給就是現在這一頁）。
+   * 第一次登入的人會先被帶去 /welcome 同意隱私權說明、填姓名電話，填完再回到 redirect（A1）。
+   */
+  function login(redirect: string = route.fullPath) {
+    // external：這是後端的網址，不是前端的頁面，要讓瀏覽器真的跳過去
+    return navigateTo(`/api/auth/line?redirect=${encodeURIComponent(redirect)}`, { external: true })
+  }
+
+  async function logout() {
+    await $fetch('/api/auth/logout', { method: 'POST' })
+    auth.value = { state: 'guest' }
+  }
+
+  return { auth, me, refresh, login, logout }
 }
