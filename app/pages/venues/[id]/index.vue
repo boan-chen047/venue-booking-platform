@@ -55,17 +55,20 @@ const bookTo = computed(() => hour.value === null ? undefined : {
     <main class="mx-auto grid w-[min(1200px,100%-32px)] items-stretch gap-7 pb-[72px] lg:grid-cols-[1fr_380px]">
       <div>
         <div v-reveal class="reveal mt-7 grid grid-cols-2 rounded-lg border border-border bg-card shadow-panel md:grid-cols-3">
-          <div class="px-[22px] py-[18px]">
+          <!-- 三格的值要站在同一條線上、看起來一樣大：
+               數字用窄體字（Barlow Condensed），同樣的字級看起來比中文小，所以數字 28px 配中文 21px；
+               每一格的值都用 .info-value，裡面有一個看不見的 28px 數字當基準，三格的文字底線才會對齊。 -->
+          <div class="px-[22px] py-4">
             <p class="text-[13.5px] font-bold text-muted-foreground">類型</p>
-            <p class="mt-0.5 text-[22px] font-black">{{ venue.type }}</p>
+            <p class="info-value">{{ venue.type }}</p>
           </div>
-          <div class="border-l border-border px-[22px] py-[18px]">
+          <div class="border-l border-border px-[22px] py-4">
             <p class="text-[13.5px] font-bold text-muted-foreground">可容納人數</p>
-            <p class="mt-0.5 text-[22px] font-black"><span class="font-num text-[34px] font-extrabold italic">{{ venue.capacity }}</span> 人</p>
+            <p class="info-value"><span class="num">{{ venue.capacity }}</span>&nbsp;人</p>
           </div>
-          <div class="col-span-2 border-t border-border px-[22px] py-[18px] md:col-span-1 md:border-t-0 md:border-l">
+          <div class="col-span-2 border-t border-border px-[22px] py-4 md:col-span-1 md:border-t-0 md:border-l">
             <p class="text-[13.5px] font-bold text-muted-foreground">開放時間</p>
-            <p class="mt-0.5 font-num text-[34px] font-extrabold italic">{{ formatHour(venue.open_hour) }}–{{ formatHour(venue.close_hour) }}</p>
+            <p class="info-value"><span class="num">{{ formatHour(venue.open_hour) }}–{{ formatHour(venue.close_hour) }}</span></p>
           </div>
         </div>
 
@@ -113,3 +116,17 @@ const bookTo = computed(() => hour.value === null ? undefined : {
     </main>
   </div>
 </template>
+
+<style scoped>
+/* 資訊列的值：三格（文字、數字＋單位、時間）共用，底線對齊、高度一樣 */
+.info-value {
+  display: flex; align-items: baseline; margin-top: 4px;
+  font-size: 21px; font-weight: 900; line-height: 34px; white-space: nowrap;
+}
+/* 看不見的基準：每一格都放一個 28px 的數字，三格的文字底線就落在同一個位置 */
+.info-value::before {
+  content: "0"; width: 0; visibility: hidden;
+  font-family: var(--font-num); font-size: 28px; font-style: italic; font-weight: 800;
+}
+.info-value .num { font-family: var(--font-num); font-size: 28px; font-style: italic; font-weight: 800; }
+</style>
