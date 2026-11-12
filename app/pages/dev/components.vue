@@ -1,6 +1,9 @@
 <script setup lang="ts">
-// 元件展示頁：開發時檢查共用元件長得跟設計稿一樣。正式上線前移除或擋掉。
+// 元件展示頁：開發時檢查共用元件長得跟設計稿一樣。
 import type { StatusCode } from '#shared/types/status'
+
+// 只在開發模式（pnpm dev）看得到；正式環境當成沒有這一頁，回 404
+if (!import.meta.dev) throw createError({ statusCode: 404, statusMessage: 'Page Not Found', fatal: true })
 
 const { me } = useMe()
 const toggleLogin = () => { me.value = me.value ? null : { id: 1, name: '王小明', role: 'customer' } }

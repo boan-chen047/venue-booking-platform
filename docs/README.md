@@ -64,4 +64,8 @@
 
 - 2026/11/12：加上程式碼檢查（ESLint）、型別檢查（vue-tsc）和 GitHub Actions 自動檢查；專案推上 GitHub（boan-chen047/venue-booking-platform）。場地卡片的 `slot` 屬性改名 `timeSlot`（`slot` 是 Vue 以前的保留屬性名）。
 
+- 2026/11/12：資料庫設計定案並寫成 migration（`supabase/migrations/`，4 個檔＋範例場地），已套到 Supabase 專案 `dblimiqbzxnfmuzfyamd`（13 張表都開 RLS、公開角色沒有任何權限）；程式還在讀假資料。04 補上四個決定：時間規則只寫在 TypeScript、後端用 supabase-js 連線並收回函式的公開執行權限、銀行帳號在後端加密、第一位管理者手動設定；暫停開放併進 `booking_slots`，`payments` 加 `returned_at`、`query_count`，補齊 CHECK 與索引。根目錄 README 重寫。
+
+- 2026/11/12：API 從假資料換成讀 Supabase（`server/utils/venueStore.ts`），假資料檔刪除；時段狀態的判斷寫成純函式並補單元測試（共 47 條）。送出預約改成呼叫資料庫函式 `create_booking`（migration 005，含逾時釋放與禁約）。LINE 登入還沒做，開發模式用假登入「王小明」，正式環境不認；元件展示頁 `/dev/components` 改成只在開發模式看得到。
+
 **下一步：** 預約明細（送出後要去的頁面）、第 5 週的頁面（第一次登入、個人資料、刪除帳號）；再連接 Supabase 與 Vercel、建資料表，照 A1、A2 情境做帳號系統。

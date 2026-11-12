@@ -33,20 +33,21 @@ function initialRange(): HourRange | null {
 }
 const range = ref<HourRange | null>(initialRange())
 const warning = ref<'max' | null>(null)
-const takenHour = ref<number | null>(null)
+// 送出失敗時要給顧客看的說明；null 表示沒有
+const problem = ref<string | null>(null)
 
 function pick(h: number) {
   const r = pickRange(range.value, h, free.value)
   range.value = r.range
   warning.value = r.warning
-  takenHour.value = null
+  problem.value = null
 }
 function pickDate(d: string) {
   if (d === date.value) return
   date.value = d
   range.value = null
   warning.value = null
-  takenHour.value = null
+  problem.value = null
 }
 
 const hours = computed(() => (range.value ? range.value.end - range.value.start + 1 : 0))
@@ -78,7 +79,11 @@ const sending = ref(false)
 async function submit() {
   if (!range.value || sending.value) return
   // 要登入才能預約（B2）；登入完繼續送出，不用重選（A1）
-  if (!me.value && !(await login())) return
+  if (!me.value && !(await login())) {
+    problem.value = '登入功能還沒開放，目前不能送出預約。'
+    return
+  }
+  problem.value = null
   sending.value = true
   try {
     const r = await $fetch<CreateBookingResult>('/api/bookings', {
@@ -89,16 +94,35 @@ async function submit() {
     await navigateTo(`/my/bookings/${r.id}`)
   }
   catch (e: unknown) {
-    const err = e as { statusCode?: number, data?: { data?: { hour?: number } } }
-    if (err.statusCode === 409) {
-      takenHour.value = err.data?.data?.hour ?? range.value.start
-      range.value = null
-      warning.value = null
-      await refresh()
+    // 後端回的錯誤代碼在 data.data.code（04 第三章的錯誤代碼表），這裡換成給顧客看的話
+    const info = (e as { data?: { data?: { code?: string, hour?: number, banned_until?: string, reason?: string } } }).data?.data
+    const start = range.value.start
+    switch (info?.code) {
+      case 'SLOT_TAKEN':
+        problem.value = `${formatHour(info.hour ?? start)} 剛剛被別人保留了。請改選其他時段。`
+        break
+      case 'SLOT_NOT_BOOKABLE':
+        problem.value = '這個時段已經不能預約了（開場前 15 分鐘截止）。請改選其他時段。'
+        break
+      case 'PENDING_LIMIT':
+        problem.value = '你已經有 2 筆預約還沒付款。請先付款或取消，再預約新的時段。'
+        break
+      case 'BANNED':
+        problem.value = `你的帳號因為多次沒有付款，暫時不能預約${info.banned_until ? `，到 ${new Date(info.banned_until).toLocaleDateString('zh-TW', { timeZone: 'Asia/Taipei' })} 為止` : ''}。`
+        break
+      case 'SUSPENDED':
+        problem.value = `你的帳號已被停權，不能預約${info.reason ? `。原因：${info.reason}` : '。'}`
+        break
+      case 'UNAUTHENTICATED':
+        problem.value = '請先登入再送出預約。'
+        break
+      default:
+        problem.value = '送出失敗，請稍後再試一次。'
     }
-    else {
-      throw e
-    }
+    // 時段狀態可能已經變了：清掉選取、重新載入
+    range.value = null
+    warning.value = null
+    await refresh()
   }
   finally {
     sending.value = false
@@ -142,7 +166,7 @@ async function submit() {
           </template>
           <SlotPicker v-if="day" :day="day" :selected="range" @pick="pick" />
           <NoticeBox v-if="warning === 'max'" tone="warn" class="mt-4">一次最多 3 小時。要打更久，請送出後再預約下一段。</NoticeBox>
-          <NoticeBox v-if="takenHour !== null" tone="error" class="mt-4">{{ formatHour(takenHour) }} 剛剛被別人保留了。請改選其他時段。</NoticeBox>
+          <NoticeBox v-if="problem" tone="error" class="mt-4">{{ problem }}</NoticeBox>
         </AppPanel>
       </div>
 

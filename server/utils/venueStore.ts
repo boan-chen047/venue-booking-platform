@@ -1,0 +1,80 @@
+// 場地、時段、公告的資料存取。API 路由只呼叫這裡的函式，不直接寫查詢；
+// 這樣查詢集中在一個地方，資料表有變動時只要改這個檔。
+import type { Announcement, VenueDetail } from '#shared/types/venue'
+import { rangeState, slotState, type OccupiedSlot, type SlotState } from '#shared/utils/slotStatus'
+
+/** venues 資料表的一列裡，畫面用得到的欄位 */
+export interface VenueRow {
+  id: number
+  name: string
+  type: string
+  capacity: number
+  equipment: string
+  notes: string
+  photo_urls: string[]
+  price_per_hour: number
+  open_hour: number
+  close_hour: number
+}
+const VENUE_COLUMNS = 'id, name, type, capacity, equipment, notes, photo_urls, price_per_hour, open_hour, close_hour'
+
+/** 首頁要列的場地：只列啟用中的，照後台設定的順序 */
+export async function listActiveVenues(): Promise<VenueRow[]> {
+  const { data, error } = await useDb().from('venues').select(VENUE_COLUMNS)
+    .eq('is_active', true).order('sort_order').order('id')
+  if (error) dbError('listActiveVenues', error)
+  return data
+}
+
+/** 一個場地；不存在或已停用回 null（04：停用的場地回 404） */
+export async function getActiveVenue(id: number): Promise<VenueRow | null> {
+  if (!Number.isInteger(id) || id <= 0) return null
+  const { data, error } = await useDb().from('venues').select(VENUE_COLUMNS)
+    .eq('id', id).eq('is_active', true).maybeSingle()
+  if (error) dbError('getActiveVenue', error)
+  return data
+}
+
+/** 資料表的設備、注意事項是一段文字、一行一項；拆成陣列再給前端 */
+export function toVenueDetail(v: VenueRow): VenueDetail {
+  const lines = (s: string) => s.split('\n').map(x => x.trim()).filter(Boolean)
+  return { ...v, equipment: lines(v.equipment), notes: lines(v.notes) }
+}
+
+/**
+ * 某一天被占用的時段，依場地分組：Map<場地編號, Map<整點, 那一列>>。
+ * 沒出現在裡面的整點就是空閒。
+ * @param venueId 只查一個場地時帶；不帶就查所有場地（首頁用）
+ */
+export async function occupiedByVenue(date: string, venueId?: number): Promise<Map<number, Map<number, OccupiedSlot>>> {
+  // bookings(...)：順著 booking_id 這條外鍵，把所屬預約的狀態一起帶回來；暫停開放的列這欄是 null
+  let query = useDb().from('booking_slots')
+    .select('venue_id, hour, closure_id, booking:bookings(status, expires_at, user_id)')
+    .eq('date', date)
+  if (venueId !== undefined) query = query.eq('venue_id', venueId)
+  const { data, error } = await query
+  if (error) dbError('occupiedByVenue', error)
+
+  const byVenue = new Map<number, Map<number, OccupiedSlot>>()
+  for (const row of data) {
+    let hours = byVenue.get(row.venue_id)
+    if (!hours) byVenue.set(row.venue_id, hours = new Map())
+    hours.set(row.hour, { hour: row.hour, closure_id: row.closure_id, booking: row.booking })
+  }
+  return byVenue
+}
+
+/** 連續幾個整點合起來的狀態（首頁卡片用） */
+export function venueRangeState(hours: Map<number, OccupiedSlot> | undefined, start: number, count: number, meId: number | null, now: Date): SlotState {
+  return rangeState(Array.from({ length: count }, (_, i) => slotState(hours?.get(start + i), meId, now)))
+}
+
+/** 顯示期間內的公告，由新到舊最多 3 則（D5）。跑馬燈只放標題 */
+export async function activeAnnouncements(now: Date = new Date()): Promise<Announcement[]> {
+  const iso = now.toISOString()
+  const { data, error } = await useDb().from('announcements').select('id, title')
+    .lte('starts_at', iso).gt('ends_at', iso)
+    .order('starts_at', { ascending: false }).limit(3)
+  if (error) dbError('activeAnnouncements', error)
+  return data.map(a => ({ id: a.id, text: a.title }))
+}
