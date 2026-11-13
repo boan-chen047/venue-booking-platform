@@ -721,6 +721,25 @@ export type Database = {
       }
       expire_booking: { Args: { p_booking_id: number }; Returns: undefined }
       expire_bookings: { Args: never; Returns: number }
+      mark_paid: {
+        Args: {
+          p_amount: number
+          p_ecpay_trade_no: string
+          p_payment_type: string
+          p_trade_no: string
+        }
+        Returns: Json
+      }
+      mark_payment_failed: {
+        Args: { p_ecpay_trade_no: string; p_trade_no: string }
+        Returns: undefined
+      }
+      mark_payment_returned: { Args: { p_trade_no: string }; Returns: number }
+      next_receipt_no: { Args: { p_prefix: string }; Returns: string }
+      start_payment: {
+        Args: { p_booking_id: number; p_trade_no: string; p_user_id: number }
+        Returns: Json
+      }
     }
     Enums: {
       [_ in never]: never

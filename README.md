@@ -16,7 +16,8 @@
 | 資料庫：13 張資料表、權限、銀行代號、範例資料 | 完成，已套到 Supabase |
 | LINE 登入、第一次登入（隱私權說明、姓名電話） | 完成 |
 | 加入官方帳號好友、停權與禁約提示、個人資料頁、刪除帳號 | 還沒做 |
-| 預約明細、取消、綠界付款、退款 | 還沒做 |
+| 綠界線上付款（測試環境）、付款收據、付款結果頁、預約明細頁 | 完成 |
+| 我的預約列表、取消、退款、付款確認中的定時查詢 | 還沒做 |
 | 管理後台、LINE 提醒、Google Drive 備份 | 還沒做 |
 
 詳細的進度紀錄在 [docs/README.md](docs/README.md)。
@@ -63,8 +64,12 @@ pnpm dev
 | `SUPABASE_SECRET_KEY` | 後端專用金鑰，可以繞過所有權限，只能放在後端 |
 | `LINE_LOGIN_CHANNEL_ID`、`LINE_LOGIN_CHANNEL_SECRET` | LINE Login channel 的編號與密鑰 |
 | `SESSION_SECRET` | 簽登入憑證用的亂數，至少 32 個字元；產生方式寫在 `.env.example` |
+| `ECPAY_MERCHANT_ID`、`ECPAY_HASH_KEY`、`ECPAY_HASH_IV` | 綠界的特店編號與金鑰。`.env.example` 裡是綠界公開的測試特店，可以直接用 |
+| `ECPAY_ENV` | `stage` 測試環境（不會真的扣款）、`production` 正式環境 |
 
 **LINE 登入要登記 Callback URL：** 在 LINE Developers Console 的 channel → LINE Login 分頁，登記 `<網站網址>/api/auth/line/callback`。本機是 `http://localhost:3000/api/auth/line/callback`，正式環境是 Vercel 的網址。channel 是 Developing 狀態時只有自己能登入，要給別人用得切成 Published。
+
+**綠界測試付款：** 測試卡號 `4311-9522-2222-2222`，安全碼任意三碼，有效期限填未來的月年，持卡人姓名和手機隨意填；3D 驗證頁按「取得 OTP」後輸入 `1234`。綠界的伺服器打不到 localhost，所以本機開發時，顧客付完款被導回的那一刻，後端會直接向綠界查詢結果來入帳；正式環境則是等綠界的通知。
 
 **開發用的登入頁：** 開發模式（`pnpm dev`）可以開 `/dev/login`，選一個假的 LINE 使用者（老顧客、管理者、新顧客），不用真的操作 LINE。沒填 LINE 金鑰時，按「登入」會自動到這一頁。正式環境沒有這一頁。
 
@@ -93,6 +98,7 @@ pnpm dev
 | `20261112000003_triggers.sql` | 自動更新 `updated_at`、操作紀錄不可修改 |
 | `20261112000004_banks.sql` | 10 家銀行的代號與帳號位數 |
 | `20261112000005_booking_functions.sql` | 送出預約、釋放逾時預約的資料庫函式 |
+| `20261113000006_payment_functions.sql` | 綠界付款：建立付款、付款確認中、付款失敗、入帳並產生收據 |
 | `supabase/seed.sql` | 範例資料：6 個場地、2 個開發用帳號、3 則公告 |
 
 套到 Supabase（需要 Supabase CLI，第一次要先連結專案，會問資料庫密碼）：
@@ -113,7 +119,7 @@ supabase db push --include-seed
 | 資料夾 | 放什麼 |
 |---|---|
 | `app/` | 網頁畫面：`pages/` 頁面、`components/` 元件（`ui/` 是 shadcn-vue）、`assets/css/main.css` 配色 |
-| `server/` | 後端 API：`api/` 路由、`utils/supabase.ts` 資料庫連線、`utils/venueStore.ts` 查詢、`utils/session.ts` 登入憑證、`utils/currentUser.ts` 目前是誰在操作 |
+| `server/` | 後端 API：`api/` 路由、`utils/supabase.ts` 資料庫連線、`utils/venueStore.ts` 查詢、`utils/session.ts` 登入憑證、`utils/ecpay.ts` 綠界的檢查碼與表單、`utils/payments.ts` 入帳、`utils/currentUser.ts` 目前是誰在操作 |
 | `shared/` | 前端和後端共用的邏輯：`utils/slot.ts` 時段規則、`utils/slotStatus.ts` 時段狀態判斷、`utils/phone.ts` 手機號碼檢查；`types/database.ts` 是從資料庫產生的型別 |
 | `supabase/` | 資料庫的 migration 與範例資料 |
 | `features/` | BDD 情境檔（繁體中文 Gherkin） |

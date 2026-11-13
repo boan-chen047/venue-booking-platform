@@ -12,6 +12,7 @@ definePageMeta({ bottomBar: true })
 const route = useRoute()
 const id = Number(route.params.id)
 const { auth, me, login } = useMe()
+const { payError, goPay } = usePayment()
 
 const { data: venue, error } = await useFetch<VenueDetail>(`/api/venues/${id}`)
 if (error.value || !venue.value) throw createError({ statusCode: 404, statusMessage: '找不到這個場地', fatal: true })
@@ -77,6 +78,7 @@ const rangeText = computed(() => range.value
   : '還沒選時段')
 
 const sending = ref(false)
+let leaving = false // 表單已經送去綠界，瀏覽器正在換頁
 async function submit() {
   if (!range.value || sending.value) return
   // 要登入、而且完成第一次登入才能預約（B2）。
@@ -93,8 +95,11 @@ async function submit() {
       method: 'POST',
       body: { venue_id: id, date: date.value, start_hour: range.value.start, hours: hours.value },
     })
-    // 下一步是綠界付款；付款頁還沒做，先到預約明細
-    await navigateTo(`/my/bookings/${r.id}`)
+    // 預約建立了（時段已經鎖住），直接帶去綠界付款。
+    // 去不成（例如網路斷了）就到預約明細，那裡有「前往付款」可以再按一次，時段不會因此掉。
+    await goPay(r.id)
+    if (payError.value) await navigateTo(`/my/bookings/${r.id}`)
+    else leaving = true
   }
   catch (e: unknown) {
     // 後端回的錯誤代碼在 data.data.code（04 第三章的錯誤代碼表），這裡換成給顧客看的話
@@ -132,7 +137,8 @@ async function submit() {
     await refresh()
   }
   finally {
-    sending.value = false
+    // 正在跳去綠界時按鈕維持「送出中」，不讓人再按一次
+    if (!leaving) sending.value = false
   }
 }
 </script>

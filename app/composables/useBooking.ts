@@ -1,0 +1,28 @@
+// 讀一筆預約明細（GET /api/bookings/{id}），預約明細頁和付款結果頁共用。
+import type { BookingDetail } from '#shared/types/booking'
+import { formatHour, formatSlotDate } from '#shared/utils/slot'
+
+export async function useBooking(id: number) {
+  // useFetch 在伺服器端算畫面時會自動帶上瀏覽器的 Cookie
+  const { data: booking, error, refresh } = await useFetch<BookingDetail>(`/api/bookings/${id}`)
+  return { booking, error, refresh }
+}
+
+/** 「11/20（五）15:00–17:00（2 小時）」 */
+export function bookingSlotText(b: Pick<BookingDetail, 'date' | 'start_hour' | 'hours'>): string {
+  return `${formatSlotDate(b.date)} ${formatHour(b.start_hour)}–${formatHour(b.start_hour + b.hours)}（${b.hours} 小時）`
+}
+
+/** 綠界回傳的付款方式代碼 → 中文。沒列到的就顯示原本的代碼 */
+export function paymentTypeText(type: string | null): string {
+  if (!type) return '—'
+  if (type.startsWith('Credit')) return '信用卡'
+  if (type.startsWith('WebATM')) return '網路 ATM'
+  if (type.startsWith('ATM')) return 'ATM 轉帳'
+  return type
+}
+
+/** 「2026/11/13 15:02」台北時間 */
+export function dateTimeText(iso: string): string {
+  return new Date(iso).toLocaleString('zh-TW', { timeZone: 'Asia/Taipei', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false })
+}
