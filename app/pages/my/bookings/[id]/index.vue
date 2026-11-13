@@ -48,7 +48,7 @@ const note = computed(() => {
 
 <template>
   <main v-if="booking" class="mx-auto w-[min(760px,100%-32px)] pb-16">
-    <PageHead title="預約明細" :crumbs="[{ label: '首頁', to: '/' }, { label: '預約明細' }]">
+    <PageHead title="預約明細" :crumbs="[{ label: '首頁', to: '/' }, { label: '我的預約', to: '/my/bookings' }, { label: '預約明細' }]">
       <StatusChip :status="booking.status" />
     </PageHead>
 

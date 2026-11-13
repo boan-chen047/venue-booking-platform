@@ -38,12 +38,23 @@ describe('maxHours 最多能選幾小時', () => {
 })
 
 describe('dateOptions 日期選項', () => {
-  it('今天起 30 天；今天最後一場過了就從明天起算', () => {
+  it('今天起 30 天（含今天）', () => {
     const a = dateOptions(at('2026-11-08T10:00'))
     expect(a).toHaveLength(30)
     expect(a[0]).toBe('2026-11-08')
     expect(a[29]).toBe('2026-12-07')
-    expect(dateOptions(at('2026-11-08T20:00'))[0]).toBe('2026-11-09')
+  })
+
+  it('今天最後一場過了截止：不列今天，但最後一天還是今天起第 30 天，不會提早開放第 31 天', () => {
+    const b = dateOptions(at('2026-11-08T20:46'))
+    expect(b[0]).toBe('2026-11-09')
+    expect(b.at(-1)).toBe('2026-12-07')
+    expect(b).toHaveLength(29)
+  })
+
+  it('過了午夜才多開放一天', () => {
+    expect(dateOptions(at('2026-11-08T23:59:59')).at(-1)).toBe('2026-12-07')
+    expect(dateOptions(at('2026-11-09T00:00:00')).at(-1)).toBe('2026-12-08')
   })
 })
 

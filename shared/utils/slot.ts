@@ -68,10 +68,15 @@ export function defaultSlot(now: Date = new Date()): Slot {
   return { date: addDays(today, 1), hour: OPEN_HOUR, hours: 1 }
 }
 
-/** 日期選項：從第一個還能訂的那天起 30 天 */
+/**
+ * 日期選項：今天起 30 天（含今天），最後一天固定是今天起第 30 天，每天 00:00 才多開放一天（02 營運預設值）。
+ * 今天最後一場過了截止就不列今天，所以晚上會只有 29 天。
+ * 之前寫成「從第一個還能訂的那天起 30 天」，晚上 20:45 之後會提早把第 31 天開放出來（11/13 修正）。
+ */
 export function dateOptions(now: Date = new Date()): string[] {
+  const today = taipeiDate(now.getTime())
   const start = defaultSlot(now).date
-  return Array.from({ length: DAYS_AHEAD }, (_, i) => addDays(start, i))
+  return Array.from({ length: DAYS_AHEAD }, (_, i) => addDays(today, i)).filter(d => d >= start)
 }
 
 /** 2026-11-08 → 11/08（日） */

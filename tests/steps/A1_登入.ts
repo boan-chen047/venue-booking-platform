@@ -146,7 +146,11 @@ Then(re(`${P}不會看到隱私權說明和填資料的畫面`), async ({ world 
 Given(re(`${P}還沒登入，正在看首頁 ${D} ${H} 共 (\\d) 小時的場地卡片`), async ({ world }, who: string, date: string, hour: string, hours: string) => {
   const page = await world.use(who)
   await open(page, '/')
-  await chooseSlot(page, { date: realDate(date, world.anchor), hour: Number(hour), hours: Number(hours) })
+  const day = realDate(date, world.anchor)
+  await chooseSlot(page, { date: day, hour: Number(hour), hours: Number(hours) })
+  // 選完後卡片要等後端回應才會換成新的時段；等「預約」的連結帶著剛選的日期和時間再往下，
+  // 不然下一步會按到還帶著舊時段的連結
+  await expect(page.locator(`article a[href*="date=${day}&hour=${Number(hour)}&"]`).first()).toBeVisible()
 })
 
 When(re(`${P}按「(.+)」的「預約」，一路按到「登入並送出」`), async ({ world }, who: string, venue: string) => {

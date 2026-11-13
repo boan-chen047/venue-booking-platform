@@ -3,6 +3,7 @@ import { expect, type Locator, type Page } from '@playwright/test'
 import { Then, When } from './fixtures'
 import { D, H, P } from './共用'
 import { realDate } from './support/dates'
+import { bookableHours, todayTaipei } from '../../shared/utils/slot'
 import { card, chooseSlot, open } from './support/ui'
 
 const re = (s: string) => new RegExp(`^${s}$`)
@@ -83,5 +84,6 @@ Then(re(`日期最遠只能選到 ${D}，選不到 ${D}`), async ({ world }, las
   const values = await (await dateSelect(world.page)).locator('option').evaluateAll(os => os.map(o => (o as HTMLOptionElement).value))
   expect(values.at(-1)).toBe(realDate(last, world.anchor))
   expect(values).not.toContain(realDate(after, world.anchor))
-  expect(values).toHaveLength(30)
+  // 今天最後一場過了截止（晚上 20:45 之後）就不列今天，只剩 29 天
+  expect(values).toHaveLength(bookableHours(todayTaipei()).length ? 30 : 29)
 })

@@ -27,6 +27,8 @@ export class World {
   venues = new Map<string, number>()
   users = new Map<string, number>()
   actors = new Map<PersonName, Actor>()
+  /** 我的預約列表上「這筆預約」是哪一筆（B3）：前一個步驟找到的那一筆 */
+  item: import('@playwright/test').Locator | null = null
   /** 最近一個在畫面上操作的人：「卡片狀態是 ＿」這種沒寫主詞的步驟看他的畫面 */
   current?: Actor
   lastApi?: ApiResult

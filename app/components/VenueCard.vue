@@ -13,7 +13,7 @@ const expired = ref(false)
 watch(() => props.venue.hold_expires_at, () => { expired.value = false })
 const status = computed(() => (expired.value ? 'free' : props.venue.status))
 
-// 「預約」帶著首頁選的時段進場地詳細頁；「繼續付款」回到確認預約頁（頁面之後做）
+// 「預約」帶著首頁選的時段進場地詳細頁；「繼續付款」到我的預約，在那裡點進那一筆付款
 const bookTo = computed(() => ({
   path: `/venues/${props.venue.id}`,
   query: { date: props.timeSlot.date, hour: props.timeSlot.hour, hours: props.timeSlot.hours },

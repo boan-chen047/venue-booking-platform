@@ -22,6 +22,38 @@ export interface BookingDetail {
   receipt: { receipt_no: string, paid_at: string, payment_type: string | null, customer_name: string } | null
 }
 
+/** 我的預約列表的一筆（GET /api/bookings） */
+export interface BookingListItem {
+  id: number
+  venue: { id: number, name: string, type: string }
+  date: string
+  start_hour: number
+  hours: number
+  amount: number
+  /** 畫面上的狀態：過了付款期限的待付款是 expired，已付款且場次結束是 done */
+  status: BookingStatus
+  /** 付款期限；只有待付款有意義 */
+  expires_at: string
+  /** 還能不能進綠界付款：待付款，而且送出未滿 13 分鐘 */
+  can_pay: boolean
+}
+
+/** GET /api/bookings：我的預約。section 分「正在進行」「已完成」，一頁 20 筆 */
+export interface BookingList {
+  section: 'active' | 'done'
+  items: BookingListItem[]
+  /** 這一區、套用篩選後共幾筆 */
+  total: number
+  page: number
+  page_size: number
+  /** 兩區各有幾筆（不看篩選），分頁標籤上的數字 */
+  counts: { active: number, done: number }
+  /** 這一區裡出現過的場地，場地篩選的選項 */
+  venues: { id: number, name: string }[]
+  /** 這一區裡有預約的月份（YYYY-MM，由新到舊），月份篩選的選項 */
+  months: string[]
+}
+
 /** POST /api/bookings/{id}/payments：要送去綠界的表單。前端建一個隱藏的表單自動送出 */
 export interface PaymentForm {
   action: string

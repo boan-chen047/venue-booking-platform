@@ -5,6 +5,7 @@ import { Given, Then, When, type World } from './fixtures'
 import { D, H, P } from './共用'
 import { check, db, type PersonName } from './support/db'
 import { realDate, zhDate } from './support/dates'
+import { bookableHours, todayTaipei } from '../../shared/utils/slot'
 import { ECPAY_ORIGIN } from './support/ecpay'
 import { hourText, open, slotButton, visibleAction } from './support/ui'
 
@@ -73,7 +74,8 @@ When(re(`${P}按「登入並送出」`), async ({ world }, who: string) => {
 
 Then(re(`日期最遠到 ${D}，沒有 ${D}`), async ({ world }, last: string, after: string) => {
   const days = world.page.getByRole('button', { name: /^\d{2}\/\d{2}（.）$/ })
-  await expect(days).toHaveCount(30)
+  // 今天最後一場過了截止（晚上 20:45 之後）就不列今天，只剩 29 天
+  await expect(days).toHaveCount(bookableHours(todayTaipei()).length ? 30 : 29)
   const fmt = (d: string) => `${d.slice(5, 7)}/${d.slice(8, 10)}`
   await expect(days.last()).toHaveAccessibleName(new RegExp(`^${fmt(realDate(last, world.anchor))}（`))
   await expect(world.page.getByRole('button', { name: new RegExp(`^${fmt(realDate(after, world.anchor))}（`) })).toHaveCount(0)
