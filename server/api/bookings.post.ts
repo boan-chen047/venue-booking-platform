@@ -44,7 +44,15 @@ export default defineEventHandler(async (event): Promise<CreateBookingResult> =>
   if (error) {
     // 我們自己 raise 的錯誤：message 是錯誤代碼，details 是附帶資訊
     if (error.message in STATUS_BY_CODE) {
-      if (error.message === 'SLOT_TAKEN') fail('SLOT_TAKEN', { hour: Number(error.details) })
+      if (error.message === 'SLOT_TAKEN') {
+        // 時段表同一格可能是別人的預約，也可能是暫停開放（兩者共用主鍵，見 migration 001）。
+        // 暫停開放不是「被別人保留」，要告訴顧客是場館暫停開放（B2 R9）
+        const hour = Number(error.details)
+        const { data: slot } = await useDb().from('booking_slots').select('closure_id')
+          .eq('venue_id', venueId).eq('date', date).eq('hour', hour).maybeSingle()
+        if (slot?.closure_id) fail('SLOT_NOT_BOOKABLE', { reason: 'closed', hour })
+        fail('SLOT_TAKEN', { hour })
+      }
       if (error.message === 'BANNED') fail('BANNED', { banned_until: new Date(error.details).toISOString() })
       if (error.message === 'SUSPENDED') fail('SUSPENDED', { reason: error.details })
       fail(error.message)

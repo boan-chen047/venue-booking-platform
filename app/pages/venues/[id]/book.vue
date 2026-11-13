@@ -103,6 +103,7 @@ async function submit() {
   }
   catch (e: unknown) {
     // 後端回的錯誤代碼在 data.data.code（04 第三章的錯誤代碼表），這裡換成給顧客看的話
+    // reason：SUSPENDED 時是停權原因；SLOT_NOT_BOOKABLE 時 'closed' 表示暫停開放
     const info = (e as { data?: { data?: { code?: string, hour?: number, banned_until?: string, reason?: string } } }).data?.data
     const start = range.value.start
     switch (info?.code) {
@@ -110,7 +111,9 @@ async function submit() {
         problem.value = `${formatHour(info.hour ?? start)} 剛剛被別人保留了。請改選其他時段。`
         break
       case 'SLOT_NOT_BOOKABLE':
-        problem.value = '這個時段已經不能預約了（開場前 15 分鐘截止）。請改選其他時段。'
+        problem.value = info.reason === 'closed'
+          ? `此時段已暫停開放（${formatHour(info.hour ?? start)}）。請改選其他時段。`
+          : '這個時段已經不能預約了（開場前 15 分鐘截止）。請改選其他時段。'
         break
       case 'PENDING_LIMIT':
         problem.value = '你已經有 2 筆預約還沒付款。請先付款或取消，再預約新的時段。'

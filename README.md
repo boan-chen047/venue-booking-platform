@@ -18,9 +18,10 @@
 | 加入官方帳號好友、停權與禁約提示、個人資料頁、刪除帳號 | 還沒做 |
 | 綠界線上付款（測試環境）、付款收據、付款結果頁、預約明細頁 | 完成 |
 | 我的預約列表、取消、退款、付款確認中的定時查詢 | 還沒做 |
-| 管理後台、LINE 提醒、Google Drive 備份 | 還沒做 |
+| 逾時釋放的排程、管理後台、LINE 提醒、Google Drive 備份 | 還沒做 |
+| BDD 情境（A1、B1、B2、C1） | 完成，72 個情境在手機、電腦各跑一次；還沒做的功能先寫好情境、標 `@待實作` |
 
-詳細的進度紀錄在 [docs/README.md](docs/README.md)。
+頁首的「我的預約」「個人資料」和頁尾的「使用規則與取消退款」頁面還沒做，目前點下去是 404。詳細的進度紀錄和已知問題在 [docs/README.md](docs/README.md)。
 
 ## 主要規則
 
@@ -80,7 +81,7 @@ pnpm dev
 | `pnpm test` | 單元測試（Vitest） |
 | `pnpm lint` | 程式碼檢查（ESLint，規則在 `eslint.config.mjs`） |
 | `pnpm typecheck` | 型別檢查（vue-tsc） |
-| `pnpm test:bdd` | BDD 情境（Playwright，手機與電腦兩種寬度各跑一次） |
+| `pnpm test:bdd` | BDD 情境（Playwright，手機與電腦兩種寬度各跑一次，約 12 分鐘）。會在 Supabase 建 `test-` 開頭的測試帳號和兩個測試場地，跑完清掉；跑的時候正式網站首頁看得到測試場地。說明在 `tests/steps/README.md` |
 | `pnpm build` | 正式版建置 |
 
 第一次跑 BDD 前要先裝瀏覽器：`pnpm exec playwright install chromium`。
