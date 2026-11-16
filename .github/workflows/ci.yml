@@ -1,6 +1,7 @@
 # 每次推送和開 PR 都自動檢查：程式碼檢查 → 型別檢查 → 單元測試 → 正式版建置。
 # 任何一步失敗，GitHub 上那次 commit 會標紅色叉叉。
-# BDD 情境（pnpm test:bdd）還沒有步驟定義，等寫好再加進來。
+# BDD 情境（pnpm test:bdd）不在這裡跑：它要連真的 Supabase 專案、建測試資料，金鑰沒有放進 GitHub；
+# 推送前在本機跑（做法見 tests/steps/README.md）。
 name: CI
 
 on:

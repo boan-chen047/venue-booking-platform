@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // 首頁（04 第六章（二）、設計稿 docs/設計稿/首頁設計稿.html）。
-// 內容都來自 GET /api/venues、GET /api/announcements；現在後端回的是假資料。
+// 內容都來自 GET /api/venues、GET /api/announcements，後端讀 Supabase。
 import type { Filters } from '~/components/FilterFields.vue'
 import type { VenueQuery } from '#shared/types/venue'
 import { dateOptions, defaultSlot, formatHour, formatSlotDate } from '#shared/utils/slot'

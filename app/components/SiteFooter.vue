@@ -3,7 +3,7 @@
 </script>
 
 <template>
-  <footer class="relative mt-10 bg-[#1C2B40] text-[#B9C7DA]">
+  <footer class="relative mt-10 print:hidden bg-[#1C2B40] text-[#B9C7DA]">
     <div class="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-brand-deep via-brand to-spark" />
     <div class="mx-auto grid w-[min(1200px,100%-32px)] gap-8 pt-11 pb-7 md:grid-cols-[1.4fr_1fr_1fr]">
       <div>

@@ -59,8 +59,13 @@ export async function open(page: Page, url: string): Promise<void> {
 }
 
 export async function waitHydrated(page: Page): Promise<void> {
-  // Vue 掛載完成後會在根元素上留下 __vue_app__
-  await page.waitForFunction(() => !!(document.querySelector('#__nuxt') as { __vue_app__?: unknown } | null)?.__vue_app__)
+  // Vue 開始掛載時會在根元素上留下 __vue_app__，但這時還沒接手完：頁面有 await（useFetch）的話，
+  // 要等資料那一段也好了，Nuxt 才把 isHydrating 改成 false。太早按，勾選、輸入的內容會在接手時被蓋回去。
+  await page.waitForFunction(() => {
+    type NuxtRoot = { __vue_app__?: { config: { globalProperties: { $nuxt?: { isHydrating?: boolean } } } } }
+    const nuxt = (document.querySelector('#__nuxt') as NuxtRoot | null)?.__vue_app__?.config.globalProperties.$nuxt
+    return !!nuxt && nuxt.isHydrating === false
+  })
 }
 
 export { expect }

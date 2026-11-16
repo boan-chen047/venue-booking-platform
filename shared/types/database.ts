@@ -736,6 +736,7 @@ export type Database = {
       }
       mark_payment_returned: { Args: { p_trade_no: string }; Returns: number }
       next_receipt_no: { Args: { p_prefix: string }; Returns: string }
+      reset_unpaid_counts: { Args: never; Returns: number }
       start_payment: {
         Args: { p_booking_id: number; p_trade_no: string; p_user_id: number }
         Returns: Json

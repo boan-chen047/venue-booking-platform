@@ -70,3 +70,10 @@ export async function requireMember(event: H3Event): Promise<AuthUser> {
   if (auth.state === 'onboarding') throw createError({ statusCode: 403, statusMessage: 'ONBOARDING_REQUIRED', data: { code: 'ONBOARDING_REQUIRED' } })
   return auth.user
 }
+
+/** 「管理者」權限的 API 用（/api/admin/ 底下全部）：要登入，而且角色是管理者。顧客回 403 FORBIDDEN */
+export async function requireAdmin(event: H3Event): Promise<AuthUser> {
+  const user = await requireMember(event)
+  if (user.role !== 'admin') throw createError({ statusCode: 403, statusMessage: 'FORBIDDEN', data: { code: 'FORBIDDEN' } })
+  return user
+}

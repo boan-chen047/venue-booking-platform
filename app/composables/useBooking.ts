@@ -22,6 +22,13 @@ export function paymentTypeText(type: string | null): string {
   return type
 }
 
+/** 退款失敗的原因（refunds.failure_reason）→ 給顧客看的一句話 */
+export function refundFailureText(reason: string | null): string {
+  if (reason === 'invalid_account') return '銀行回覆帳號有誤'
+  if (reason === 'retry_limit') return '重新轉帳 3 次都沒有成功'
+  return '轉帳沒有成功'
+}
+
 /** 「2026/11/13 15:02」台北時間 */
 export function dateTimeText(iso: string): string {
   return new Date(iso).toLocaleString('zh-TW', { timeZone: 'Asia/Taipei', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false })

@@ -115,3 +115,23 @@
   }
   .reveal { opacity: 1; transform: none; }
 }
+
+/* 後台的表格（付款記錄、退款記錄、會員、操作紀錄）。設計稿 base.css 的 .table */
+.data-table { width: 100%; border-collapse: collapse; font-size: 15px; }
+.data-table th {
+  text-align: left; font-size: 13px; font-weight: 700; white-space: nowrap;
+  color: var(--color-muted-foreground); background: var(--color-soft);
+  padding: 12px 14px; border-bottom: 1px solid var(--color-border);
+}
+.data-table td { padding: 14px; border-bottom: 1px solid var(--color-border); vertical-align: middle; }
+.data-table tr:last-child td { border-bottom: 0; }
+/* 要管理者處理的列：整列淡紅、左邊一條紅線 */
+.data-table tr.alert td { background: #FDECEA; }
+.data-table tr.alert td:first-child { box-shadow: inset 4px 0 0 #D9645B; }
+
+/* 後台工具列的日期、下拉、搜尋框：高度一樣，排在一起才整齊 */
+.tool-input {
+  height: 44px; min-width: 0; padding: 0 12px; font-size: 15px; font-weight: 700;
+  border: 1.5px solid var(--color-input); border-radius: var(--radius-md); background: var(--color-card);
+}
+.tool-input:focus-visible { outline: 3px solid var(--color-ring); outline-offset: 2px; }

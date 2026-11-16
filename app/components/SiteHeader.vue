@@ -2,7 +2,7 @@
 // 頂端列，依登入狀態顯示三種樣子：
 //   訪客 → 「登入」
 //   LINE 登入了但還沒完成第一次登入 → 「完成註冊」
-//   已註冊 → 顧客名字，點開有我的預約、個人資料、登出
+//   已註冊 → 顧客名字，點開有我的預約、個人資料、登出；管理者多一個「管理後台」
 import { WELCOME_PATH } from '#shared/utils/paths'
 
 const { auth, me, login, logout } = useMe()
@@ -18,7 +18,7 @@ async function onLogout() {
 </script>
 
 <template>
-  <header class="sticky top-0 z-10 border-b border-border bg-card/80 backdrop-blur-md">
+  <header class="sticky top-0 z-10 print:hidden border-b border-border bg-card/80 backdrop-blur-md">
     <div class="mx-auto flex h-[60px] w-[min(1200px,100%-32px)] items-center justify-between gap-4">
       <!-- 可點範圍至少 44px 高（手機觸控） -->
       <NuxtLink to="/" class="flex h-11 items-center gap-2.5 text-[19px] font-black text-foreground no-underline">
@@ -41,6 +41,7 @@ async function onLogout() {
         <nav v-if="open" class="absolute right-0 top-[calc(100%+8px)] grid w-44 gap-1 rounded-md border border-border bg-card p-1.5 shadow-panel" aria-label="會員選單">
           <NuxtLink to="/my/bookings" class="flex min-h-11 items-center rounded-sm px-3 font-bold hover:bg-accent">我的預約</NuxtLink>
           <NuxtLink to="/my/profile" class="flex min-h-11 items-center rounded-sm px-3 font-bold hover:bg-accent">個人資料</NuxtLink>
+          <NuxtLink v-if="me.role === 'admin'" to="/admin" class="flex min-h-11 items-center rounded-sm border-t border-border px-3 font-bold hover:bg-accent">管理後台</NuxtLink>
           <button type="button" class="flex min-h-11 cursor-pointer items-center rounded-sm border-t border-border px-3 text-left font-bold hover:bg-accent" @click="onLogout">登出</button>
         </nav>
       </div>

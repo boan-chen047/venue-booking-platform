@@ -1,0 +1,143 @@
+<script setup lang="ts">
+// 個人資料（設計稿 docs/設計稿/個人資料.html、功能清單 A1、A2）。
+//   基本資料：平常只顯示，按「編輯」才換成輸入框；儲存用 PUT /api/me/profile（已經可以用）
+//   LINE 提醒、刪除帳號：畫面先做好，後端還沒做，按鈕先不能按
+import type { MeResponse } from '#shared/types/me'
+import { normalizePhone } from '#shared/utils/phone'
+
+definePageMeta({ middleware: 'member' })
+useHead({ title: '個人資料' })
+
+const { auth, me } = useMe()
+
+const editing = ref(false)
+const name = ref('')
+const phone = ref('')
+const errors = ref<{ name?: string, phone?: string }>({})
+const failed = ref(false)
+const saved = ref(false)
+const sending = ref(false)
+
+/** 0912345678 → 0912-345-678 */
+const phoneText = computed(() => (me.value ? me.value.phone.replace(/^(\d{4})(\d{3})(\d{3})$/, '$1-$2-$3') : ''))
+const bannedUntil = computed(() => (me.value?.banned_until ? dateTimeText(me.value.banned_until) : null))
+
+function startEdit() {
+  name.value = me.value?.name ?? ''
+  phone.value = me.value?.phone ?? ''
+  errors.value = {}
+  failed.value = false
+  saved.value = false
+  editing.value = true
+}
+
+async function save() {
+  if (sending.value) return
+  failed.value = false
+  // 先在前端檢查，馬上告訴顧客哪裡不對；後端會用同一個函式再檢查一次
+  const e: typeof errors.value = {}
+  if (!name.value.trim()) e.name = '請輸入姓名'
+  if (!normalizePhone(phone.value)) e.phone = '請輸入正確的手機號碼'
+  errors.value = e
+  if (e.name || e.phone) return
+
+  sending.value = true
+  try {
+    // 回來的是更新後的自己，頁首的名字會跟著變
+    auth.value = await $fetch<MeResponse>('/api/me/profile', { method: 'PUT', body: { name: name.value, phone: phone.value } })
+    editing.value = false
+    saved.value = true
+  }
+  catch (err: unknown) {
+    const info = (err as { data?: { data?: { code?: string, errors?: Record<string, string> } } }).data?.data
+    if (info?.code === 'VALIDATION_FAILED' && info.errors) errors.value = info.errors
+    else failed.value = true
+  }
+  finally {
+    sending.value = false
+  }
+}
+</script>
+
+<template>
+  <main v-if="me" class="mx-auto w-[min(760px,100%-32px)] pb-16">
+    <PageHead title="個人資料" :crumbs="[{ label: '首頁', to: '/' }, { label: '個人資料' }]" />
+
+    <div class="grid gap-5">
+      <NoticeBox v-if="me.suspended_reason !== null" tone="error">
+        <b>帳號已被停權，不能新增預約。</b>已付款的預約照常保留。{{ me.suspended_reason ? `原因：${me.suspended_reason}` : '' }}
+      </NoticeBox>
+      <NoticeBox v-else-if="bannedUntil" tone="warn">
+        <b>目前不能預約，到 {{ bannedUntil }} 為止。</b>同一個月有 3 次預約後沒有付款，會暫停預約 1 個月；已付款的預約照常保留。
+      </NoticeBox>
+
+      <AppPanel v-reveal class="reveal" body="white">
+        <div class="flex items-center gap-4">
+          <span class="grid size-16 shrink-0 place-items-center rounded-full bg-gradient-to-br from-brand to-[#0A5EB8] text-[26px] font-black text-white" aria-hidden="true">
+            {{ me.name.slice(0, 1) }}
+          </span>
+          <div class="min-w-0">
+            <p class="truncate text-xl font-black">{{ me.name }}</p>
+            <p class="text-sm text-muted-foreground">用 LINE 登入{{ me.role === 'admin' ? '・管理者' : '' }}</p>
+          </div>
+        </div>
+      </AppPanel>
+
+      <AppPanel v-reveal title="基本資料" class="reveal">
+        <template v-if="!editing" #actions>
+          <ActionButton kind="ghost" size="sm" class="w-[88px]" @click="startEdit">編輯</ActionButton>
+        </template>
+
+        <div v-if="!editing">
+          <NoticeBox v-if="saved" class="mb-4">已經儲存。之後開的收據會用新的姓名，已經開的不會變。</NoticeBox>
+          <dl class="grid gap-4 sm:grid-cols-2">
+            <div>
+              <dt class="text-sm font-bold text-muted-foreground">姓名</dt>
+              <dd class="mt-0.5 text-xl font-black">{{ me.name }}</dd>
+            </div>
+            <div>
+              <dt class="text-sm font-bold text-muted-foreground">手機號碼</dt>
+              <dd class="mt-0.5 text-[22px] font-black italic">{{ phoneText }}</dd>
+            </div>
+          </dl>
+        </div>
+
+        <form v-else class="grid gap-4" novalidate @submit.prevent="save">
+          <div class="grid gap-4 sm:grid-cols-2">
+            <FormField label="姓名" for="name" hint="之後開的收據會用新名字，已開的不會變。" :error="errors.name">
+              <TextInput id="name" v-model="name" autocomplete="name" :invalid="!!errors.name" />
+            </FormField>
+            <FormField label="手機號碼" for="phone" hint="只用來聯絡預約相關的事，不會公開。" :error="errors.phone">
+              <TextInput id="phone" v-model="phone" inputmode="tel" autocomplete="tel" :invalid="!!errors.phone" />
+            </FormField>
+          </div>
+          <NoticeBox v-if="failed" tone="error">儲存沒有成功，請稍後再試一次。</NoticeBox>
+          <div class="flex justify-end gap-2.5">
+            <ActionButton kind="ghost" @click="editing = false">取消</ActionButton>
+            <ActionButton kind="primary" type="submit" :disabled="sending">{{ sending ? '儲存中…' : '儲存' }}</ActionButton>
+          </div>
+        </form>
+      </AppPanel>
+
+      <AppPanel v-reveal title="LINE 提醒" class="reveal">
+        <div class="flex flex-wrap items-center justify-between gap-4">
+          <div>
+            <p class="font-bold">{{ me.is_line_friend ? '已經加入官方帳號' : '還沒加入官方帳號' }}</p>
+            <p class="text-[14.5px] text-muted-foreground">加入後，每天 21:00 會提醒你隔天的場次。</p>
+          </div>
+          <ActionButton v-if="!me.is_line_friend" kind="line" class="w-[150px]" disabled>加入好友</ActionButton>
+        </div>
+        <ComingSoon v-if="!me.is_line_friend" class="mt-4">LINE 官方帳號還沒接上，接好之後這裡可以直接加入好友。</ComingSoon>
+      </AppPanel>
+
+      <AppPanel v-reveal title="刪除帳號" class="reveal !border-[#E9B3AE]" body="white">
+        <div class="grid gap-3.5">
+          <p>刪除後會立刻登出所有裝置。<b>30 天內</b>再用 LINE 登入可以取消刪除；滿 30 天後姓名、電話會刪除，付款與退款收據依法保存 5 年。</p>
+          <p class="text-muted-foreground">還有正在進行的預約，或退款還沒完成時不能刪除，要先處理完。</p>
+          <ComingSoon>刪除帳號還在製作中。</ComingSoon>
+          <div class="flex justify-end"><ActionButton kind="danger" class="w-[140px]" disabled>刪除帳號</ActionButton></div>
+        </div>
+      </AppPanel>
+    </div>
+  </main>
+</template>

@@ -1,6 +1,6 @@
 // C1 付款與付款收據（features/C1-1_付款與通知.feature、C1-2_期限與晚到的付款.feature）
 import { expect } from '@playwright/test'
-import { Then, When, type World } from './fixtures'
+import { Given, Then, When, type World } from './fixtures'
 import { P, payLatest, sendNotification } from './共用'
 import { check, db, type PersonName } from './support/db'
 import { ECPAY_ORIGIN, notification } from './support/ecpay'
@@ -113,4 +113,49 @@ Then(re('付款收據列出收據編號、顧客姓名「(.+)」、付款方式�
   await expect(value('顧客姓名')).toHaveText(name)
   await expect(value('付款方式')).toHaveText(method)
   await expect(value('付款時間')).toHaveText(/^\d{4}\/\d{2}\/\d{2} \d{2}:\d{2}$/)
+})
+
+// ─────────────── 未付款次數與禁約（11/13 的決定，功能清單第 13、15 題） ───────────────
+
+Given(re(`${P}這個月已經有 ([0-9]) 次未付款`), async ({ world }, who: string, n: string) => {
+  check(await db.from('users').update({ unpaid_count: Number(n) }).eq('id', world.userId(who)), '設定未付款次數')
+})
+
+// 排程（pg_cron）還沒開：照送出的先後，一筆一筆呼叫排程會用的資料庫函式。
+// 不呼叫 expire_bookings()：它會把資料庫裡所有逾時的預約都處理掉，包含不是測試建的。
+When(re(`排程把${P}逾時的預約都改成「已失效」`), async ({ world }, who: string) => {
+  for (const id of (await world.actor(who)).bookingIds) {
+    check(await db.rpc('expire_booking', { p_booking_id: id }), '釋放逾時預約')
+  }
+})
+
+Then(re(`${P}(被禁約了|沒有被禁約)`), async ({ world }, who: string, banned: string) => {
+  const u = check(await db.from('users').select('banned_until').eq('id', world.userId(who)).single(), '查帳號')
+  const isBanned = !!u.banned_until && Date.parse(u.banned_until) > Date.now()
+  expect(isBanned).toBe(banned === '被禁約了')
+})
+
+/** 最近一次送去綠界的那筆訂單，是哪一筆預約的 */
+async function payingBooking(world: World): Promise<number> {
+  const tradeNo = (await world.actor(payer(world))).checkouts.at(-1)?.MerchantTradeNo
+  if (!tradeNo) throw new Error('還沒有人前往付款')
+  return check(await db.from('payments').select('booking_id').eq('merchant_trade_no', tradeNo).single(), '查付款').booking_id
+}
+
+// 場次已經過去的預約沒辦法用送出預約的方式建，所以把剛才那筆的場次日期改成昨天
+Given('綠界的通知拖到場次開始後才送到', async ({ world }) => {
+  const yesterday = new Date(Date.parse(`${todayTaipei()}T00:00:00Z`) - 24 * 3600e3).toISOString().slice(0, 10)
+  check(await db.from('bookings').update({ date: yesterday }).eq('id', await payingBooking(world)), '把場次改成昨天')
+})
+
+// 把逾時的時間往前調 35 天（一定是上個月以前），再把次數設成「每月 1 日歸零之後、這個月新累計的」
+Given(re(`這筆預約是上個月逾時的，${P}這個月的未付款次數是 ([0-9])`), async ({ world }, who: string, n: string) => {
+  const id = await payingBooking(world)
+  const b = check(await db.from('bookings').select('created_at, expires_at').eq('id', id).single(), '查預約時間')
+  const back = 35 * 24 * 3600e3
+  check(await db.from('bookings').update({
+    created_at: new Date(Date.parse(b.created_at) - back).toISOString(),
+    expires_at: new Date(Date.parse(b.expires_at) - back).toISOString(),
+  }).eq('id', id), '把逾時時間改成上個月')
+  check(await db.from('users').update({ unpaid_count: Number(n) }).eq('id', world.userId(who)), '設定未付款次數')
 })

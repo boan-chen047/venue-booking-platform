@@ -90,7 +90,7 @@ Then(re(`${P}看到「(.+)」`), async ({ world }, who: string, text: string) =>
 // ─────────────── 準備預約資料（透過真的 API，跟顧客按按鈕走同一條路） ───────────────
 
 /** 確認這個人登入著；還沒就登入（「小華剛送出預約」不用另外寫「小華已登入」） */
-async function ensureMember(world: World, who: string) {
+export async function ensureMember(world: World, who: string) {
   const me = await world.api(who, 'GET', '/api/me')
   if (me.body.state !== 'member') await world.login(who)
 }
@@ -224,6 +224,7 @@ const REASONS: Record<string, { code: string, status: number }> = {
   '待付款已有 2 筆': { code: 'PENDING_LIMIT', status: 409 },
   還沒完成註冊: { code: 'ONBOARDING_REQUIRED', status: 403 },
   付款期限快到了: { code: 'PAYMENT_WINDOW_CLOSED', status: 422 },
+  不是管理者: { code: 'FORBIDDEN', status: 403 },
 }
 
 Then(re('(?:預約)?被拒絕，原因是「(.+)」'), async ({ world }, reason: string) => {

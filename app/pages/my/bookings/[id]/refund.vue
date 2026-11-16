@@ -1,0 +1,76 @@
+<script setup lang="ts">
+// 退款結果（設計稿 docs/設計稿/退款結果.html、功能清單 C4）。看最新的一筆退款：
+//   退款成功 → 金額、退回帳戶、退款收據
+//   處理中、確認中 → 等待畫面，每 3 秒自動重新查詢，最多查 1 分鐘（之後請顧客到我的預約看）
+//   退款失敗 → 可以修改退款帳戶
+// 退款的後端還沒做，所以現在還不會有任何一筆退款；沒有退款時當成沒有這一頁。
+import { useIntervalFn } from '@vueuse/core'
+
+definePageMeta({ middleware: 'member' })
+useHead({ title: '退款結果' })
+
+const id = Number(useRoute().params.id)
+const { booking, error, refresh } = await useBooking(id)
+const refund = computed(() => booking.value?.refund)
+if (error.value || !refund.value) throw createError({ statusCode: 404, statusMessage: '這筆預約沒有退款', fatal: true })
+
+const POLL_MS = 3000
+const MAX_WAIT_MS = 60_000
+const waited = ref(0)
+const waiting = computed(() => refund.value?.status === 'processing' || refund.value?.status === 'confirming')
+
+const { pause } = useIntervalFn(async () => {
+  if (!waiting.value || waited.value >= MAX_WAIT_MS) return pause()
+  waited.value += POLL_MS
+  await refresh()
+}, POLL_MS)
+
+const summary = computed(() => {
+  const f = refund.value!
+  return [
+    { label: '退款金額', value: `$${f.amount.toLocaleString('en-US')}` },
+    { label: '退回帳戶', value: `${f.bank_name} ${f.account_masked}` },
+    ...(f.receipt_no ? [{ label: '退款收據', value: f.receipt_no }] : []),
+  ]
+})
+</script>
+
+<template>
+  <main v-if="booking && refund" class="mx-auto w-[min(760px,100%-32px)] py-10 pb-20">
+    <AppPanel body="white" class="text-center">
+      <!-- aria-live：狀態自動更新時，讀螢幕軟體會讀出新的結果 -->
+      <div aria-live="polite" class="px-2 py-4">
+        <template v-if="refund.status === 'succeeded'">
+          <div class="mx-auto mb-4 grid size-24 place-items-center rounded-full bg-free-bg text-[44px] font-black text-free-fg" aria-hidden="true">✓</div>
+          <h1 class="text-[30px] font-black">退款成功</h1>
+          <p class="mt-1.5 text-muted-foreground">${{ refund.amount.toLocaleString('en-US') }} 已經轉到你的帳戶，預約已取消，退款收據也開好了。</p>
+          <div class="mx-auto mt-5 max-w-[460px] rounded-lg border border-border bg-soft px-5 py-[18px] text-left">
+            <InfoList :items="summary" />
+          </div>
+          <div class="mt-5 flex flex-wrap justify-center gap-3">
+            <ActionButton kind="ghost" class="w-40" :to="`/my/bookings/${booking.id}/refund-receipt`">查看退款收據</ActionButton>
+            <ActionButton kind="primary" class="w-[140px]" to="/my/bookings">我的預約</ActionButton>
+          </div>
+        </template>
+
+        <template v-else-if="refund.status === 'failed'">
+          <div class="mx-auto mb-4 grid size-24 place-items-center rounded-full bg-[#F8C9C5] text-[44px] font-black text-[#7E1F1A]" aria-hidden="true">!</div>
+          <h1 class="text-[30px] font-black">退款沒有成功</h1>
+          <p class="mt-1.5 text-muted-foreground">{{ refundFailureText(refund.failure_reason) }}。錢還在場館，時段也還保留著，修改帳戶後會重新退款。</p>
+          <div class="mt-5 flex justify-center">
+            <ActionButton kind="primary" class="w-40" :to="`/my/bookings/${booking.id}/cancel`">修改退款帳戶</ActionButton>
+          </div>
+        </template>
+
+        <template v-else>
+          <div class="mx-auto mb-4 size-24 animate-spin rounded-full border-[6px] border-hold-bg border-t-hold-bd motion-reduce:animate-none" aria-hidden="true" />
+          <h1 class="text-[30px] font-black">退款確認中</h1>
+          <p class="mt-1.5 text-muted-foreground">銀行還沒回覆轉帳結果，我們正在確認，確認前不會重複轉帳。你可以先離開，結果會顯示在「我的預約」。</p>
+          <div class="mt-5 flex justify-center">
+            <ActionButton kind="ghost" class="w-40" to="/my/bookings">到我的預約</ActionButton>
+          </div>
+        </template>
+      </div>
+    </AppPanel>
+  </main>
+</template>

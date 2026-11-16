@@ -1,5 +1,5 @@
 // 預約明細與付款的 API 格式（04 API 表 B3、C1）。前端和後端共用。
-import type { BookingStatus } from './status'
+import type { BookingStatus, RefundStatus } from './status'
 
 /** GET /api/bookings/{id}：預約明細。付款結果頁也是每 2 秒查這支 */
 export interface BookingDetail {
@@ -20,6 +20,33 @@ export interface BookingDetail {
   pay_before: string
   /** 付款收據；還沒付款成功是 null */
   receipt: { receipt_no: string, paid_at: string, payment_type: string | null, customer_name: string } | null
+  /** 現在能不能取消：待付款隨時可以；已付款要在開場前 15 分鐘以前 */
+  can_cancel: boolean
+  /** 最新的一筆退款；沒有退款是 null */
+  refund: RefundInfo | null
+}
+
+/** 一筆退款（預約明細、退款結果、退款收據用）。帳號只有遮罩後的 */
+export interface RefundInfo {
+  status: RefundStatus
+  amount: number
+  bank_code: string
+  bank_name: string
+  account_masked: string
+  /** 退款收據編號；轉帳成功才有 */
+  receipt_no: string | null
+  succeeded_at: string | null
+  /** invalid_account 帳號有誤、not_transferred 沒轉出去、retry_limit 重轉 3 次都失敗 */
+  failure_reason: string | null
+  customer_name: string
+  created_at: string
+}
+
+/** GET /api/banks 的一筆：銀行代號、名稱、帳號可能的位數 */
+export interface Bank {
+  code: string
+  name: string
+  account_lengths: number[]
 }
 
 /** 我的預約列表的一筆（GET /api/bookings） */

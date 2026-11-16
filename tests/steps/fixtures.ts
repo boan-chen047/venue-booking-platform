@@ -32,6 +32,8 @@ export class World {
   /** 最近一個在畫面上操作的人：「卡片狀態是 ＿」這種沒寫主詞的步驟看他的畫面 */
   current?: Actor
   lastApi?: ApiResult
+  /** 最近一次直接打開網址時，伺服器回的狀態碼（P1：顧客打開後台是 404） */
+  lastStatus?: number
   /** 我們回給綠界的文字（1|OK…），依通知順序 */
   ecpayReplies: string[] = []
   /** 最近一次送出的通知，「又送來同一則」時重送 */

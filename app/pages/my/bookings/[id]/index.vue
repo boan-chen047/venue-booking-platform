@@ -1,6 +1,7 @@
 <script setup lang="ts">
 // 預約明細（設計稿 docs/設計稿/預約明細.html、功能清單 B3）。
-// 這一版先有：狀態、場地與時段、付款期限與「前往付款」、付款收據。取消與退款之後再加。
+// 這一版有：狀態、場地與時段、付款期限與「前往付款」、付款收據、退款進度，以及連到收據、取消、退款帳戶各頁的入口。
+// 取消與退款的後端還沒做，那幾頁目前只能看、不能送出。
 definePageMeta({ middleware: 'member' })
 
 const id = Number(useRoute().params.id)
@@ -39,10 +40,32 @@ const note = computed(() => {
     case 'pending': return b.can_pay ? null : '快到付款期限了，已經不能再進入付款頁。這筆預約到期後會自動失效，請重新預約。'
     case 'payment_confirming': return '正在等綠界通知付款結果，時段會繼續幫你保留，不用再付一次。'
     case 'expired': return '超過 15 分鐘沒有完成付款，這筆預約已經失效，時段已釋放。'
-    case 'refund_pending': return '已收到你的付款，但預約沒有成立。這筆款項會全額退還，退款帳戶的填寫功能即將開放。'
+    case 'refund_pending': return '已收到你的付款，但預約沒有成立。這筆款項會全額退還，請填寫退款帳戶。'
     case 'cancelling': return '取消處理中，退款成功後時段才會釋放。'
     default: return null
   }
+})
+
+const refund = computed(() => {
+  const f = booking.value?.refund
+  return f
+    ? [
+        { label: '退款金額', value: `$${f.amount.toLocaleString('en-US')}` },
+        { label: '退回帳戶', value: `${f.bank_name} ${f.account_masked}` },
+        ...(f.receipt_no ? [{ label: '退款收據', value: f.receipt_no }] : []),
+        ...(f.succeeded_at ? [{ label: '退款時間', value: dateTimeText(f.succeeded_at) }] : []),
+      ]
+    : null
+})
+
+/** 這筆預約現在可以做的事（連到取消與退款帳戶那一頁）；沒有就是 null。已完成、已取消、已失效的只能查看 */
+const action = computed(() => {
+  const b = booking.value!
+  if (b.status === 'refund_pending') return '填寫退款帳戶'
+  if (b.status === 'cancelling' && b.refund?.status === 'failed') return '修改退款帳戶'
+  if (b.status === 'paid' && b.can_cancel) return '取消預約'
+  if (b.status === 'pending' && b.can_cancel) return '取消預約'
+  return null
 })
 </script>
 
@@ -69,8 +92,28 @@ const note = computed(() => {
       </AppPanel>
 
       <AppPanel v-if="receipt" v-reveal title="付款收據" class="reveal" body="white">
+        <template #actions>
+          <NuxtLink :to="`/my/bookings/${booking.id}/receipt`" class="-my-1.5 inline-flex min-h-11 items-center font-bold text-[#0A5EB8] hover:underline">查看與列印</NuxtLink>
+        </template>
         <InfoList :items="receipt" />
       </AppPanel>
+
+      <AppPanel v-if="refund && booking.refund" v-reveal title="退款" class="reveal" body="white">
+        <template #actions><StatusChip :status="booking.refund.status" size="sm" /></template>
+        <InfoList :items="refund" />
+        <NoticeBox v-if="booking.refund.status === 'failed'" tone="error" class="mt-4">
+          {{ refundFailureText(booking.refund.failure_reason) }}。錢還在場館，時段也還保留著，修改帳戶後會重新退款。
+        </NoticeBox>
+        <div class="mt-4 flex flex-wrap gap-x-5">
+          <NuxtLink :to="`/my/bookings/${booking.id}/refund`" class="inline-flex min-h-11 items-center font-bold text-[#0A5EB8] hover:underline">查看退款進度</NuxtLink>
+          <NuxtLink v-if="booking.refund.receipt_no" :to="`/my/bookings/${booking.id}/refund-receipt`" class="inline-flex min-h-11 items-center font-bold text-[#0A5EB8] hover:underline">退款收據</NuxtLink>
+        </div>
+      </AppPanel>
+
+      <!-- 取消、填退款帳戶都在另一頁做；這裡只放入口 -->
+      <div v-if="action" v-reveal class="reveal flex justify-end">
+        <ActionButton kind="ghost" class="w-[148px]" :to="`/my/bookings/${booking.id}/cancel`">{{ action }}</ActionButton>
+      </div>
     </div>
   </main>
 </template>

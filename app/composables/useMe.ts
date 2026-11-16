@@ -4,7 +4,9 @@ import type { Member, MeResponse } from '#shared/types/me'
 export type Me = Member
 
 export function useMe() {
-  const route = useRoute()
+  // 用 useRouter 不用 useRoute：中介程式（middleware/member.ts、admin.ts）也會呼叫 useMe，
+  // 在中介程式裡 useRoute 拿到的是換頁前的網址，Nuxt 會警告（E2005）。要用時才讀 currentRoute，拿到的是當下的網址
+  const router = useRouter()
 
   // useState：伺服器端算好的結果會帶到瀏覽器，所有元件共用同一份
   // 由 app/plugins/me.ts 在每次載入網頁時填入
@@ -22,7 +24,7 @@ export function useMe() {
    * 去登入。會離開這個網站到 LINE 登入頁，登入完回到 redirect 指定的頁面（沒給就是現在這一頁）。
    * 第一次登入的人會先被帶去 /welcome 同意隱私權說明、填姓名電話，填完再回到 redirect（A1）。
    */
-  function login(redirect: string = route.fullPath) {
+  function login(redirect: string = router.currentRoute.value.fullPath) {
     // external：這是後端的網址，不是前端的頁面，要讓瀏覽器真的跳過去
     return navigateTo(`/api/auth/line?redirect=${encodeURIComponent(redirect)}`, { external: true })
   }
