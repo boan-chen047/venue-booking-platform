@@ -34,4 +34,13 @@ export default defineNuxtConfig({
       ],
     },
   },
+
+  // Vercel 上的伺服器程式（API、伺服器端產生頁面）放在東京 hnd1，跟 Supabase（東京 ap-northeast-1）同一個地區。
+  // 沒設定時 Vercel 預設美國東岸 iad1，每查一次資料庫都要橫跨太平洋，11/20 量到 /api/venues 每次約 1 秒。
+  // 只在 Vercel 建置時生效（寫進 .vercel/output 的 .vc-config.json），本機開發不受影響。
+  nitro: {
+    vercel: {
+      functions: { regions: ['hnd1'] },
+    },
+  },
 })
