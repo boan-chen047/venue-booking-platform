@@ -1,0 +1,33 @@
+# 資料庫
+
+資料表的 SQL 放在 `migrations/`，不在 Supabase 後台手動改表。Supabase 專案是 `dblimiqbzxnfmuzfyamd`（東京）。資料表設計和每個決定的理由在 [04 系統設計](../docs/04_系統設計.md)第一章。
+
+## Migration
+
+| 檔案 | 內容 | 套用 |
+|---|---|---|
+| `20261112000001_tables.sql` | 13 張資料表、限制、索引 | ✅ |
+| `20261112000002_security.sql` | 開 RLS、收回公開角色的權限，只有後端能存取 | ✅ |
+| `20261112000003_triggers.sql` | 自動更新 `updated_at`、操作紀錄不可修改 | ✅ |
+| `20261112000004_banks.sql` | 10 家銀行的代號與帳號位數 | ✅ |
+| `20261112000005_booking_functions.sql` | 送出預約、釋放逾時預約的資料庫函式 | ✅ |
+| `20261113000006_payment_functions.sql` | 綠界付款：建立付款、付款確認中、付款失敗、入帳並產生收據 | ✅ |
+| `20261114000007_unpaid_count_rules.sql` | 未付款次數與晚到的付款的新規則：禁約時次數不歸零、扣回只扣同一個月、場次已開始的晚到付款改為待退款；每月歸零的函式 | ✅ |
+| `20261116000008_cancel_refund_functions.sql` | 取消與退款：取消、填退款帳戶、退款成功與失敗、改確認中、自動重轉的函式；模擬銀行的轉帳紀錄表 | ⬜ 等 C2～C4 情境確認 |
+| `seed.sql` | 範例資料：6 個場地、2 個開發用帳號、3 則公告 | ✅ |
+
+## 套用到 Supabase
+
+需要 Supabase CLI，第一次要先連結專案：
+
+```bash
+supabase link --project-ref dblimiqbzxnfmuzfyamd
+supabase db push --include-seed
+```
+
+- `db push` 會依序套用還沒套過的 migration，不能跳過中間某一支。
+- `--include-seed` 只有第一次會真的執行範例資料；之後改了 `seed.sql`，CLI 只會更新紀錄、不會重跑，要自己到 Supabase 後台的 SQL Editor 執行新增的那幾段。
+
+## 第一位管理者
+
+先用 LINE 登入一次（這時是顧客），再到 Supabase 後台的 `users` 資料表，把自己那一列的 `role` 改成 `admin`。整個專案只需要做一次。
