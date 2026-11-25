@@ -37,9 +37,11 @@ describe('slotState：一個整點的狀態', () => {
     expect(slotState(booked('pending', 2, NOW.toISOString()), 1, NOW).status).toBe('free')
   })
 
-  it('付款確認中：繼續鎖住，沒有倒數，過了原本的期限也不釋放', () => {
-    expect(slotState(booked('payment_confirming', 2, PAST), 1, NOW)).toEqual({ status: 'held', hold_expires_at: null })
-    expect(slotState(booked('payment_confirming', 1, PAST), 1, NOW).status).toBe('mine')
+  // 02 首頁卡片表：已預約含取消中、付款確認中（11/26 照 02 改；原本給別人看保留中、給自己看你的保留和「繼續付款」）
+  it('付款確認中：所有人都看到「已預約」，過了原本的付款期限也不釋放', () => {
+    expect(slotState(booked('payment_confirming', 2, PAST), 1, NOW)).toEqual({ status: 'booked', hold_expires_at: null })
+    expect(slotState(booked('payment_confirming', 1, PAST), 1, NOW)).toEqual({ status: 'booked', hold_expires_at: null })
+    expect(slotState(booked('payment_confirming', 1, PAST), null, NOW).status).toBe('booked')
   })
 
   it.each(['paid', 'cancelling'])('%s 是「已預約」，就算是自己的', (status) => {

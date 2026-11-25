@@ -31,9 +31,8 @@ export function slotState(row: OccupiedSlot | undefined, meId: number | null, no
     if (new Date(b.expires_at).getTime() <= now.getTime()) return FREE
     return { status: mine ? 'mine' : 'held', hold_expires_at: b.expires_at }
   }
-  // 付款確認中：時段繼續鎖住、不受 15 分鐘限制，所以沒有倒數
-  if (b.status === 'payment_confirming') return { status: mine ? 'mine' : 'held', hold_expires_at: null }
-  // 已付款、取消中（退款成功前時段還鎖著）
+  // 已付款、取消中（退款成功前時段還鎖著）、付款確認中（時段繼續鎖住、不受 15 分鐘限制），所有人都看到「已預約」。
+  // 02 首頁卡片表：已預約含取消中、付款確認中。付款確認中不能再付一次，自己的也不給「繼續付款」（11/26 照 02 改）
   return { status: 'booked', hold_expires_at: null }
 }
 
