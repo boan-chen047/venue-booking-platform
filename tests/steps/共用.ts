@@ -190,11 +190,10 @@ Given(re(`排程已經把${P}的預約改成「已失效」`), async ({ world },
   expect(b.status).toBe('expired')
 })
 
-// 取消預約（C2）還沒做，先直接改資料庫：改成已取消、釋放時段
+// 取消待付款的預約（C2 R1），跟顧客按「確認取消」打同一支 API
 Given(re(`${P}取消了這筆預約`), async ({ world }, who: string) => {
-  const id = world.lastBooking(who as PersonName)
-  check(await db.from('bookings').update({ status: 'cancelled', cancelled_at: new Date().toISOString(), cancelled_by: 'customer' }).eq('id', id), '取消預約')
-  check(await db.from('booking_slots').delete().eq('booking_id', id), '釋放時段')
+  const r = await world.api(who, 'POST', `/api/bookings/${world.lastBooking(who as PersonName)}/cancel`, {})
+  expect(r.status, JSON.stringify(r.body)).toBe(200)
 })
 
 // ─────────────── 繞過畫面直接呼叫 API（有人改了送出的資料、同時送出） ───────────────
@@ -218,13 +217,16 @@ Then(re('只有一個人預約成功，另一個人的原因是「(.+)」'), asy
 })
 
 /** 拒絕的原因 → 錯誤代碼與狀態碼（04 第三章（一）4） */
-const REASONS: Record<string, { code: string, status: number }> = {
+export const REASONS: Record<string, { code: string, status: number }> = {
   時段不能預約: { code: 'SLOT_NOT_BOOKABLE', status: 422 },
   時段已被保留: { code: 'SLOT_TAKEN', status: 409 },
   '待付款已有 2 筆': { code: 'PENDING_LIMIT', status: 409 },
   還沒完成註冊: { code: 'ONBOARDING_REQUIRED', status: 403 },
   付款期限快到了: { code: 'PAYMENT_WINDOW_CLOSED', status: 422 },
   不是管理者: { code: 'FORBIDDEN', status: 403 },
+  '開場前 15 分鐘內不能取消': { code: 'CANCEL_WINDOW_CLOSED', status: 422 },
+  退款帳戶不對: { code: 'INVALID_BANK_ACCOUNT', status: 422 },
+  現在的狀態不能這樣做: { code: 'INVALID_STATE', status: 409 },
 }
 
 Then(re('(?:預約)?被拒絕，原因是「(.+)」'), async ({ world }, reason: string) => {

@@ -25,7 +25,7 @@ export default defineEventHandler(async (event): Promise<BookingList> => {
 
   // 只查自己的；venue:venues(...) 順著外鍵把場地一起帶回來（停用的場地也要，以前的預約還是要看得到）
   const { data, error } = await useDb().from('bookings')
-    .select('id, date, start_hour, hours, amount, status, created_at, expires_at, venue:venues(id, name, type)')
+    .select('id, date, start_hour, hours, amount, status, created_at, expires_at, venue:venues(id, name, type), refunds(id, status, failure_reason)')
     .eq('user_id', user.id)
     .limit(MAX_ROWS)
   if (error) dbError('booking.list', error)
@@ -33,6 +33,8 @@ export default defineEventHandler(async (event): Promise<BookingList> => {
   const now = new Date()
   const all = (data ?? []).filter(b => b.venue).map((b) => {
     const shown = displayStatus(b, now)
+    // 最新的一筆退款（編號最大的）；取消中而且它失敗了，列表上要提醒顧客修改帳戶
+    const latest = b.refunds.reduce<(typeof b.refunds)[number] | null>((x, y) => (!x || y.id > x.id ? y : x), null)
     const item: BookingListItem = {
       id: b.id,
       venue: b.venue!,
@@ -43,6 +45,7 @@ export default defineEventHandler(async (event): Promise<BookingList> => {
       status: shown,
       expires_at: new Date(b.expires_at).toISOString(),
       can_pay: shown === 'pending' && now.getTime() < Date.parse(b.created_at) + PAY_WINDOW_MS,
+      refund_failure: shown === 'cancelling' && latest?.status === 'failed' ? latest.failure_reason : null,
     }
     return { item, section: sectionOf(shown) }
   })

@@ -45,7 +45,7 @@ function check<T>(r: { data: T, error: { message: string } | null }, what: strin
   return r.data
 }
 
-/** 清掉所有測試資料。順序照外鍵：通知 → 付款 → 預約（時段跟著刪）→ 暫停開放 → 帳號、場地 */
+/** 清掉所有測試資料。順序照外鍵：模擬銀行的轉帳、退款、通知 → 付款 → 預約（時段跟著刪）→ 暫停開放 → 帳號、場地 */
 export async function cleanTestData(): Promise<void> {
   const users = check(await db.from('users').select('id').like('line_user_id', 'test-%'), '查測試帳號')
   const venues = check(await db.from('venues').select('id').gte('sort_order', TEST_SORT_ORDER).in('name', Object.keys(VENUES)), '查測試場地')
@@ -58,6 +58,10 @@ export async function cleanTestData(): Promise<void> {
   const ids = [...bookingIds]
 
   if (ids.length) {
+    // 模擬銀行用退款編號當轉帳序號；不清掉的話，下一個情境用同一個帳號會被當成「以前轉過」（998 的規則）
+    const refunds = check(await db.from('refunds').select('id').in('booking_id', ids), '查退款')
+    if (refunds.length) check(await db.from('mock_bank_transfers').delete().in('ref', refunds.map(f => String(f.id))), '刪模擬銀行的轉帳')
+    check(await db.from('refunds').delete().in('booking_id', ids), '刪退款')
     const payments = check(await db.from('payments').select('merchant_trade_no').in('booking_id', ids), '查付款')
     const tradeNos = payments.map(p => p.merchant_trade_no)
     if (tradeNos.length) check(await db.from('payment_notifications').delete().in('merchant_trade_no', tradeNos), '刪付款通知')

@@ -5,7 +5,10 @@
 //   已付款            → 取消並退款（看可退金額、填退款帳戶）
 //   待退款            → 填退款帳戶（錢收了但預約沒成立）
 //   取消中且退款失敗  → 修改退款帳戶重新申請
-// 這一版先有畫面和欄位檢查；送出要用的後端（POST /api/bookings/{id}/cancel、/refunds）還沒做，所以送出按鈕先不能按。
+// 送出：前兩種打 POST /api/bookings/{id}/cancel，後兩種打 POST /api/bookings/{id}/refunds。
+// 待付款的取消完回預約明細（已取消）；要退款的到退款結果頁看轉帳結果。
+import type { CancelResult } from '#shared/types/booking'
+
 definePageMeta({ middleware: 'member' })
 
 const id = Number(useRoute().params.id)
@@ -34,6 +37,34 @@ useHead({ title: () => text.value.title })
 
 const needsAccount = computed(() => mode.value === 'paid' || mode.value === 'refund' || mode.value === 'retry')
 const accountValid = ref(false)
+const account = ref<{ bank_code: string, account_no: string } | null>(null)
+
+/** 後端回的錯誤代碼 → 給顧客看的說明（帳戶有誤的說明由後端給） */
+const MESSAGES: Record<string, string> = {
+  CANCEL_WINDOW_CLOSED: '開場前 15 分鐘內不能取消，這筆預約會照常保留。',
+  INVALID_STATE: '這筆預約的狀態已經改變，請回預約明細看最新的狀態。',
+  NOT_FOUND: '找不到這筆預約。',
+  UNAUTHENTICATED: '登入已經過期，請重新登入。',
+}
+const sending = ref(false)
+const sendError = ref<string | null>(null)
+
+async function submit() {
+  if (sending.value || (needsAccount.value && !account.value)) return
+  sending.value = true
+  sendError.value = null
+  try {
+    const url = mode.value === 'pending' || mode.value === 'paid' ? `/api/bookings/${id}/cancel` : `/api/bookings/${id}/refunds`
+    const r = await $fetch<CancelResult>(url, { method: 'POST', body: needsAccount.value ? account.value : {} })
+    // 換頁之前 sending 保持 true，按鈕不會被再按一次
+    await navigateTo(r.refund ? `/my/bookings/${id}/refund` : `/my/bookings/${id}`, { replace: true })
+  }
+  catch (e: unknown) {
+    const data = (e as { data?: { data?: { code?: string, message?: string } } }).data?.data
+    sendError.value = (data?.code === 'INVALID_BANK_ACCOUNT' && data.message) || (data?.code && MESSAGES[data.code]) || '沒辦法送出，請稍後再試一次。'
+    sending.value = false
+  }
+}
 
 /** 不能取消時，告訴顧客為什麼 */
 const blockedReason = computed(() => {
@@ -63,8 +94,6 @@ const refundNote = computed(() => (
     </div>
 
     <div v-else class="grid gap-5">
-      <ComingSoon>取消與退款還在製作中，現在可以先看畫面、試填欄位，但還不能送出。</ComingSoon>
-
       <!-- 待付款：沒有付錢，取消不用退款 -->
       <AppPanel v-if="mode === 'pending'" v-reveal class="reveal" body="white">
         <p>這筆預約還沒付款，取消後時段會馬上釋放給其他人。</p>
@@ -85,14 +114,18 @@ const refundNote = computed(() => (
         </div>
 
         <AppPanel v-reveal title="退款帳戶" class="reveal">
-          <BankAccountFields v-model:valid="accountValid" />
+          <BankAccountFields v-model:valid="accountValid" v-model:account="account" />
         </AppPanel>
       </template>
 
+      <NoticeBox v-if="sendError" tone="error" role="alert">{{ sendError }}</NoticeBox>
+
       <div v-reveal class="reveal flex flex-wrap justify-between gap-3">
         <ActionButton kind="ghost" :to="`/my/bookings/${booking.id}`">先不要</ActionButton>
-        <!-- 後端還沒做：先固定不能按。做好後改成「欄位都對才能按」（needsAccount && !accountValid） -->
-        <ActionButton kind="danger" size="lg" disabled :data-ready="!needsAccount || accountValid">{{ text.submit }}</ActionButton>
+        <!-- 要填帳戶的，欄位都對才能按；送出中不能再按（按兩次也只會建一筆退款，C4 R4） -->
+        <ActionButton kind="danger" size="lg" :disabled="sending || (needsAccount && !accountValid)" @click="submit">
+          {{ sending ? '送出中…' : text.submit }}
+        </ActionButton>
       </div>
     </div>
   </main>

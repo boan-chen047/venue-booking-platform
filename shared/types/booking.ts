@@ -42,6 +42,15 @@ export interface RefundInfo {
   created_at: string
 }
 
+/**
+ * POST /api/bookings/{id}/cancel、/refunds 的回應。
+ * status 是送出後的預約狀態；refund 是這次退款轉帳的結果（待付款的取消沒有退款，是 null）
+ */
+export interface CancelResult {
+  status: 'cancelled' | 'cancelling'
+  refund: 'succeeded' | 'failed' | 'confirming' | null
+}
+
 /** GET /api/banks 的一筆：銀行代號、名稱、帳號可能的位數 */
 export interface Bank {
   code: string
@@ -63,6 +72,8 @@ export interface BookingListItem {
   expires_at: string
   /** 還能不能進綠界付款：待付款，而且送出未滿 13 分鐘 */
   can_pay: boolean
+  /** 取消中、最新一筆退款失敗時的原因（invalid_account、retry_limit），列表上提醒顧客修改帳戶；其他是 null */
+  refund_failure: string | null
 }
 
 /** GET /api/bookings：我的預約。section 分「正在進行」「已完成」，一頁 20 筆 */

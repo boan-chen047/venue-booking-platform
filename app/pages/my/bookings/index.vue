@@ -79,7 +79,10 @@ function note(b: BookingListItem): { text: string, tone: 'warn' | 'muted' } | nu
       : { text: '快到付款期限了，已經不能再進入付款頁', tone: 'warn' }
     case 'payment_confirming': return { text: '正在等綠界通知付款結果', tone: 'warn' }
     case 'refund_pending': return { text: '已收到付款，但預約沒有成立，款項會全額退還', tone: 'warn' }
-    case 'cancelling': return { text: '取消處理中，退款成功後時段才會釋放', tone: 'warn' }
+    case 'cancelling':
+      if (b.refund_failure === 'invalid_account') return { text: '退款失敗：帳號有誤，請修改帳戶', tone: 'warn' }
+      if (b.refund_failure) return { text: '退款失敗：重新轉帳 3 次都沒有成功，請修改帳戶', tone: 'warn' }
+      return { text: '取消處理中，退款成功後時段才會釋放', tone: 'warn' }
     case 'expired': return { text: '15 分鐘內沒有付款', tone: 'muted' }
     default: return null
   }

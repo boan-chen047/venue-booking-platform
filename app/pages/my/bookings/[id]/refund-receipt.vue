@@ -1,6 +1,5 @@
 <script setup lang="ts">
 // 退款收據（設計稿 docs/設計稿/收據.html 的「退款收據」）。轉帳成功才有；帳號只顯示遮罩後的。
-// 退款的後端還沒做，所以現在還不會有任何一張；畫面和資料先接好。
 definePageMeta({ middleware: 'member' })
 
 const id = Number(useRoute().params.id)

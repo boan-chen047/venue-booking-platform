@@ -194,6 +194,11 @@ function currentItem(world: World): Locator {
   return world.item
 }
 
+// [^」]：只抓到第一個「」，不會把下面那句「…，有「繼續付款」」也吃進來
+Then(re('這筆預約顯示「([^」]+)」'), async ({ world }, text: string) => {
+  await expect(currentItem(world)).toContainText(text)
+})
+
 Then(re('這筆預約顯示「(.+)」，(有|沒有)「繼續付款」'), async ({ world }, text: string, has: string) => {
   const item = currentItem(world)
   await expect(item).toContainText(text)

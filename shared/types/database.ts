@@ -371,6 +371,33 @@ export type Database = {
           },
         ]
       }
+      mock_bank_transfers: {
+        Row: {
+          account_hash: string
+          account_tail: string
+          amount: number
+          created_at: string
+          ref: string
+          transferred: boolean
+        }
+        Insert: {
+          account_hash: string
+          account_tail: string
+          amount: number
+          created_at?: string
+          ref: string
+          transferred: boolean
+        }
+        Update: {
+          account_hash?: string
+          account_tail?: string
+          amount?: number
+          created_at?: string
+          ref?: string
+          transferred?: boolean
+        }
+        Relationships: []
+      }
       payment_notifications: {
         Row: {
           created_at: string
@@ -709,6 +736,31 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      booking_starts_at: { Args: { p_date: string; p_start_hour: number }; Returns: string }
+      cancel_booking: {
+        Args: {
+          p_account_encrypted: string | null
+          p_account_masked: string | null
+          p_bank_code: string | null
+          p_booking_id: number
+          p_user_id: number
+        }
+        Returns: Json
+      }
+      complete_refund: { Args: { p_refund_id: number; p_transfer_ref: string }; Returns: Json }
+      create_refund: {
+        Args: {
+          p_account_encrypted: string
+          p_account_masked: string
+          p_bank_code: string
+          p_booking_id: number
+          p_user_id: number
+        }
+        Returns: Json
+      }
+      fail_refund: { Args: { p_reason: string; p_refund_id: number }; Returns: undefined }
+      mark_refund_confirming: { Args: { p_refund_id: number }; Returns: undefined }
+      retry_refund: { Args: { p_refund_id: number }; Returns: number | null }
       create_booking: {
         Args: {
           p_date: string

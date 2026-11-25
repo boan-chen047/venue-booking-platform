@@ -41,6 +41,14 @@ export function isBookable(date: string, hour: number, now: Date = new Date()): 
   return now.getTime() <= slotStart(date, hour) - CUTOFF_MINUTES * 60 * 1000
 }
 
+/**
+ * 已付款的預約還能不能取消：開場前 15 分鐘以前（C2 R2）。跟預約的截止是同一條規則，
+ * 剛好 15 分鐘整還可以，多一秒就不行。date、hour 是這筆預約的第一個小時。
+ */
+export function canCancelPaid(date: string, hour: number, now: Date = new Date()): boolean {
+  return isBookable(date, hour, now)
+}
+
 /** 這個時段已經開始了（顯示「已過」；還沒開始但過了截止顯示「已過截止」） */
 export function hasStarted(date: string, hour: number, now: Date = new Date()): boolean {
   return now.getTime() >= slotStart(date, hour)

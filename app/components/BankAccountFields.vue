@@ -2,11 +2,13 @@
 // 退款帳戶的兩個欄位：銀行、帳號（設計稿 docs/設計稿/取消與退款.html、功能清單 C3）。
 //   銀行：打代號（012）或名稱（富邦）都找得到，從清單選一家
 //   帳號：自動去掉空白和「-」，照這家銀行的位數檢查有沒有少碼
-// 檢查結果用 v-model:valid 告訴外面的頁面，頁面再決定送出按鈕能不能按。
+// 檢查結果用 v-model:valid 告訴外面的頁面，頁面再決定送出按鈕能不能按；
+// 填好的內容用 v-model:account 給頁面送出（帳號是整理過、只剩數字的）。
 import type { Bank } from '#shared/types/booking'
 import { accountLengths, lengthsText, maskAccount, normalizeAccount } from '#shared/utils/bankAccount'
 
 const valid = defineModel<boolean>('valid', { default: false })
+const value = defineModel<{ bank_code: string, account_no: string } | null>('account', { default: null })
 
 // 銀行清單是公開資料，幾百筆，一次讀回來在瀏覽器篩選，打字時不用每個字都問後端
 const { data: banks } = await useFetch<Bank[]>('/api/banks', { default: () => [] })
@@ -14,7 +16,7 @@ const { data: banks } = await useFetch<Bank[]>('/api/banks', { default: () => []
 const keyword = ref('')
 const bank = ref<Bank | null>(null)
 const open = ref(false)
-const account = ref('')
+const typed = ref('') // 帳號欄位裡打的字（還沒整理）
 const touched = ref(false)
 
 const MAX_OPTIONS = 8
@@ -35,13 +37,13 @@ function onInput() {
   open.value = true
 }
 
-const digits = computed(() => normalizeAccount(account.value))
+const digits = computed(() => normalizeAccount(typed.value))
 const bankError = computed(() => {
   if (bank.value || !keyword.value.trim() || open.value) return ''
   return '請從清單選一家銀行。'
 })
 const accountError = computed(() => {
-  if (!touched.value || !account.value.trim()) return ''
+  if (!touched.value || !typed.value.trim()) return ''
   if (!digits.value) return '帳號只能是數字。'
   if (!bank.value) return ''
   const lengths = accountLengths(bank.value)
@@ -52,6 +54,7 @@ const masked = computed(() => (digits.value && digits.value.length >= 10 ? maskA
 
 watchEffect(() => {
   valid.value = !!bank.value && !!digits.value && accountLengths(bank.value).includes(digits.value.length)
+  value.value = valid.value ? { bank_code: bank.value!.code, account_no: digits.value! } : null
 })
 </script>
 
@@ -93,7 +96,7 @@ watchEffect(() => {
     </FormField>
 
     <FormField label="帳號" for="account" hint="空白和「-」會自動去掉，照存摺抄就可以。" :error="accountError">
-      <TextInput id="account" v-model="account" inputmode="numeric" autocomplete="off" :invalid="!!accountError" @blur="touched = true" />
+      <TextInput id="account" v-model="typed" inputmode="numeric" autocomplete="off" :invalid="!!accountError" @blur="touched = true" />
     </FormField>
 
     <NoticeBox>

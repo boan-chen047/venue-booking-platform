@@ -40,6 +40,11 @@ const note = computed(() => {
     case 'pending': return b.can_pay ? null : '快到付款期限了，已經不能再進入付款頁。這筆預約到期後會自動失效，請重新預約。'
     case 'payment_confirming': return '正在等綠界通知付款結果，時段會繼續幫你保留，不用再付一次。'
     case 'expired': return '超過 15 分鐘沒有完成付款，這筆預約已經失效，時段已釋放。'
+    case 'paid': {
+      // 已經過了取消期限、場次還沒結束：說明為什麼沒有「取消預約」（結束了的就是已完成，不用說明）
+      const ends = Date.parse(`${b.date}T00:00:00+08:00`) + (b.start_hour + b.hours) * 3600e3
+      return !b.can_cancel && Date.now() < ends ? '開場前 15 分鐘內不能取消，這筆預約會照常保留。' : null
+    }
     case 'refund_pending': return '已收到你的付款，但預約沒有成立。這筆款項會全額退還，請填寫退款帳戶。'
     case 'cancelling': return '取消處理中，退款成功後時段才會釋放。'
     default: return null
