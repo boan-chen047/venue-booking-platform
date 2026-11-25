@@ -106,6 +106,12 @@ Then(re(`${P}不用重新整理，就看到「預約完成」和收據編號`), 
   expect(page.url()).toBe(url)
 })
 
+// 付款結果頁最多等 30 秒（每 2 秒問一次後端），之後改顯示「付款還在確認」。要真的等，所以 timeout 放寬到 45 秒
+Then(re(`30 秒後${P}看到「(.+)」`), async ({ world }, who: string, text: string) => {
+  const page = (await world.actor(who)).page
+  await expect(page.getByText(text).filter({ visible: true }).first()).toBeVisible({ timeout: 45_000 })
+})
+
 Then(re('付款收據列出收據編號、顧客姓名「(.+)」、付款方式「(.+)」和付款時間'), async ({ world }, name: string, method: string) => {
   const panel = world.page.locator('section').filter({ has: world.page.getByRole('heading', { name: '付款收據' }) })
   const value = (label: string) => panel.locator('dt', { hasText: label }).locator('xpath=following-sibling::dd[1]')
