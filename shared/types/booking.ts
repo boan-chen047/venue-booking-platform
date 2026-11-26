@@ -22,6 +22,19 @@ export interface BookingDetail {
   receipt: { receipt_no: string, paid_at: string, payment_type: string | null, customer_name: string } | null
   /** 現在能不能取消：待付款隨時可以；已付款要在開場前 15 分鐘以前 */
   can_cancel: boolean
+  /**
+   * 待付款的：這次取消會不會被禁止預約 3 天（今天已經自己取消了 4 筆待付款，這是第 5 次；C2 規則 7，11/26）。
+   * 取消頁和「取消並重新預約」按下去之前要先提醒。其他狀態一律 false
+   */
+  cancel_will_ban: boolean
+  /**
+   * 待退款的原因（付款結果頁、預約明細的說明用；審查報告 L1）：
+   *   cancelled  顧客自己取消之後，才收到綠界的付款成功
+   *   started    收到付款時，場次已經開始了
+   *   taken      付款時已經過了期限，時段被別人訂走或暫停開放了
+   * 不是待退款是 null
+   */
+  late_reason: 'cancelled' | 'started' | 'taken' | null
   /** 最新的一筆退款；沒有退款是 null */
   refund: RefundInfo | null
 }

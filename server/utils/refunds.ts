@@ -1,5 +1,4 @@
 // 退款轉帳與確認（04 狀態圖 3、循序圖 4，功能 C4）。取消、填帳戶、查詢結果都走這裡，退款的規則只有一份。
-import { decryptAccount, encryptAccount } from './accountCrypto'
 import { queryTransfer, transfer } from './bank'
 import { accountLengths, lengthsText, maskAccount, normalizeAccount } from '#shared/utils/bankAccount'
 
@@ -19,9 +18,10 @@ function invalidAccount(message: string): never {
 
 /**
  * 檢查顧客送來的退款帳戶（畫面上已經檢查過，這裡再檢查一次：有人可能繞過畫面直接送）。
- * 規則跟畫面同一份（shared/utils/bankAccount.ts）。回傳整理過的帳號、加密後的帳號和遮罩後的帳號。
+ * 規則跟畫面同一份（shared/utils/bankAccount.ts）。回傳整理過的帳號和遮罩後的帳號。
+ * 帳號不加密，跟退款記錄一起存（11/27 決定：銀行那一側不是這個專案的重點）。
  */
-export async function checkAccount(body: unknown): Promise<{ bankCode: string, account: string, encrypted: string, masked: string }> {
+export async function checkAccount(body: unknown): Promise<{ bankCode: string, account: string, masked: string }> {
   const b = (body ?? {}) as { bank_code?: unknown, account_no?: unknown }
   if (typeof b.bank_code !== 'string' || typeof b.account_no !== 'string') invalidAccount('請填寫退款的銀行和帳號。')
   const { data: bank, error } = await useDb().from('banks').select('code, name, account_lengths').eq('code', b.bank_code).eq('is_active', true).maybeSingle()
@@ -31,13 +31,13 @@ export async function checkAccount(body: unknown): Promise<{ bankCode: string, a
   if (!account) invalidAccount('帳號只能是數字。')
   const lengths = accountLengths(bank)
   if (!lengths.includes(account.length)) invalidAccount(`${bank.name}的帳號是 ${lengthsText(lengths)}，你填了 ${account.length} 碼。`)
-  return { bankCode: bank.code, account, encrypted: encryptAccount(account), masked: maskAccount(account) }
+  return { bankCode: bank.code, account, masked: maskAccount(account) }
 }
 
 /** 送出一筆處理中的退款：轉帳，依銀行的回覆改成成功、失敗或確認中 */
-export async function sendRefund(refundId: number, account: string, amount: number): Promise<RefundOutcome> {
+export async function sendRefund(refundId: number, bankCode: string, account: string, amount: number): Promise<RefundOutcome> {
   const db = useDb()
-  const r = await transfer({ ref: String(refundId), account, amount })
+  const r = await transfer({ ref: String(refundId), bankCode, account, amount })
   if (r.kind === 'success') {
     const { error } = await db.rpc('complete_refund', { p_refund_id: refundId, p_transfer_ref: r.transferRef })
     if (error) dbError('complete_refund', error)
@@ -92,13 +92,13 @@ export async function confirmRefund(f: OpenRefund): Promise<void> {
     return
   }
 
-  const { data: row, error: readError } = await db.from('refunds').select('account_no_encrypted').eq('id', f.id).single()
+  const { data: row, error: readError } = await db.from('refunds').select('bank_code, account_no').eq('id', f.id).single()
   if (readError) dbError('refund.account', readError)
   const { data: newId, error } = await db.rpc('retry_refund', { p_refund_id: f.id })
   if (error) {
     if (error.message === 'INVALID_STATE') return
     dbError('retry_refund', error)
   }
-  if (newId === null || !row.account_no_encrypted) return // 重轉 3 次都沒轉出去：退款失敗（retry_limit），等顧客修改帳戶
-  await sendRefund(newId, decryptAccount(row.account_no_encrypted), f.amount)
+  if (newId === null || !row.account_no) return // 重轉 3 次都沒轉出去：退款失敗（retry_limit），等顧客修改帳戶
+  await sendRefund(newId, row.bank_code, row.account_no, f.amount)
 }

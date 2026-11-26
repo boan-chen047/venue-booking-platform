@@ -8,13 +8,35 @@
 --   retry_refund            查詢結果是沒轉出去：舊的記為失敗，用同一個帳戶建立新的一筆（最多自動重轉 3 次）
 --   mock_bank_transfers     模擬銀行記下收過的轉帳（真的銀行不在我們的資料庫裡，接真銀行時整張表拿掉）
 --
--- 帳號在後端用 AES-256-GCM 加密後才傳進來（04 的 11/12 決定），資料庫只拿得到密文和遮罩後的帳號。
+-- 11/26 加上（C2-Q5：一天裡自己取消待付款第 5 次，禁止預約 3 天）：
+--   users.ban_reason        禁約的原因：unpaid 未付款 3 次、cancel_limit 取消太多次
+--   clear_ban_reason        解除禁約時原因一起清掉（觸發器）
+--   pending_cancels_today   今天自己取消了幾筆待付款
+--   expire_booking          （改寫 007 的版本）逾時禁約時記下原因 unpaid
+--   cancel_booking          待付款的取消是今天第 5 次，就禁約 3 天
+--
+-- 11/27 改（退款帳號不加密）：
+--   refunds.account_no      原本的 account_no_encrypted（bytea，後端加密後才存）改名、改成 text，直接存完整帳號
+--   cancel_booking、create_refund 的參數 p_account_encrypted 改成 p_account_no
+--
+-- 退款帳號不加密（11/27 決定）：後端把完整帳號和遮罩後的帳號一起傳進來，跟退款記錄一起保存 5 年；
+-- 畫面、收據、後台、備份只顯示遮罩後的帳號。
 -- 帳號位數也由後端檢查（shared/utils/bankAccount.ts，跟畫面同一份規則）；這裡只確認銀行代號存在、還在使用。
 -- 權限：002 已經把新建的函式預設成只有 service_role 能執行。
 
+-- ───────────────────────── 退款帳號不加密（11/27 決定） ─────────────────────────
+-- 原本 11/12 決定在後端用 AES-256-GCM 加密，金鑰放環境變數。11/27 改成不加密：
+-- 銀行那一側怎麼做不是這個專案的重點（做的是預約系統），不要本末倒置。帳號照樣跟退款記錄一起存。
+-- 正式資料庫的 refunds 在這支之前一筆都沒有（退款功能還沒上線），改型別不會動到資料；
+-- convert_from 是寫給「萬一有資料」的情況：把 bytea 照 UTF-8 轉回文字。
+alter table public.refunds rename column account_no_encrypted to account_no;
+alter table public.refunds alter column account_no type text using convert_from(account_no, 'UTF8');
+comment on column public.refunds.account_no is '完整銀行帳號，不加密（11/27 決定）；跟退款記錄一起保存 5 年，期滿清空，只留 account_masked';
+
 -- ───────────────────────── 模擬銀行的轉帳紀錄 ─────────────────────────
 -- ref 是我們送出的轉帳序號（退款編號）：同一個序號只轉一次，重送不會退兩次錢。
--- 不存完整帳號：只存末 3 碼（決定結果用）和帳號的雜湊值（判斷「這個帳號以前轉過沒有」用）。
+-- 不存完整帳號：只存末 3 碼（對照用）和帳號的雜湊值（判斷「這個帳號以前轉過沒有」用）。
+-- 轉帳結果由後端看台北富邦 012 的固定測試帳號決定（11/26，server/utils/bank.ts 的 mockBankOutcome）。
 create table public.mock_bank_transfers (
   ref          text primary key,
   account_hash text not null,
@@ -38,6 +60,85 @@ as $$
   select (p_date + make_interval(hours => p_start_hour)) at time zone 'Asia/Taipei';
 $$;
 
+-- ───────────────────────── 禁約的原因（11/26 決定，C2-Q5、審查報告 M3） ─────────────────────────
+-- 禁約有兩種，登入時顯示的原因不一樣：
+--   unpaid        同一個月未付款 3 次，禁約 1 個月（E1，expire_booking）
+--   cancel_limit  一天裡自己取消待付款第 5 次，禁約 3 天（C2 規則 7，cancel_booking）
+-- 這支 migration 之前就被禁約的人，原因是空的，當成 unpaid。
+alter table public.users add column ban_reason text;
+alter table public.users add constraint chk_users_ban_reason check (ban_reason is null or ban_reason in ('unpaid', 'cancel_limit'));
+
+-- 解除禁約（banned_until 清空）時，原因一起清掉：晚到的付款解除禁約（mark_paid）、之後管理者提前解除都會走到這裡，
+-- 不用每個地方各自記得清
+create function public.clear_ban_reason()
+returns trigger
+language plpgsql
+set search_path = ''
+as $$
+begin
+  new.ban_reason := null;
+  return new;
+end;
+$$;
+create trigger trg_users_clear_ban_reason
+  before update of banned_until on public.users
+  for each row when (new.banned_until is null)
+  execute function public.clear_ban_reason();
+
+-- 今天自己取消了幾筆「待付款」的預約（C2 規則 7）。
+-- 「今天」從台北時間 00:00 算；中間有任何一筆付款成功，就從那之後重新算。
+-- 取消已付款的（建了 customer_cancel 退款）不算；取消待付款之後才收到付款、變成待退款的，當初取消的是待付款，照樣算。
+create function public.pending_cancels_today(p_user_id bigint)
+returns int
+language sql
+stable
+set search_path = ''
+as $$
+  select count(*)::int
+    from public.bookings b
+   where b.user_id = p_user_id
+     and b.cancelled_by = 'customer'
+     and b.cancelled_at >= greatest(
+           date_trunc('day', now() at time zone 'Asia/Taipei') at time zone 'Asia/Taipei',
+           coalesce((select max(x.paid_at) from public.bookings x where x.user_id = p_user_id), '-infinity'::timestamptz))
+     and not exists (select 1 from public.refunds r where r.booking_id = b.id and r.reason = 'customer_cancel');
+$$;
+
+-- 逾時禁約記下原因 unpaid。跟 007 版只差兩處：
+--   * 禁約時記 ban_reason = 'unpaid'
+--   * 正在「取消太多次」的 3 天禁約中，又累計到 3 次未付款：改成未付款禁約 1 個月（不然 3 天一過就沒事了）
+create or replace function public.expire_booking(p_booking_id bigint)
+returns void
+language plpgsql
+set search_path = ''
+as $$
+declare
+  v_user_id      bigint;
+  v_unpaid_count smallint;
+  v_banned_until timestamptz;
+  v_ban_reason   text;
+begin
+  update public.bookings
+     set status = 'expired', unpaid_counted = true
+   where id = p_booking_id and status = 'pending' and expires_at <= now()
+  returning user_id into v_user_id;
+  if not found then
+    return;
+  end if;
+
+  delete from public.booking_slots where booking_id = p_booking_id;
+
+  update public.users set unpaid_count = unpaid_count + 1
+   where id = v_user_id
+  returning unpaid_count, banned_until, ban_reason into v_unpaid_count, v_banned_until, v_ban_reason;
+
+  if v_unpaid_count >= 3 and (v_banned_until is null or v_banned_until <= now() or v_ban_reason = 'cancel_limit') then
+    update public.users set banned_until = now() + interval '1 month', ban_reason = 'unpaid' where id = v_user_id;
+    update public.bookings set triggered_ban = true where id = p_booking_id;
+  end if;
+end;
+$$;
+
 -- ───────────────────────── 取消預約 ─────────────────────────
 -- 一律整筆取消（C2-Q2）。回傳 { status, refund_id, amount }：
 --   status = 'cancelled'   待付款的取消了，時段已釋放，沒有退款
@@ -50,7 +151,7 @@ $$;
 --   INVALID_BANK_ACCOUNT  查無這個銀行代號
 create function public.cancel_booking(
   p_user_id bigint, p_booking_id bigint,
-  p_bank_code text, p_account_encrypted bytea, p_account_masked text
+  p_bank_code text, p_account_no text, p_account_masked text
 )
 returns jsonb
 language plpgsql
@@ -60,6 +161,7 @@ declare
   v_booking   public.bookings;
   v_payment   public.payments;
   v_refund_id bigint;
+  v_until     timestamptz;
 begin
   -- 鎖住這筆預約：按兩次「確認取消」會排隊，第二次看到的已經是取消中
   select * into v_booking from public.bookings where id = p_booking_id for update;
@@ -69,7 +171,7 @@ begin
 
   -- 待付款：直接取消、釋放時段；不退款、不算未付款次數（C2 R1）
   if v_booking.status = 'pending' then
-    -- 期限已過、排程還沒處理的，畫面上已經是已失效，不能再取消
+    -- 期限已過、排程還沒處理的，畫面上已經是已失效，不能再取消（C2-Q4）
     if v_booking.expires_at <= now() then
       raise exception 'INVALID_STATE';
     end if;
@@ -77,6 +179,14 @@ begin
        set status = 'cancelled', cancelled_at = now(), cancelled_by = 'customer'
      where id = p_booking_id;
     delete from public.booking_slots where booking_id = p_booking_id;
+
+    -- 今天第 5 次自己取消待付款：禁止預約 3 天（C2 規則 7，11/26 決定）。
+    -- 已經在禁約中、而且到期日比較晚（例如未付款禁約 1 個月），就不動，到期日只會延後、不會縮短
+    if public.pending_cancels_today(p_user_id) >= 5 then
+      v_until := now() + interval '3 days';
+      update public.users set banned_until = v_until, ban_reason = 'cancel_limit'
+       where id = p_user_id and (banned_until is null or banned_until < v_until);
+    end if;
     return jsonb_build_object('status', 'cancelled', 'refund_id', null, 'amount', 0);
   end if;
 
@@ -88,7 +198,7 @@ begin
   if now() > public.booking_starts_at(v_booking.date, v_booking.start_hour) - interval '15 minutes' then
     raise exception 'CANCEL_WINDOW_CLOSED';
   end if;
-  if p_bank_code is null or p_account_encrypted is null or p_account_masked is null then
+  if p_bank_code is null or p_account_no is null or p_account_masked is null then
     raise exception 'ACCOUNT_REQUIRED';
   end if;
   if not exists (select 1 from public.banks where code = p_bank_code and is_active) then
@@ -106,8 +216,8 @@ begin
      set status = 'cancelling', cancelled_at = now(), cancelled_by = 'customer'
    where id = p_booking_id;
 
-  insert into public.refunds (booking_id, payment_id, amount, reason, bank_code, account_no_encrypted, account_masked)
-  values (p_booking_id, v_payment.id, v_payment.amount, 'customer_cancel', p_bank_code, p_account_encrypted, p_account_masked)
+  insert into public.refunds (booking_id, payment_id, amount, reason, bank_code, account_no, account_masked)
+  values (p_booking_id, v_payment.id, v_payment.amount, 'customer_cancel', p_bank_code, p_account_no, p_account_masked)
   returning id into v_refund_id;
 
   return jsonb_build_object('status', 'cancelling', 'refund_id', v_refund_id, 'amount', v_payment.amount);
@@ -121,7 +231,7 @@ $$;
 -- 回傳 { refund_id, amount }。錯誤代碼：NOT_FOUND、INVALID_STATE、INVALID_BANK_ACCOUNT
 create function public.create_refund(
   p_user_id bigint, p_booking_id bigint,
-  p_bank_code text, p_account_encrypted bytea, p_account_masked text
+  p_bank_code text, p_account_no text, p_account_masked text
 )
 returns jsonb
 language plpgsql
@@ -165,8 +275,8 @@ begin
 
   -- 同一筆付款同時只能有一筆還沒失敗的退款（uq_refund_active），就算同時送出兩次也只會建一筆
   begin
-    insert into public.refunds (booking_id, payment_id, amount, reason, bank_code, account_no_encrypted, account_masked)
-    values (p_booking_id, v_payment.id, v_payment.amount, v_reason, p_bank_code, p_account_encrypted, p_account_masked)
+    insert into public.refunds (booking_id, payment_id, amount, reason, bank_code, account_no, account_masked)
+    values (p_booking_id, v_payment.id, v_payment.amount, v_reason, p_bank_code, p_account_no, p_account_masked)
     returning id into v_refund_id;
   exception when unique_violation then
     raise exception 'INVALID_STATE';
@@ -290,9 +400,9 @@ begin
 
   -- 先把舊的改成失敗，部分唯一索引（同一筆付款只能有一筆沒失敗的）才放得進新的
   update public.refunds set status = 'failed', failure_reason = 'not_transferred' where id = p_refund_id;
-  insert into public.refunds (booking_id, payment_id, amount, reason, bank_code, account_no_encrypted, account_masked)
+  insert into public.refunds (booking_id, payment_id, amount, reason, bank_code, account_no, account_masked)
   values (v_refund.booking_id, v_refund.payment_id, v_refund.amount, v_refund.reason,
-          v_refund.bank_code, v_refund.account_no_encrypted, v_refund.account_masked)
+          v_refund.bank_code, v_refund.account_no, v_refund.account_masked)
   returning id into v_new_id;
   return v_new_id;
 end;

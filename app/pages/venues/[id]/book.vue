@@ -104,7 +104,7 @@ async function submit() {
   catch (e: unknown) {
     // 後端回的錯誤代碼在 data.data.code（04 第三章的錯誤代碼表），這裡換成給顧客看的話
     // reason：SUSPENDED 時是停權原因；SLOT_NOT_BOOKABLE 時 'closed' 表示暫停開放
-    const info = (e as { data?: { data?: { code?: string, hour?: number, banned_until?: string, reason?: string } } }).data?.data
+    const info = (e as { data?: { data?: { code?: string, hour?: number, banned_until?: string, ban_reason?: string, reason?: string } } }).data?.data
     const start = range.value.start
     switch (info?.code) {
       case 'SLOT_TAKEN':
@@ -119,7 +119,8 @@ async function submit() {
         problem.value = '你已經有 2 筆預約還沒付款。請先付款或取消，再預約新的時段。'
         break
       case 'BANNED':
-        problem.value = `你的帳號因為多次沒有付款，暫時不能預約${info.banned_until ? `，到 ${new Date(info.banned_until).toLocaleDateString('zh-TW', { timeZone: 'Asia/Taipei' })} 為止` : ''}。`
+        // 禁約有兩種原因（11/26）：同一個月未付款 3 次、一天自己取消待付款第 5 次
+        problem.value = `你的帳號因為${info.ban_reason === 'cancel_limit' ? '一天內取消太多次' : '多次沒有付款'}，暫時不能預約${info.banned_until ? `，到 ${new Date(info.banned_until).toLocaleDateString('zh-TW', { timeZone: 'Asia/Taipei' })} 為止` : ''}。`
         break
       case 'SUSPENDED':
         problem.value = `你的帳號已被停權，不能預約${info.reason ? `。原因：${info.reason}` : '。'}`

@@ -23,7 +23,8 @@ function fail(code: string, extra: Record<string, unknown> = {}): never {
 
 export default defineEventHandler(async (event): Promise<CreateBookingResult> => {
   // 「顧客」權限：要登入，而且已完成第一次登入（沒登入 401、還沒填完資料 403）
-  const userId = (await requireMember(event)).id
+  const member = await requireMember(event)
+  const userId = member.id
 
   const body = (await readBody<Partial<CreateBookingBody>>(event)) ?? {}
   const venueId = Number(body.venue_id)
@@ -53,7 +54,8 @@ export default defineEventHandler(async (event): Promise<CreateBookingResult> =>
         if (slot?.closure_id) fail('SLOT_NOT_BOOKABLE', { reason: 'closed', hour })
         fail('SLOT_TAKEN', { hour })
       }
-      if (error.message === 'BANNED') fail('BANNED', { banned_until: new Date(error.details).toISOString() })
+      // 禁約的原因（未付款 3 次／一天取消太多次）決定畫面上的說明；11/26 以前被禁約的原因是空的，當成未付款
+      if (error.message === 'BANNED') fail('BANNED', { banned_until: new Date(error.details).toISOString(), ban_reason: member.ban_reason === 'cancel_limit' ? 'cancel_limit' : 'unpaid' })
       if (error.message === 'SUSPENDED') fail('SUSPENDED', { reason: error.details })
       fail(error.message)
     }

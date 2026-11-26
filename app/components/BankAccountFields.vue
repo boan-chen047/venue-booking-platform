@@ -4,6 +4,8 @@
 //   帳號：自動去掉空白和「-」，照這家銀行的位數檢查有沒有少碼
 // 檢查結果用 v-model:valid 告訴外面的頁面，頁面再決定送出按鈕能不能按；
 // 填好的內容用 v-model:account 給頁面送出（帳號是整理過、只剩數字的）。
+// 銀行清單只用鍵盤也能選（審查報告 M6，11/26）：上下鍵移動、Enter 選定、Esc 收起，
+// 照 WAI-ARIA 的 combobox 做法，用 aria-activedescendant 告訴讀螢幕軟體現在停在哪一家。
 import type { Bank } from '#shared/types/booking'
 import { accountLengths, lengthsText, maskAccount, normalizeAccount } from '#shared/utils/bankAccount'
 
@@ -37,6 +39,31 @@ function onInput() {
   open.value = true
 }
 
+// 鍵盤停在清單的第幾項；清單內容變了就回到第一項
+const active = ref(0)
+watch(options, () => { active.value = 0 })
+const listOpen = computed(() => open.value && options.value.length > 0)
+const optionId = (b: Bank) => `bank-option-${b.code}`
+const activeId = computed(() => (listOpen.value ? optionId(options.value[active.value]!) : undefined))
+
+function onKeydown(e: KeyboardEvent) {
+  const n = options.value.length
+  if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+    if (!n) return
+    e.preventDefault() // 不要讓游標跑到輸入框的開頭或結尾
+    if (!open.value) open.value = true
+    else active.value = (active.value + (e.key === 'ArrowDown' ? 1 : n - 1)) % n
+  }
+  else if (e.key === 'Enter' && listOpen.value) {
+    e.preventDefault() // 不要送出表單
+    pick(options.value[active.value]!)
+  }
+  else if (e.key === 'Escape' && listOpen.value) {
+    e.preventDefault()
+    open.value = false
+  }
+}
+
 const digits = computed(() => normalizeAccount(typed.value))
 const bankError = computed(() => {
   if (bank.value || !keyword.value.trim() || open.value) return ''
@@ -67,26 +94,39 @@ watchEffect(() => {
           v-model="keyword"
           role="combobox"
           autocomplete="off"
+          aria-autocomplete="list"
           aria-controls="bank-options"
-          :aria-expanded="open && options.length > 0"
+          :aria-expanded="listOpen"
+          :aria-activedescendant="activeId"
           :invalid="!!bankError"
           placeholder="代號或名稱"
           @input="onInput"
+          @keydown="onKeydown"
           @focus="open = true"
           @blur="open = false"
         />
-        <!-- mousedown.prevent：點選項時輸入框不要先失去焦點，不然清單會先收起來、點不到 -->
+        <!-- mousedown.prevent：點選項時輸入框不要先失去焦點，不然清單會先收起來、點不到。
+             焦點一直留在輸入框，選項不能是按鈕（Tab 會跳走），用 aria-activedescendant 指出停在哪一項 -->
         <ul
-          v-if="open && options.length"
+          v-if="listOpen"
           id="bank-options"
           role="listbox"
+          aria-label="銀行"
           class="absolute inset-x-0 top-[calc(100%+6px)] z-[5] grid gap-0.5 rounded-md border border-border bg-card p-1.5 shadow-panel"
           @mousedown.prevent
         >
-          <li v-for="b in options" :key="b.code" role="option" :aria-selected="false">
-            <button type="button" class="flex h-11 w-full cursor-pointer items-center gap-3 rounded-sm px-3 text-left hover:bg-accent" @click="pick(b)">
-              <b class="w-10 text-[17px]">{{ b.code }}</b>{{ b.name }}
-            </button>
+          <li
+            v-for="(b, i) in options"
+            :id="optionId(b)"
+            :key="b.code"
+            role="option"
+            :aria-selected="i === active"
+            class="flex h-11 w-full cursor-pointer items-center gap-3 rounded-sm px-3 text-left"
+            :class="i === active ? 'bg-accent' : 'hover:bg-accent'"
+            @mousemove="active = i"
+            @click="pick(b)"
+          >
+            <b class="w-10 text-[17px]">{{ b.code }}</b>{{ b.name }}
           </li>
         </ul>
         <p v-else-if="open && keyword.trim() && !bank" class="absolute inset-x-0 top-[calc(100%+6px)] z-[5] rounded-md border border-border bg-card px-4 py-3 text-sm text-muted-foreground shadow-panel">
@@ -100,7 +140,7 @@ watchEffect(() => {
     </FormField>
 
     <NoticeBox>
-      帳號會加密保存，之後畫面和收據上只顯示 <span class="font-bold tracking-wide">{{ masked }}</span>。這個帳號只用在這一筆退款。
+      之後畫面和收據上只顯示 <span class="font-bold tracking-wide">{{ masked }}</span>。這個帳號只用在這一筆退款。
     </NoticeBox>
   </div>
 </template>

@@ -19,7 +19,7 @@ const REASON: Record<string, string> = { 顧客取消: 'customer_cancel', 期限
 /** 這筆預約的所有退款，由舊到新 */
 async function refundsOf(world: World, who: string) {
   return check(await db.from('refunds')
-    .select('id, status, failure_reason, amount, reason, refund_receipt_no, account_masked, account_no_encrypted')
+    .select('id, status, failure_reason, amount, reason, refund_receipt_no, account_masked, account_no')
     .eq('booking_id', world.lastBooking(who as PersonName)).order('id'), '查退款')
 }
 
@@ -51,7 +51,7 @@ Given(re(`${P}取消已付款的預約「(.+)」${D} ${H}，退款因為帳號�
 
 async function fillAccount(page: Page, bank: string, account: string) {
   await page.locator('#bank').fill(bank)
-  await page.getByRole('listbox').getByRole('button', { name: new RegExp(`^${bank}`) }).click()
+  await page.getByRole('listbox').getByRole('option', { name: new RegExp(`^${bank}`) }).click()
   await page.locator('#account').fill(account)
   await page.locator('#account').blur() // 離開欄位才檢查位數
 }
@@ -122,6 +122,17 @@ Then(re(`${P}在這筆預約的明細，沒有「(.+)」`), async ({ world }, wh
   await expect(main.getByRole('link', { name, exact: true }).or(main.getByRole('button', { name, exact: true }))).toHaveCount(0)
 })
 
+// 審查報告 M6：只用鍵盤選銀行（焦點一直在銀行欄位上）
+When(re(`${P}按方向鍵「下」，再按 Enter`), async ({ world }, who: string) => {
+  const page = (await world.actor(who)).page
+  await page.locator('#bank').press('ArrowDown')
+  await page.locator('#bank').press('Enter')
+})
+
+Then(re('銀行欄位是「(.+)」'), async ({ world }, text: string) => {
+  await expect(world.page.locator('#bank')).toHaveValue(text)
+})
+
 Then(re('銀行的選項有「(.+)」'), async ({ world }, name: string) => {
   await expect(world.page.getByRole('listbox').getByRole('option').filter({ hasText: name })).not.toHaveCount(0)
 })
@@ -184,14 +195,14 @@ Then(re(`${P}的退款由舊到新是：`), async ({ world }, who: string, table
   await expect.poll(async () => (await refundsOf(world, who)).map(f => ({ status: f.status, failure_reason: f.failure_reason }))).toEqual(expected)
 })
 
-Then(re(`資料庫裡找不到${P}的完整帳號「(\\d+)」`), async ({ world }, who: string, account: string) => {
-  const plainHex = Buffer.from(account, 'utf8').toString('hex')
-  for (const f of await refundsOf(world, who)) {
+// C3 規則 3（11/27 決定不加密）：完整帳號存在退款記錄裡，遮罩欄位裡沒有完整帳號
+Then(re(`${P}的退款記錄存了完整帳號「(\\d+)」`), async ({ world }, who: string, account: string) => {
+  const refunds = await refundsOf(world, who)
+  expect(refunds.length).toBeGreaterThan(0)
+  for (const f of refunds) {
+    expect(f.account_no).toBe(account)
     expect(f.account_masked).not.toContain(account)
-    expect(f.account_no_encrypted ?? '').not.toContain(plainHex)
   }
-  const bank = check(await db.from('mock_bank_transfers').select('*').in('ref', (await refundsOf(world, who)).map(f => String(f.id))), '查模擬銀行')
-  expect(JSON.stringify(bank)).not.toContain(account)
 })
 
 // B3：我的預約列表上，從某一筆一路取消

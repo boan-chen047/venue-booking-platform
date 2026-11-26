@@ -72,7 +72,7 @@ const summary = computed(() => {
         </template>
         <template v-else-if="view === 'refund'">
           <h1 class="text-[28px] font-black">已收到付款，但預約沒有成立</h1>
-          <p class="mt-2 text-muted-foreground">付款時已經過了期限，時段被別人訂走了。這筆款項會全額退還，請到預約明細填寫退款帳戶。</p>
+          <p class="mt-2 text-muted-foreground">{{ lateReasonText(booking.late_reason) }}。這筆款項會全額退還，請到預約明細填寫退款帳戶。</p>
         </template>
         <template v-else-if="view === 'unpaid'">
           <h1 class="text-[28px] font-black">付款沒有完成</h1>

@@ -17,6 +17,7 @@ export interface AuthUser {
   suspended_at: string | null
   suspend_reason: string | null
   banned_until: string | null
+  ban_reason: string | null
 }
 
 export type Auth =
@@ -24,7 +25,7 @@ export type Auth =
   | { state: 'onboarding', line: SignupClaims }
   | { state: 'member', user: AuthUser }
 
-const USER_COLUMNS = 'id, name, phone, role, is_line_friend, suspended_at, suspend_reason, banned_until, token_version, deleted_at, deletion_requested_at'
+const USER_COLUMNS = 'id, name, phone, role, is_line_friend, suspended_at, suspend_reason, banned_until, ban_reason, token_version, deleted_at, deletion_requested_at'
 
 async function resolveAuth(event: H3Event): Promise<Auth> {
   const session = await readSession(event)
@@ -40,7 +41,7 @@ async function resolveAuth(event: H3Event): Promise<Auth> {
         state: 'member',
         user: {
           id: data.id, name: data.name, phone: data.phone, role: data.role === 'admin' ? 'admin' : 'customer',
-          is_line_friend: data.is_line_friend, suspended_at: data.suspended_at, suspend_reason: data.suspend_reason, banned_until: data.banned_until,
+          is_line_friend: data.is_line_friend, suspended_at: data.suspended_at, suspend_reason: data.suspend_reason, banned_until: data.banned_until, ban_reason: data.ban_reason,
         },
       }
     }

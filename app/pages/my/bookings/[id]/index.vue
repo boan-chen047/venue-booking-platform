@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // 預約明細（設計稿 docs/設計稿/預約明細.html、功能清單 B3）。
 // 這一版有：狀態、場地與時段、付款期限與「前往付款」、付款收據、退款進度，以及連到收據、取消、退款帳戶各頁的入口。
-// 取消與退款的後端還沒做，那幾頁目前只能看、不能送出。
+// 送出第 13 分鐘起不能再進綠界：改放「取消並重新預約」（功能清單第 14 題，審查報告 L8）。
 definePageMeta({ middleware: 'member' })
 
 const id = Number(useRoute().params.id)
@@ -37,7 +37,7 @@ const receipt = computed(() => {
 const note = computed(() => {
   const b = booking.value!
   switch (b.status) {
-    case 'pending': return b.can_pay ? null : '快到付款期限了，已經不能再進入付款頁。這筆預約到期後會自動失效，請重新預約。'
+    case 'pending': return b.can_pay ? null : '快到付款期限了，已經不能再進入付款頁。可以按「取消並重新預約」重訂同一段時間，不算未付款次數；不處理的話，到期後會自動失效、算 1 次未付款。'
     case 'payment_confirming': return '正在等綠界通知付款結果，時段會繼續幫你保留，不用再付一次。'
     case 'expired': return '超過 15 分鐘沒有完成付款，這筆預約已經失效，時段已釋放。'
     case 'paid': {
@@ -45,7 +45,7 @@ const note = computed(() => {
       const ends = Date.parse(`${b.date}T00:00:00+08:00`) + (b.start_hour + b.hours) * 3600e3
       return !b.can_cancel && Date.now() < ends ? '開場前 15 分鐘內不能取消，這筆預約會照常保留。' : null
     }
-    case 'refund_pending': return '已收到你的付款，但預約沒有成立。這筆款項會全額退還，請填寫退款帳戶。'
+    case 'refund_pending': return `已收到你的付款，但預約沒有成立：${lateReasonText(b.late_reason)}。這筆款項會全額退還，請填寫退款帳戶。`
     case 'cancelling': return '取消處理中，退款成功後時段才會釋放。'
     default: return null
   }
@@ -69,7 +69,7 @@ const action = computed(() => {
   if (b.status === 'refund_pending') return '填寫退款帳戶'
   if (b.status === 'cancelling' && b.refund?.status === 'failed') return '修改退款帳戶'
   if (b.status === 'paid' && b.can_cancel) return '取消預約'
-  if (b.status === 'pending' && b.can_cancel) return '取消預約'
+  if (b.status === 'pending' && b.can_cancel) return b.can_pay ? '取消預約' : '取消並重新預約'
   return null
 })
 </script>
@@ -117,7 +117,12 @@ const action = computed(() => {
 
       <!-- 取消、填退款帳戶都在另一頁做；這裡只放入口 -->
       <div v-if="action" v-reveal class="reveal flex justify-end">
-        <ActionButton kind="ghost" class="w-[148px]" :to="`/my/bookings/${booking.id}/cancel`">{{ action }}</ActionButton>
+        <ActionButton
+          :kind="action === '取消並重新預約' ? 'primary' : 'ghost'" class="w-[168px]"
+          :to="action === '取消並重新預約' ? `/my/bookings/${booking.id}/cancel?rebook=1` : `/my/bookings/${booking.id}/cancel`"
+        >
+          {{ action }}
+        </ActionButton>
       </div>
     </div>
   </main>

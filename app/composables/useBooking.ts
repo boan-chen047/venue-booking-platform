@@ -29,6 +29,13 @@ export function refundFailureText(reason: string | null): string {
   return '轉帳沒有成功'
 }
 
+/** 待退款的原因（預約明細的 late_reason）→ 給顧客看的一句話（審查報告 L1，11/26） */
+export function lateReasonText(reason: 'cancelled' | 'started' | 'taken' | null): string {
+  if (reason === 'cancelled') return '你取消這筆預約之後，才收到綠界的付款通知，所以預約不會恢復'
+  if (reason === 'started') return '收到付款時，這個場次已經開始了'
+  return '付款時已經過了期限，這個時段已經被別人訂走或暫停開放'
+}
+
 /** 「2026/11/13 15:02」台北時間 */
 export function dateTimeText(iso: string): string {
   return new Date(iso).toLocaleString('zh-TW', { timeZone: 'Asia/Taipei', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false })

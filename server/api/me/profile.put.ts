@@ -43,7 +43,7 @@ export default defineEventHandler(async (event): Promise<MeResponse> => {
       phone,
       privacy_agreed_at: new Date().toISOString(),
     }, { onConflict: 'line_user_id' })
-    .select('id, name, phone, role, is_line_friend, suspended_at, suspend_reason, banned_until, token_version')
+    .select('id, name, phone, role, is_line_friend, suspended_at, suspend_reason, banned_until, ban_reason, token_version')
     .single()
   if (error) dbError('profile.create', error)
 
@@ -53,7 +53,7 @@ export default defineEventHandler(async (event): Promise<MeResponse> => {
     state: 'member',
     user: {
       id: data.id, name, phone, role: data.role === 'admin' ? 'admin' : 'customer', is_line_friend: data.is_line_friend,
-      suspended_at: data.suspended_at, suspend_reason: data.suspend_reason, banned_until: data.banned_until,
+      suspended_at: data.suspended_at, suspend_reason: data.suspend_reason, banned_until: data.banned_until, ban_reason: data.ban_reason,
     },
   })
 })

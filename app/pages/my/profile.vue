@@ -68,7 +68,9 @@ async function save() {
         <b>帳號已被停權，不能新增預約。</b>已付款的預約照常保留。{{ me.suspended_reason ? `原因：${me.suspended_reason}` : '' }}
       </NoticeBox>
       <NoticeBox v-else-if="bannedUntil" tone="warn">
-        <b>目前不能預約，到 {{ bannedUntil }} 為止。</b>同一個月有 3 次預約後沒有付款，會暫停預約 1 個月；已付款的預約照常保留。
+        <b>目前不能預約，到 {{ bannedUntil }} 為止。</b>
+        <template v-if="me.ban_reason === 'cancel_limit'">一天內取消太多次：同一天自己取消第 5 筆還沒付款的預約，會暫停預約 3 天；</template>
+        <template v-else>同一個月有 3 次預約後沒有付款，會暫停預約 1 個月；</template>已付款的預約照常保留。
       </NoticeBox>
 
       <AppPanel v-reveal class="reveal" body="white">

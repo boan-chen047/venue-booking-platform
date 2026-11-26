@@ -14,7 +14,7 @@ export default defineEventHandler(async (event): Promise<BookingDetail> => {
   // venue:venues(...)、payments(...)：順著外鍵把場地和這筆預約的付款、退款一起帶回來
   const load = async () => {
     const { data, error } = await useDb().from('bookings')
-      .select('id, user_id, date, start_hour, hours, amount, status, created_at, expires_at, venue:venues(id, name, type), payments(status, receipt_no, paid_at, payment_type, receipt_customer_name), refunds(id, status, amount, bank_code, account_masked, refund_receipt_no, succeeded_at, failure_reason, receipt_customer_name, created_at, confirming_since)')
+      .select('id, user_id, date, start_hour, hours, amount, status, created_at, expires_at, cancelled_at, paid_at, venue:venues(id, name, type), payments(status, receipt_no, paid_at, payment_type, receipt_customer_name), refunds(id, status, amount, bank_code, account_masked, refund_receipt_no, succeeded_at, failure_reason, receipt_customer_name, created_at, confirming_since)')
       .eq('id', id).maybeSingle()
     if (error) dbError('booking.get', error)
     if (!data || data.user_id !== user.id || !data.venue) throw notFound()
@@ -49,6 +49,22 @@ export default defineEventHandler(async (event): Promise<BookingDetail> => {
 
   // 已付款的要在開場前 15 分鐘以前取消（跟預約的期限同一條規則，資料庫函式 cancel_booking 也是）
   const canCancel = status === 'pending' || (status === 'paid' && canCancelPaid(b.date, b.start_hour, new Date(now)))
+
+  // 待付款的：這次取消是不是今天第 5 次，會被禁止預約 3 天（C2 規則 7）。資料庫函式跟 cancel_booking 用同一個算法
+  let cancelWillBan = false
+  if (status === 'pending') {
+    const { data: count, error: countError } = await useDb().rpc('pending_cancels_today', { p_user_id: user.id })
+    if (countError) dbError('booking.get.cancels', countError)
+    cancelWillBan = (count ?? 0) >= 4
+  }
+
+  // 待退款的原因（審查報告 L1）：自己取消後才付款／付款時場次已經開始／時段被訂走或暫停開放
+  let lateReason: BookingDetail['late_reason'] = null
+  if (status === 'refund_pending') {
+    if (b.cancelled_at) lateReason = 'cancelled'
+    else if (b.paid_at && Date.parse(b.paid_at) >= Date.parse(`${b.date}T00:00:00+08:00`) + b.start_hour * 3600e3) lateReason = 'started'
+    else lateReason = 'taken'
+  }
 
   // 銀行名稱另外查，退款表只存代號
   const latest = newest(b.refunds)
@@ -86,6 +102,8 @@ export default defineEventHandler(async (event): Promise<BookingDetail> => {
       ? { receipt_no: paid.receipt_no!, paid_at: new Date(paid.paid_at!).toISOString(), payment_type: paid.payment_type, customer_name: paid.receipt_customer_name ?? '' }
       : null,
     can_cancel: canCancel,
+    cancel_will_ban: cancelWillBan,
+    late_reason: lateReason,
     refund,
   }
 })

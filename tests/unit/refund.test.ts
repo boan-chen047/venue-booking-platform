@@ -1,7 +1,5 @@
-import { randomBytes } from 'node:crypto'
-import { beforeAll, describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { canCancelPaid } from '#shared/utils/slot'
-import { decryptAccount, encryptAccount } from '../../server/utils/accountCrypto'
 import { CONFIRM_AFTER_MS, CONFIRM_GIVE_UP_MS, PROCESSING_STALE_MS, shouldConfirm } from '../../server/utils/refunds'
 
 // 台北時間的某一刻
@@ -19,29 +17,6 @@ describe('canCancelPaid 已付款的預約能不能取消（C2 R2）', () => {
   })
   it('已經開場 → 不行', () => {
     expect(canCancelPaid('2026-11-10', 18, at('2026-11-10', '18:20:00'))).toBe(false)
-  })
-})
-
-describe('退款帳號加密（AES-256-GCM）', () => {
-  beforeAll(() => {
-    process.env.BANK_ACCOUNT_KEY = randomBytes(32).toString('base64') // 測試用的隨機金鑰，跑完就丟
-  })
-
-  it('加密後解得回來，存的不是明碼', () => {
-    const stored = encryptAccount('123456789012')
-    expect(stored.startsWith('\\x')).toBe(true)
-    expect(stored).not.toContain('123456789012')
-    expect(decryptAccount(stored)).toBe('123456789012')
-  })
-
-  it('同一個帳號每次加密的結果都不一樣（隨機數）', () => {
-    expect(encryptAccount('123456789012')).not.toBe(encryptAccount('123456789012'))
-  })
-
-  it('密文被改過就解不開', () => {
-    const stored = encryptAccount('123456789012')
-    const last = stored.at(-1) === '0' ? '1' : '0'
-    expect(() => decryptAccount(stored.slice(0, -1) + last)).toThrow()
   })
 })
 

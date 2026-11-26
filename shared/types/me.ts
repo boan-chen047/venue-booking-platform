@@ -11,7 +11,11 @@ export interface Member {
   suspended_reason: string | null
   /** 禁約中是到期時間（ISO 8601）；沒被禁約或已過期是 null */
   banned_until: string | null
+  /** 禁約的原因：unpaid 同一個月未付款 3 次（1 個月）、cancel_limit 一天自己取消待付款第 5 次（3 天）；沒被禁約是 null */
+  ban_reason: BanReason | null
 }
+
+export type BanReason = 'unpaid' | 'cancel_limit'
 
 export type MeResponse =
   /** 訪客：沒登入 */

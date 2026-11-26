@@ -35,6 +35,20 @@ export default defineNuxtConfig({
     },
   },
 
+  // 安全標頭（審查報告 M5，11/26）：
+  //   X-Frame-Options、frame-ancestors：不讓別的網站用 iframe 把我們的頁面嵌進去，在上面蓋假按鈕騙人按「確認取消並退款」（點擊劫持）。
+  //     兩個都設：舊瀏覽器只認 X-Frame-Options，新的看 CSP。
+  //   Referrer-Policy：連到外部網站時只送網域，不送完整網址（網址裡有預約編號）。
+  routeRules: {
+    '/**': {
+      headers: {
+        'X-Frame-Options': 'DENY',
+        'Content-Security-Policy': 'frame-ancestors \'none\'',
+        'Referrer-Policy': 'strict-origin-when-cross-origin',
+      },
+    },
+  },
+
   // Vercel 上的伺服器程式（API、伺服器端產生頁面）放在東京 hnd1，跟 Supabase（東京 ap-northeast-1）同一個地區。
   // 沒設定時 Vercel 預設美國東岸 iad1，每查一次資料庫都要橫跨太平洋，11/20 量到 /api/venues 每次約 1 秒。
   // 只在 Vercel 建置時生效（寫進 .vercel/output 的 .vc-config.json），本機開發不受影響。

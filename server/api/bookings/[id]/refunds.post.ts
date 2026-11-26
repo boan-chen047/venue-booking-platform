@@ -16,7 +16,7 @@ export default defineEventHandler(async (event): Promise<CancelResult> => {
     p_user_id: user.id,
     p_booking_id: bookingId,
     p_bank_code: account.bankCode,
-    p_account_encrypted: account.encrypted,
+    p_account_no: account.account,
     p_account_masked: account.masked,
   })
   if (error) {
@@ -25,6 +25,6 @@ export default defineEventHandler(async (event): Promise<CancelResult> => {
   }
 
   const r = data as { refund_id: number, amount: number }
-  const refund = await sendRefund(r.refund_id, account.account, r.amount)
+  const refund = await sendRefund(r.refund_id, account.bankCode, account.account, r.amount)
   return { status: refund === 'succeeded' ? 'cancelled' : 'cancelling', refund }
 })

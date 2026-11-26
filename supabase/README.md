@@ -13,7 +13,7 @@
 | `20261112000005_booking_functions.sql` | 送出預約、釋放逾時預約的資料庫函式 | ✅ |
 | `20261113000006_payment_functions.sql` | 綠界付款：建立付款、付款確認中、付款失敗、入帳並產生收據 | ✅ |
 | `20261114000007_unpaid_count_rules.sql` | 未付款次數與晚到的付款的新規則：禁約時次數不歸零、扣回只扣同一個月、場次已開始的晚到付款改為待退款；每月歸零的函式 | ✅ |
-| `20261116000008_cancel_refund_functions.sql` | 取消與退款：取消、填退款帳戶、退款成功與失敗、改確認中、自動重轉的函式；模擬銀行的轉帳紀錄表 | ⬜ 等 C2～C4 情境確認 |
+| `20261116000008_cancel_refund_functions.sql` | 取消與退款：取消、填退款帳戶、退款成功與失敗、改確認中、自動重轉的函式；模擬銀行的轉帳紀錄表。11/26 加上：帳號的禁約原因 `ban_reason`、今天取消了幾筆待付款 `pending_cancels_today`、第 5 次取消禁約 3 天、逾時禁約記原因。11/27 改：退款帳號不加密，`refunds.account_no_encrypted`（bytea）改成 `account_no`（text） | ✅ 11/27 套用（你同意後用 `supabase db push`） |
 | `seed.sql` | 範例資料：6 個場地、2 個開發用帳號、3 則公告 | ✅ |
 
 ## 套用到 Supabase

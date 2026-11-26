@@ -10,7 +10,7 @@ const { auth, me } = useMe()
 const toggleLogin = () => {
   auth.value = me.value
     ? { state: 'guest' }
-    : { state: 'member', id: 1, name: '王小明', phone: '0912345678', role: 'customer', is_line_friend: false, suspended_reason: null, banned_until: null }
+    : { state: 'member', id: 1, name: '王小明', phone: '0912345678', role: 'customer', is_line_friend: false, suspended_reason: null, banned_until: null, ban_reason: null }
 }
 
 const slotStatuses: StatusCode[] = ['free', 'held', 'mine', 'booked', 'closed']
@@ -80,7 +80,7 @@ const phoneError = computed(() => normalizePhone(phone.value) ? '' : '請輸入�
 
       <AppPanel title="NoticeBox 提示框" body="white">
         <div class="grid gap-3">
-          <NoticeBox>帳號會加密保存，畫面和收據只顯示遮罩後的帳號。</NoticeBox>
+          <NoticeBox>畫面和收據只顯示遮罩後的帳號。</NoticeBox>
           <NoticeBox tone="warn">一次最多 3 小時，要打更久請送出後再預約下一段。</NoticeBox>
           <NoticeBox tone="error">退款沒有成功，錢還在場館。修改帳戶後會重新退款。</NoticeBox>
         </div>

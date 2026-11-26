@@ -490,7 +490,7 @@ export type Database = {
       refunds: {
         Row: {
           account_masked: string
-          account_no_encrypted: string | null
+          account_no: string | null
           amount: number
           bank_code: string
           booking_id: number
@@ -509,7 +509,7 @@ export type Database = {
         }
         Insert: {
           account_masked: string
-          account_no_encrypted?: string | null
+          account_no?: string | null
           amount: number
           bank_code: string
           booking_id: number
@@ -528,7 +528,7 @@ export type Database = {
         }
         Update: {
           account_masked?: string
-          account_no_encrypted?: string | null
+          account_no?: string | null
           amount?: number
           bank_code?: string
           booking_id?: number
@@ -571,6 +571,7 @@ export type Database = {
       }
       users: {
         Row: {
+          ban_reason: string | null
           banned_until: string | null
           created_at: string
           deleted_at: string | null
@@ -591,6 +592,7 @@ export type Database = {
           updated_at: string
         }
         Insert: {
+          ban_reason?: string | null
           banned_until?: string | null
           created_at?: string
           deleted_at?: string | null
@@ -611,6 +613,7 @@ export type Database = {
           updated_at?: string
         }
         Update: {
+          ban_reason?: string | null
           banned_until?: string | null
           created_at?: string
           deleted_at?: string | null
@@ -737,9 +740,10 @@ export type Database = {
     }
     Functions: {
       booking_starts_at: { Args: { p_date: string; p_start_hour: number }; Returns: string }
+      pending_cancels_today: { Args: { p_user_id: number }; Returns: number }
       cancel_booking: {
         Args: {
-          p_account_encrypted: string | null
+          p_account_no: string | null
           p_account_masked: string | null
           p_bank_code: string | null
           p_booking_id: number
@@ -750,7 +754,7 @@ export type Database = {
       complete_refund: { Args: { p_refund_id: number; p_transfer_ref: string }; Returns: Json }
       create_refund: {
         Args: {
-          p_account_encrypted: string
+          p_account_no: string
           p_account_masked: string
           p_bank_code: string
           p_booking_id: number

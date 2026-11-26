@@ -7,11 +7,16 @@
 //   取消中且退款失敗  → 修改退款帳戶重新申請
 // 送出：前兩種打 POST /api/bookings/{id}/cancel，後兩種打 POST /api/bookings/{id}/refunds。
 // 待付款的取消完回預約明細（已取消）；要退款的到退款結果頁看轉帳結果。
+// 網址帶 ?rebook=1 是「取消並重新預約」（功能清單第 14 題，審查報告 L8）：送出第 13 分鐘起不能再進綠界的人，
+// 取消這筆待付款（不算未付款次數），回到同一個場地、同一段時段的選時段畫面重訂。
+// 今天第 5 次自己取消待付款會禁止預約 3 天（C2 規則 7，11/26），按下去之前先提醒。
 import type { CancelResult } from '#shared/types/booking'
 
 definePageMeta({ middleware: 'member' })
 
-const id = Number(useRoute().params.id)
+const route = useRoute()
+const id = Number(route.params.id)
+const rebook = computed(() => route.query.rebook === '1' && mode.value === 'pending')
 const { booking, error } = await useBooking(id)
 if (error.value || !booking.value) throw createError({ statusCode: 404, statusMessage: '找不到這筆預約', fatal: true })
 
@@ -32,7 +37,7 @@ const TEXT: Record<Mode, { title: string, submit: string }> = {
   retry: { title: '修改退款帳戶', submit: '重新申請退款' },
   none: { title: '取消預約', submit: '' },
 }
-const text = computed(() => TEXT[mode.value])
+const text = computed(() => (rebook.value ? { title: '取消並重新預約', submit: '確認取消並重新預約' } : TEXT[mode.value]))
 useHead({ title: () => text.value.title })
 
 const needsAccount = computed(() => mode.value === 'paid' || mode.value === 'refund' || mode.value === 'retry')
@@ -57,7 +62,13 @@ async function submit() {
     const url = mode.value === 'pending' || mode.value === 'paid' ? `/api/bookings/${id}/cancel` : `/api/bookings/${id}/refunds`
     const r = await $fetch<CancelResult>(url, { method: 'POST', body: needsAccount.value ? account.value : {} })
     // 換頁之前 sending 保持 true，按鈕不會被再按一次
-    await navigateTo(r.refund ? `/my/bookings/${id}/refund` : `/my/bookings/${id}`, { replace: true })
+    const b = booking.value!
+    const next = r.refund
+      ? `/my/bookings/${id}/refund`
+      : rebook.value
+        ? `/venues/${b.venue.id}/book?date=${b.date}&hour=${b.start_hour}&hours=${b.hours}`
+        : `/my/bookings/${id}`
+    await navigateTo(next, { replace: true })
   }
   catch (e: unknown) {
     const data = (e as { data?: { data?: { code?: string, message?: string } } }).data?.data
@@ -96,9 +107,15 @@ const refundNote = computed(() => (
     <div v-else class="grid gap-5">
       <!-- 待付款：沒有付錢，取消不用退款 -->
       <AppPanel v-if="mode === 'pending'" v-reveal class="reveal" body="white">
-        <p>這筆預約還沒付款，取消後時段會馬上釋放給其他人。</p>
+        <p v-if="rebook">這筆預約已經不能再進入付款頁。取消後時段會馬上釋放，接著帶你回選時段畫面，重新預約同一段時間。</p>
+        <p v-else>這筆預約還沒付款，取消後時段會馬上釋放給其他人。</p>
         <p class="mt-2 text-muted-foreground">自己取消待付款的預約不算未付款次數。</p>
       </AppPanel>
+
+      <!-- 今天第 5 次自己取消待付款：先提醒會被禁止預約 3 天（C2 規則 7） -->
+      <NoticeBox v-if="mode === 'pending' && booking.cancel_will_ban" tone="warn" role="alert">
+        <b>這次取消後，會禁止預約 3 天。</b>你今天已經自己取消了 4 筆還沒付款的預約，同一天取消第 5 筆就會暫停預約 3 天；已付款的預約照常保留。
+      </NoticeBox>
 
       <template v-else>
         <NoticeBox v-if="mode === 'retry'" tone="error">
