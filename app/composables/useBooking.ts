@@ -2,9 +2,16 @@
 import type { BookingDetail } from '#shared/types/booking'
 import { formatHour, formatSlotDate } from '#shared/utils/slot'
 
+/**
+ * 預約明細的快取名稱。明細、取消、退款結果、收據這幾頁讀的是同一份資料（同一個名稱），
+ * 在這幾頁之間換頁時，新的頁面會直接沿用舊頁面已經讀好的資料，不會重新讀。
+ * 所以改了預約狀態（例如取消）之後，要先用 refreshNuxtData(bookingKey(id)) 重新讀一次再換頁（11/27 BDD 發現）。
+ */
+export const bookingKey = (id: number) => `booking-${id}`
+
 export async function useBooking(id: number) {
   // useFetch 在伺服器端算畫面時會自動帶上瀏覽器的 Cookie
-  const { data: booking, error, refresh } = await useFetch<BookingDetail>(`/api/bookings/${id}`)
+  const { data: booking, error, refresh } = await useFetch<BookingDetail>(`/api/bookings/${id}`, { key: bookingKey(id) })
   return { booking, error, refresh }
 }
 

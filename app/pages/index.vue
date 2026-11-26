@@ -14,7 +14,7 @@ const { data: announcements } = await useFetch('/api/announcements', { default: 
 
 // 目前套用的條件；一開始都不帶，後端回「下一個還能預約的時段」
 const applied = ref<VenueQuery>({})
-const { data, refresh } = await useFetch('/api/venues', { query: applied })
+const { data, refresh, error } = await useFetch('/api/venues', { query: applied })
 
 // 選擇器的條件，從後端回的時段開始
 const toFilters = (q: VenueQuery = {}): Filters => {
@@ -28,8 +28,29 @@ const toQuery = (f: Filters): VenueQuery => ({
 const filters = ref<Filters>(toFilters())
 const dates = computed(() => dateOptions())
 
+// 審查報告 L7（11/27 決定）：選的時段過了預約截止，後端會改用下一個還能預約的時段算卡片狀態。
+// 選擇器跟著改成後端實際用的時段，並說明為什麼變了；顧客自己再改選條件，說明就拿掉
+const slotNotice = ref<string | null>(null)
+let syncingFromServer = false
+
 // 電腦版：選擇器排一排，改了就查
-watch(filters, f => { applied.value = toQuery(f) }, { deep: true })
+watch(filters, (f) => {
+  if (syncingFromServer) syncingFromServer = false
+  else slotNotice.value = null
+  applied.value = toQuery(f)
+}, { deep: true })
+
+watch(() => data.value?.slot, (slot) => {
+  const asked = applied.value
+  if (!slot || asked.date === undefined || asked.hour === undefined) return
+  if (slot.date === asked.date && slot.hour === Number(asked.hour)) return
+  const sameDay = slot.date === asked.date
+  const from = sameDay ? formatHour(Number(asked.hour)) : `${formatSlotDate(asked.date)} ${formatHour(Number(asked.hour))}`
+  const to = sameDay ? formatHour(slot.hour) : `${formatSlotDate(slot.date)} ${formatHour(slot.hour)}`
+  slotNotice.value = `${from} 已過預約截止時間，改顯示 ${to}。`
+  syncingFromServer = true
+  filters.value = { ...filters.value, date: slot.date, hour: slot.hour, hours: slot.hours }
+})
 
 // 手機、平板：收在「篩選」按鈕，面板裡改完按「套用」才查（一次改好幾個欄位時卡片不會一直跳）
 const sheetOpen = ref(false)
@@ -87,6 +108,9 @@ useIntervalFn(() => { if (visibility.value === 'visible') refresh() }, 3000)
             <SlidersHorizontal class="size-[18px]" :stroke-width="2.4" />篩選
           </button>
         </div>
+
+        <!-- 選的時段過了預約截止，改顯示下一個時段（審查報告 L7） -->
+        <NoticeBox v-if="slotNotice" tone="warn" class="mt-3 text-foreground">{{ slotNotice }}</NoticeBox>
       </div>
     </section>
 
@@ -94,6 +118,11 @@ useIntervalFn(() => { if (visibility.value === 'visible') refresh() }, 3000)
       <div v-if="data?.venues.length" class="grid grid-cols-1 gap-[22px] md:grid-cols-2 lg:grid-cols-3">
         <VenueCard v-for="v in data.venues" :key="v.id" :venue="v" :time-slot="data.slot" />
       </div>
+      <!-- 場地 API 失敗（例如資料庫連不上）：不能一片空白（11/27 決定的文字） -->
+      <AppPanel v-else-if="error" title="暫時讀不到場地資料" body="white">
+        <p class="text-muted-foreground">請稍後再試一次。</p>
+        <ActionButton kind="primary" class="mt-4" @click="refresh()">重新載入</ActionButton>
+      </AppPanel>
       <AppPanel v-else-if="data" title="沒有符合條件的場地" body="white">
         <p class="text-muted-foreground">換個時段，或把「只看空閒」、場地類型、人數的條件拿掉看看。</p>
       </AppPanel>

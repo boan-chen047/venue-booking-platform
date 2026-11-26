@@ -63,6 +63,8 @@ async function submit() {
     const r = await $fetch<CancelResult>(url, { method: 'POST', body: needsAccount.value ? account.value : {} })
     // 換頁之前 sending 保持 true，按鈕不會被再按一次
     const b = booking.value!
+    // 下一頁（明細、退款結果）跟這頁共用同一份預約資料，不先重新讀，下一頁會顯示取消前的狀態（11/27 BDD 發現）
+    await refreshNuxtData(bookingKey(id))
     const next = r.refund
       ? `/my/bookings/${id}/refund`
       : rebook.value

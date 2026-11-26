@@ -9,7 +9,8 @@ import { open, visibleAction } from './support/ui'
 import { todayTaipei } from '../../shared/utils/slot'
 
 const re = (s: string) => new RegExp(`^${s}$`)
-const ACCOUNT = '「(\\d{3})」「(\\d+)」'
+// 用 [0-9] 不用 \d：Cucumber 會把 (\d+) 當成整數轉型，帳號變成數字、開頭的 0 不見（A1 的手機號碼也一樣）
+const ACCOUNT = '「([0-9]{3})」「([0-9]+)」'
 
 /** 畫面上的退款狀態、失敗原因、退款原因 → 資料庫的代碼 */
 const REFUND_STATUS: Record<string, string> = { 處理中: 'processing', 確認中: 'confirming', 退款成功: 'succeeded', 退款失敗: 'failed' }
@@ -196,7 +197,7 @@ Then(re(`${P}的退款由舊到新是：`), async ({ world }, who: string, table
 })
 
 // C3 規則 3（11/27 決定不加密）：完整帳號存在退款記錄裡，遮罩欄位裡沒有完整帳號
-Then(re(`${P}的退款記錄存了完整帳號「(\\d+)」`), async ({ world }, who: string, account: string) => {
+Then(re(`${P}的退款記錄存了完整帳號「([0-9]+)」`), async ({ world }, who: string, account: string) => {
   const refunds = await refundsOf(world, who)
   expect(refunds.length).toBeGreaterThan(0)
   for (const f of refunds) {
