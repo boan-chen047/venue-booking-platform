@@ -54,6 +54,33 @@ Then(re('這則通知有記錄下來，標記為「(.+)」'), async ({ world }, 
   expect(rows[0]!.payload).toEqual(world.lastNotification)
 })
 
+// 審查報告 H3：有人亂打通知網址。用這個人最近一筆訂單的編號（清測試資料時才刪得到），檢查碼故意算錯，
+// 再塞一個很長的欄位把整則通知撐到指定大小
+When(re('有人送來一則檢查碼不對、大小 (\\d+) KB 的假通知'), async ({ world }, kb: string) => {
+  const checkout = (await world.actor(payer(world))).checkouts.at(-1)
+  if (!checkout) throw new Error('還沒有人前往付款')
+  const params = notification({ tradeNo: checkout.MerchantTradeNo!, amount: Number(checkout.TotalAmount), badChecksum: true })
+  await sendNotification(world, { ...params, Padding: 'x'.repeat(Number(kb) * 1024) })
+})
+
+async function fakeNotices(world: World) {
+  const tradeNo = world.lastNotification!.MerchantTradeNo!
+  return check(await db.from('payment_notifications').select('is_valid, invalid_reason, payload').eq('merchant_trade_no', tradeNo), '查通知')
+}
+
+Then('這則假通知有記錄下來，只存了前 2 KB', async ({ world }) => {
+  const rows = await fakeNotices(world)
+  expect(rows).toHaveLength(1)
+  expect(rows[0]!.invalid_reason).toBe('bad_checksum')
+  const payload = rows[0]!.payload as { truncated?: boolean, raw_prefix?: string }
+  expect(payload.truncated).toBe(true)
+  expect(Buffer.byteLength(payload.raw_prefix ?? '')).toBeLessThanOrEqual(2048)
+})
+
+Then('這則假通知沒有記錄下來', async ({ world }) => {
+  expect(await fakeNotices(world)).toHaveLength(0)
+})
+
 /** 這筆預約的付款收據（付款成功的那幾筆付款） */
 async function receipts(world: World, who: string) {
   return check(await db.from('payments').select('receipt_no, receipt_customer_name, status')
