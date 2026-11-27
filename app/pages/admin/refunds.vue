@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // 後台・退款記錄（設計稿 docs/設計稿/後台_退款記錄.html、功能清單 D3）。
 // 退款由系統自動轉帳，這裡只看狀態；帳號只有遮罩後的。確認中超過 30 分鐘的標紅。
-// 退款的後端還沒做，所以現在還不會有資料；「重新查詢」也還不能按。
+// 顧客取消、退款（C2～C4）11/27 上線，這裡看得到資料；「重新查詢」（C4-Q2、審查報告 H1）的後端還沒做，按鈕還不能按。
 import type { AdminRefunds } from '#shared/types/admin'
 import type { RefundStatus } from '#shared/types/status'
 

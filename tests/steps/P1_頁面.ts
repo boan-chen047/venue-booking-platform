@@ -26,7 +26,7 @@ Then(re(`${P}看到「(.+)」按鈕`), async ({ world }, who: string, name: stri
   await expect(visibleAction((await world.actor(who)).page, name)).toBeVisible()
 })
 
-When(re(`${P}按「(取消預約|填寫退款帳戶|修改退款帳戶)」`), async ({ world }, who: string, name: string) => {
+When(re(`${P}按「(取消預約|取消並重新預約|填寫退款帳戶|修改退款帳戶)」`), async ({ world }, who: string, name: string) => {
   await visibleAction((await world.actor(who)).page, name).click()
 })
 

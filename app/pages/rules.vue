@@ -8,6 +8,8 @@ useHead({ title: '使用規則與取消退款' })
 const HOLD_MINUTES = 15 // 送出預約後保留時段、等付款的時間
 const MAX_PENDING = 2 // 同時最多幾筆待付款
 const UNPAID_LIMIT = 3 // 同一個月幾次沒付款會暫停預約
+const CANCEL_LIMIT = 5 // 同一天自己取消幾筆待付款會暫停預約（C2 規則 7，11/26 決定；判斷在資料庫的 cancel_booking）
+const CANCEL_BAN_DAYS = 3 // 取消太多次暫停預約幾天
 
 const SECTIONS = [
   {
@@ -34,6 +36,8 @@ const SECTIONS = [
     title: '取消與退款',
     items: [
       '待付款的預約隨時可以取消，不用退款，也不算未付款次數。',
+      // 11/27 決定的文字（使用規則頁原本漏了這條）
+      `同一天自己取消待付款的預約，第 ${CANCEL_LIMIT} 次會暫停預約 ${CANCEL_BAN_DAYS} 天。`,
       `已付款的預約，開場前 ${CUTOFF_MINUTES} 分鐘以前都可以取消，全額退款。`,
       `開場前 ${CUTOFF_MINUTES} 分鐘內不能取消。`,
       '預約多個小時的只能整筆取消，不能只取消其中一小時；要改時段請取消後重新預約。',

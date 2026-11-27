@@ -4,7 +4,7 @@ import type { DataTable } from 'playwright-bdd'
 import { Given, Then, When, type World } from './fixtures'
 import { D, H, P, ensureMember, payLatest, startPayment, submitBooking } from './共用'
 import { check, db, type PersonName } from './support/db'
-import { realDate } from './support/dates'
+import { realDate, taipeiTime } from './support/dates'
 import { open, visibleAction } from './support/ui'
 import { todayTaipei } from '../../shared/utils/slot'
 
@@ -65,7 +65,7 @@ When(re(`${P}填退款帳戶：銀行「(\\d{3})」、帳號「(.+)」`), async 
   await fillAccount((await world.actor(who)).page, bank, account)
 })
 
-When(re(`${P}按「(確認取消|確認取消並退款|送出退款帳戶|重新申請退款)」`), async ({ world }, who: string, name: string) => {
+When(re(`${P}按「(確認取消|確認取消並退款|確認取消並重新預約|送出退款帳戶|重新申請退款)」`), async ({ world }, who: string, name: string) => {
   await visibleAction((await world.actor(who)).page, name).click()
 })
 
@@ -219,4 +219,74 @@ When(re(`${P}取消這筆待付款`), async ({ world }, who: string) => {
   await expect(page.getByRole('main').getByText('已取消').first()).toBeVisible()
   // 回到我的預約，看列表
   await open(page, '/my/bookings')
+})
+
+// ─────────────── C2 規則 7：一天裡自己取消待付款第 5 次，禁止預約 3 天（11/26 決定，11/27 寫步驟） ───────────────
+
+/**
+ * 直接在資料庫寫幾筆「顧客自己取消的待付款」，當作之前取消過的次數。
+ * 不加進 world 的預約清單：「這筆預約」指的還是情境裡送出的那筆。清除時照帳號整批刪，這幾筆也會一起刪。
+ * when：'today' 是剛剛（幾秒前），'yesterday' 是台灣時間今天 00:00 的前 1 小時
+ */
+async function pastCancels(world: World, who: string, n: number, when: 'today' | 'yesterday') {
+  const base = when === 'today' ? Date.now() - 5_000 : Date.parse(`${todayTaipei()}T00:00:00+08:00`) - 3600e3
+  const rows = Array.from({ length: n }, (_, i) => {
+    const cancelled = new Date(base - (n - i) * 1000)
+    const created = new Date(cancelled.getTime() - 60e3)
+    return {
+      user_id: world.userId(who), venue_id: world.venueId('A 羽球場'), date: realDate('11/20', world.anchor), start_hour: 9 + i, hours: 1,
+      price_per_hour: 300, amount: 300, status: 'cancelled', cancelled_by: 'customer',
+      created_at: created.toISOString(), expires_at: new Date(created.getTime() + 15 * 60e3).toISOString(), cancelled_at: cancelled.toISOString(),
+    }
+  })
+  check(await db.from('bookings').insert(rows), '寫入之前的取消')
+}
+
+Given(re(`${P}今天已經自己取消了 ([0-9]) 筆待付款`), async ({ world }, who: string, n: string) => {
+  await pastCancels(world, who, Number(n), 'today')
+})
+
+Given(re(`之後${P}今天又自己取消了 ([0-9]) 筆待付款`), async ({ world }, who: string, n: string) => {
+  await pastCancels(world, who, Number(n), 'today')
+})
+
+Given(re(`${P}昨天自己取消了 ([0-9]) 筆待付款`), async ({ world }, who: string, n: string) => {
+  await pastCancels(world, who, Number(n), 'yesterday')
+})
+
+Then(re(`${P}沒有看到禁止預約的提醒`), async ({ world }, who: string) => {
+  const page = (await world.actor(who)).page
+  await expect(visibleAction(page, '確認取消')).toBeVisible() // 等取消頁出來再看
+  await expect(page.getByText('這次取消後，會禁止預約')).toHaveCount(0)
+})
+
+async function banOf(world: World, who: string) {
+  return check(await db.from('users').select('banned_until, ban_reason').eq('id', world.userId(who)).single(), '查禁約')
+}
+
+Then(re(`${P}被禁約到 3 天後的同一時間`), async ({ world }, who: string) => {
+  const u = await banOf(world, who)
+  expect(u.ban_reason).toBe('cancel_limit')
+  expect(Math.abs(Date.parse(u.banned_until!) - (Date.now() + 3 * 86400e3))).toBeLessThan(5 * 60e3)
+})
+
+Then(re(`${P}還是被禁約到 ${D}`), async ({ world }, who: string, date: string) => {
+  const u = await banOf(world, who)
+  // 「被禁約到 ＿」那一步寫的是那天中午
+  expect(Date.parse(u.banned_until!)).toBe(taipeiTime(realDate(date, world.anchor), 12).getTime())
+})
+
+Then(re(`${P}看到「目前不能預約」和「一天內取消太多次」，到期日是 3 天後`), async ({ world }, who: string) => {
+  const page = (await world.actor(who)).page
+  const until = new Date(Date.now() + 3 * 86400e3).toLocaleDateString('zh-TW', { timeZone: 'Asia/Taipei', year: 'numeric', month: '2-digit', day: '2-digit' })
+  const notice = page.getByRole('main').getByText('目前不能預約')
+  await expect(notice).toBeVisible()
+  await expect(notice).toContainText(until)
+  await expect(page.getByRole('main').getByText('一天內取消太多次')).toBeVisible()
+})
+
+// 「取消並重新預約」成功後回到選時段畫面，帶著原本的日期、時段、時數（審查報告 L8）
+Then(re(`${P}回到「(.+)」${D} 的選時段畫面`), async ({ world }, who: string, venue: string, date: string) => {
+  const page = (await world.actor(who)).page
+  await expect(page).toHaveURL(new RegExp(`/venues/${world.venueId(venue)}/book[?]date=${realDate(date, world.anchor)}&`))
 })

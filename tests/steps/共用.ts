@@ -227,6 +227,7 @@ export const REASONS: Record<string, { code: string, status: number }> = {
   '開場前 15 分鐘內不能取消': { code: 'CANCEL_WINDOW_CLOSED', status: 422 },
   退款帳戶不對: { code: 'INVALID_BANK_ACCOUNT', status: 422 },
   現在的狀態不能這樣做: { code: 'INVALID_STATE', status: 409 },
+  帳號禁約中: { code: 'BANNED', status: 403 },
 }
 
 Then(re('(?:預約)?被拒絕，原因是「(.+)」'), async ({ world }, reason: string) => {
