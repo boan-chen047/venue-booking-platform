@@ -3,7 +3,7 @@
 // 「排程執行」不等真的排程，直接做排程會做的事：
 //   * 每分鐘的逾時釋放：對這個情境建立的預約一筆一筆呼叫 expire_booking（資料庫排程呼叫的 expire_bookings 會處理全部的預約，
 //     包含不是測試建的，所以不直接呼叫它）
-//   * 查詢付款、退款：呼叫排程 API /api/cron/tick，只處理這個情境的預約（開發模式才能指定）
+//   * 查詢付款、退款：呼叫排程 API /api/cron/query-payments、/api/cron/confirm-refunds，只處理這個情境的預約（開發模式才能指定）
 //   * 每月 1 日：呼叫 reset_unpaid_counts()
 // 綠界、銀行查詢的結果用開發模式的測試替身指定（server/utils/testDoubles.ts）。
 import { createHash } from 'node:crypto'
@@ -27,15 +27,13 @@ async function testDoubles(world: World, body: unknown) {
   expect(r.status(), await r.text()).toBe(200)
 }
 
-async function tick(world: World) {
+/** 呼叫排程 API（查退款或查付款），只處理這個情境的預約。有任何一筆出錯就當成失敗 */
+async function cron(world: World, job: 'confirm-refunds' | 'query-payments') {
   const a = await world.actor('王經理')
-  const r = await a.context.request.post('/api/cron/tick', { data: { booking_ids: allBookings(world) }, failOnStatusCode: false })
+  const r = await a.context.request.post(`/api/cron/${job}`, { data: { booking_ids: allBookings(world) }, failOnStatusCode: false })
   const text = await r.text()
   expect(r.status(), text).toBe(200)
-  const body = JSON.parse(text) as { refunds: unknown, payments: unknown }
-  // 一邊出錯時排程 API 照樣回 200、那一邊是 null；測試裡要當成失敗
-  expect(body.refunds, text).not.toBeNull()
-  expect(body.payments, text).not.toBeNull()
+  expect((JSON.parse(text) as { errors: number }).errors, text).toBe(0)
 }
 
 /** 最近一次送去綠界的那筆付款 */
@@ -104,7 +102,7 @@ When('每月 1 日的排程執行', async ({ world }) => {
   void world
 })
 
-// ─────────────── 查詢付款（每分鐘的排程 API） ───────────────
+// ─────────────── 查詢付款（每 5 分鐘的排程 API /api/cron/query-payments） ───────────────
 
 /**
  * 「付款建立後已經過了 N 分鐘」：付款的建立時間（和導回時間）往前調 N 分鐘，
@@ -150,7 +148,7 @@ Given('向綠界查詢時綠界沒有回應', async ({ world }) => {
 })
 
 When(re('查詢付款的排程(?:又)?執行(?:一次)?'), async ({ world }) => {
-  await tick(world)
+  await cron(world, 'query-payments')
 })
 
 Then(re('這筆付款的查詢次數還是 ([0-9])'), async ({ world }, n: string) => {
@@ -164,7 +162,7 @@ Given(re(`${P}在綠界付完款就關掉網頁，綠界的通知也沒送到`),
 Then('這筆付款之後不會再向綠界查詢', async ({ world }) => {
   const before = await latestPayment(world)
   await testDoubles(world, { ecpay_query: { trade_no: before.merchant_trade_no, result: 'paid' } })
-  await tick(world)
+  await cron(world, 'query-payments')
   const after = await latestPayment(world)
   expect(after.query_count).toBe(before.query_count)
   const b = check(await db.from('bookings').select('status').eq('id', before.booking_id).single(), '查預約')
@@ -180,7 +178,7 @@ Then(re(`${P}這筆付款標成紅色，註明「(.+)」`), async ({ world }, wh
   void who
 })
 
-// ─────────────── 查詢退款（每分鐘的排程 API） ───────────────
+// ─────────────── 查詢退款（每分鐘的排程 API /api/cron/confirm-refunds） ───────────────
 
 /**
  * 取消已付款的預約，退款逾時（確認中或處理中）已經 N 分鐘。
@@ -224,7 +222,7 @@ Given('銀行一直沒有回覆', async ({ world }) => {
 })
 
 When('每分鐘的退款查詢排程執行', async ({ world }) => {
-  await tick(world)
+  await cron(world, 'confirm-refunds')
 })
 
 const REFUND_STATUS: Record<string, string> = { 處理中: 'processing', 確認中: 'confirming', 退款成功: 'succeeded', 退款失敗: 'failed' }

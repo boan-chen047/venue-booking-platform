@@ -74,7 +74,7 @@ export function shouldConfirm(f: OpenRefund, now: number = Date.now()): boolean 
  *   已轉出   → 退款成功
  *   沒轉出去 → 舊的記為失敗，用同一個帳戶建立新的一筆再轉（最多自動重轉 3 次，之後就是退款失敗）
  *   沒有回覆 → 維持確認中，下次再查（滿 30 分鐘就不再自動查，見 shouldConfirm）
- * 退款結果頁每 3 秒呼叫的 POST /api/bookings/{id}/refund-check、每分鐘的排程 API（/api/cron/tick）都用這個函式。
+ * 退款結果頁每 3 秒呼叫的 POST /api/bookings/{id}/refund-check、每分鐘的排程 API（/api/cron/confirm-refunds）都用這個函式。
  *
  * 兩個請求同時查同一筆（顧客開了兩個分頁）時，後到的那個在資料庫會被擋下（INVALID_STATE：已經有結果了）；
  * 這不是錯誤，結果已經由先到的寫好，所以直接結束。

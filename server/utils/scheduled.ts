@@ -1,6 +1,6 @@
-// 每分鐘排程要做、而且要問外面的工作（11/27 你同意的排程方案）：
-//   1. 退款：處理中卡超過 2 分鐘的先改成確認中，確認中的向銀行查（02 圖 9B）
-//   2. 付款：到了查詢時間的訂單向綠界查（02 圖 13）
+// 排程要做、而且要問外面的工作（11/28 拆成兩支排程 API，可以分批打開、分批驗證）：
+//   confirmOpenRefunds  退款：處理中卡超過 2 分鐘的先改成確認中，確認中的向銀行查（02 圖 9B）→ /api/cron/confirm-refunds 每分鐘
+//   queryDuePayments    付款：到了查詢時間的訂單向綠界查（02 圖 13）→ /api/cron/query-payments 每 5 分鐘
 // 只動資料庫的工作（逾時釋放、每月 1 日次數歸零）不在這裡，直接由資料庫的排程執行，Vercel 當掉也照常跑。
 //
 // 一筆出錯只記下來、繼續處理下一筆，不讓一筆卡住後面的人。
@@ -14,8 +14,14 @@ export const CONFIRMING_QUERY_MINUTES = [10, 20, 40]
 export const EXPIRED_QUERY_MINUTES = [20, 40]
 
 export interface CronScope {
-  /** 只處理這幾筆預約。只有開發模式的 BDD 會用，避免排程動到不是測試建立的資料；正式環境不理會 */
+  /** 只處理這幾筆預約。只有開發模式的 BDD 會用：測試自己決定什麼時候跑排程 */
   bookingIds?: number[]
+  /**
+   * 跳過測試帳號（line_user_id 是 test- 開頭）的資料。正式環境一律開著（11/28 決定）：
+   * BDD 直接在正式資料庫跑，要控制時間點、要假裝綠界的回答，正式排程搶先處理就會打亂測試。
+   * 真的顧客的 LINE 編號是 U 開頭，不會被跳過
+   */
+  skipTestAccounts?: boolean
 }
 
 export interface PaymentToQuery {
@@ -44,6 +50,14 @@ export function isLastQuery(p: PaymentToQuery): boolean {
   return p.query_count + 1 >= minutes.length
 }
 
+/** 要跳過的帳號：skipTestAccounts 時是所有測試帳號，不然是空的 */
+async function skippedUsers(scope: CronScope): Promise<Set<number>> {
+  if (!scope.skipTestAccounts) return new Set()
+  const { data, error } = await useDb().from('users').select('id').like('line_user_id', 'test-%')
+  if (error) dbError('cron.test-users', error)
+  return new Set(data.map(u => u.id))
+}
+
 /** 向綠界查詢。開發模式下 BDD 指定了結果就用指定的（server/utils/testDoubles.ts），不然照常問綠界 */
 async function queryEcpay(config: EcpayConfig, p: PaymentToQuery): Promise<{ status: 'paid' | 'unpaid' | 'failed', result: EcpayResult } | null> {
   const fake = testDoubles()?.ecpayQuery.get(p.merchant_trade_no)
@@ -62,15 +76,17 @@ async function queryEcpay(config: EcpayConfig, p: PaymentToQuery): Promise<{ sta
 
 export interface RefundJobResult { checked: number, errors: number }
 
-/** 1. 查所有還沒有結果、該查了的退款 */
+/** 查所有還沒有結果、該查了的退款 */
 export async function confirmOpenRefunds(scope: CronScope = {}): Promise<RefundJobResult> {
-  let q = useDb().from('refunds').select('id, status, amount, created_at, confirming_since, booking_id').in('status', ['processing', 'confirming'])
+  let q = useDb().from('refunds').select('id, status, amount, created_at, confirming_since, booking_id, booking:bookings!inner(user_id)')
+    .in('status', ['processing', 'confirming'])
   if (scope.bookingIds) q = q.in('booking_id', scope.bookingIds)
-  const { data, error } = await q
+  const [{ data, error }, skip] = await Promise.all([q, skippedUsers(scope)])
   if (error) dbError('cron.refunds', error)
 
   const result: RefundJobResult = { checked: 0, errors: 0 }
-  for (const f of data.filter(f => shouldConfirm(f))) {
+  for (const { booking, ...f } of data) {
+    if (skip.has(booking.user_id) || !shouldConfirm(f)) continue
     try {
       await confirmRefund(f)
       result.checked++
@@ -85,10 +101,10 @@ export async function confirmOpenRefunds(scope: CronScope = {}): Promise<RefundJ
 
 export interface PaymentJobResult { checked: number, paid: number, unpaid: number, noResponse: number, expired: number, errors: number }
 
-/** 2. 查所有到了查詢時間的付款 */
+/** 查所有到了查詢時間的付款 */
 export async function queryDuePayments(scope: CronScope = {}): Promise<PaymentJobResult> {
   const db = useDb()
-  const COLS = 'id, merchant_trade_no, booking_id, amount, created_at, returned_at, query_count, booking:bookings!inner(status)'
+  const COLS = 'id, merchant_trade_no, booking_id, amount, created_at, returned_at, query_count, booking:bookings!inner(status, user_id)'
   // 付款確認中：被導回過、還沒查滿 3 次
   let confirming = db.from('payments').select(COLS).eq('status', 'pending').not('returned_at', 'is', null)
     .lt('query_count', CONFIRMING_QUERY_MINUTES.length).eq('booking.status', 'payment_confirming')
@@ -99,14 +115,15 @@ export async function queryDuePayments(scope: CronScope = {}): Promise<PaymentJo
     confirming = confirming.in('booking_id', scope.bookingIds)
     expired = expired.in('booking_id', scope.bookingIds)
   }
-  const [a, b] = await Promise.all([confirming, expired])
+  const [a, b, skip] = await Promise.all([confirming, expired, skippedUsers(scope)])
   if (a.error) dbError('cron.payments.confirming', a.error)
   if (b.error) dbError('cron.payments.expired', b.error)
 
+  const keep = (p: (typeof a.data)[number]) => !skip.has(p.booking.user_id)
   const strip = ({ booking: _, ...p }: (typeof a.data)[number]) => p
   const due = [
-    ...a.data.map(p => ({ ...strip(p), kind: 'confirming' as const })),
-    ...b.data.map(p => ({ ...strip(p), kind: 'expired' as const })),
+    ...a.data.filter(keep).map(p => ({ ...strip(p), kind: 'confirming' as const })),
+    ...b.data.filter(keep).map(p => ({ ...strip(p), kind: 'expired' as const })),
   ].filter(p => isQueryDue(p))
 
   const result: PaymentJobResult = { checked: 0, paid: 0, unpaid: 0, noResponse: 0, expired: 0, errors: 0 }
