@@ -1,6 +1,7 @@
 <script setup lang="ts">
 // 後台・付款記錄（設計稿 docs/設計稿/後台_付款記錄.html、功能清單 D2）。
-// 一個月的所有線上付款，可以依狀態、收據編號或姓名找。紅色的列是綠界通知的金額跟資料庫對不上的異常。
+// 一個月的所有線上付款，可以依狀態、收據編號或姓名找。紅色的列要管理者處理：綠界通知的金額跟資料庫對不上的異常，
+// 和付款確認逾時（綠界導回時說付款成功、查了 3 次都說沒付，預約已失效）。
 // 月份、狀態、關鍵字都記在網址上。
 import type { AdminPaymentStatus, AdminPayments } from '#shared/types/admin'
 import { formatHour, formatSlotDate } from '#shared/utils/slot'
@@ -26,13 +27,14 @@ const STATUS: Record<AdminPaymentStatus, [label: string, look: string]> = {
   pending: ['還沒付款', 'bg-hold-bg text-hold-fg'],
   failed: ['付款失敗', 'bg-[#F8C9C5] text-[#7E1F1A]'],
   anomaly: ['異常', 'bg-[#B3261E] text-white'],
+  confirm_timeout: ['付款確認逾時', 'bg-[#B3261E] text-white'],
 }
 const months = recentMonths()
 </script>
 
 <template>
   <div>
-    <PageHead title="付款記錄" description="所有線上付款都在這裡對帳。紅色是金額跟資料庫對不上的異常通知。">
+    <PageHead title="付款記錄" description="所有線上付款都在這裡對帳。紅色是要處理的：金額跟資料庫對不上，或付款確認逾時。">
       <form class="flex flex-wrap items-end gap-2.5" role="search" @submit.prevent="go({ q: keyword.trim() })">
         <select class="tool-input w-[148px]" aria-label="月份" :value="data?.month" @change="go({ month: ($event.target as HTMLSelectElement).value })">
           <option v-for="m in months" :key="m" :value="m">{{ monthText(m) }}</option>
@@ -61,7 +63,7 @@ const months = recentMonths()
               <tr><th>時間</th><th>收據編號</th><th>顧客</th><th>場地與時段</th><th>綠界訂單</th><th class="!text-right">金額</th><th>狀態</th></tr>
             </thead>
             <tbody>
-              <tr v-for="p in data.items" :key="p.key" :class="p.status === 'anomaly' && 'alert'">
+              <tr v-for="p in data.items" :key="p.key" :class="(p.status === 'anomaly' || p.status === 'confirm_timeout') && 'alert'">
                 <td class="whitespace-nowrap">{{ shortDateTime(p.time) }}</td>
                 <td class="whitespace-nowrap">{{ p.receipt_no ?? '—' }}</td>
                 <td>

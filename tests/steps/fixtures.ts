@@ -42,6 +42,8 @@ export class World {
   lastPayer?: PersonName
   /** 「同時送出」時每個人的結果 */
   together: { who: string, status: number, code?: string }[] = []
+  /** 「禁約到期日沒有改變」要比對的：「被禁約了」那一刻的禁約到期時間 */
+  bannedUntil?: string
 
   constructor(private browser: Browser, private options: BrowserContextOptions) {}
 
@@ -166,6 +168,8 @@ export const test = base.extend<{ world: World }>({
     const seeded = await seedTestData()
     w.venues = seeded.venues
     w.users = seeded.users
+    // 清掉上一個情境指定的綠界、銀行查詢結果（測試替身，server/utils/testDoubles.ts）
+    await fetch(`${w.baseURL}/api/dev/test-doubles`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ reset: true }) })
     await use(w)
     await w.close()
     await cleanTestData()

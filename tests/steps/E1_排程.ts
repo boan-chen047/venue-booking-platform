@@ -1,0 +1,253 @@
+// 排程（features/E1_逾時釋放與禁約.feature，和 C1-1、C1-2、C4 裡排程的情境）
+//
+// 「排程執行」不等真的排程，直接做排程會做的事：
+//   * 每分鐘的逾時釋放：對這個情境建立的預約一筆一筆呼叫 expire_booking（資料庫排程呼叫的 expire_bookings 會處理全部的預約，
+//     包含不是測試建的，所以不直接呼叫它）
+//   * 查詢付款、退款：呼叫排程 API /api/cron/tick，只處理這個情境的預約（開發模式才能指定）
+//   * 每月 1 日：呼叫 reset_unpaid_counts()
+// 綠界、銀行查詢的結果用開發模式的測試替身指定（server/utils/testDoubles.ts）。
+import { createHash } from 'node:crypto'
+import { expect } from '@playwright/test'
+import { Given, Then, When, type World } from './fixtures'
+import { D, H, P, ensureMember, payLatest, startPayment, submitBooking } from './共用'
+import { check, db, type PersonName } from './support/db'
+import { CLOCK_MARGIN_MS } from './support/dates'
+import { open } from './support/ui'
+
+const re = (s: string) => new RegExp(`^${s}$`)
+
+/** 這個情境所有人送出的預約 */
+function allBookings(world: World): number[] {
+  return [...world.actors.values()].flatMap(a => a.bookingIds)
+}
+
+async function testDoubles(world: World, body: unknown) {
+  const a = await world.actor('王經理') // 借一個瀏覽器的連線來送
+  const r = await a.context.request.post('/api/dev/test-doubles', { data: body, failOnStatusCode: false })
+  expect(r.status(), await r.text()).toBe(200)
+}
+
+async function tick(world: World) {
+  const a = await world.actor('王經理')
+  const r = await a.context.request.post('/api/cron/tick', { data: { booking_ids: allBookings(world) }, failOnStatusCode: false })
+  const text = await r.text()
+  expect(r.status(), text).toBe(200)
+  const body = JSON.parse(text) as { refunds: unknown, payments: unknown }
+  // 一邊出錯時排程 API 照樣回 200、那一邊是 null；測試裡要當成失敗
+  expect(body.refunds, text).not.toBeNull()
+  expect(body.payments, text).not.toBeNull()
+}
+
+/** 最近一次送去綠界的那筆付款 */
+async function latestPayment(world: World) {
+  const tradeNo = world.lastPayer && (await world.actor(world.lastPayer)).checkouts.at(-1)?.MerchantTradeNo
+  if (!tradeNo) throw new Error('還沒有人前往付款')
+  return check(await db.from('payments').select('id, merchant_trade_no, booking_id, created_at, returned_at, query_count').eq('merchant_trade_no', tradeNo).single(), '查付款')
+}
+
+/** 這筆預約最新的一筆退款 */
+async function latestRefund(world: World, who: string) {
+  const rows = check(await db.from('refunds').select('id, status, confirming_since, created_at')
+    .eq('booking_id', world.lastBooking(who as PersonName)).order('id', { ascending: false }).limit(1), '查退款')
+  if (!rows[0]) throw new Error(`${who}這筆預約沒有退款`)
+  return rows[0]
+}
+
+// ─────────────── 逾時釋放（每分鐘，資料庫排程） ───────────────
+
+async function expireAll(world: World) {
+  for (const id of allBookings(world)) check(await db.rpc('expire_booking', { p_booking_id: id }), '釋放逾時預約')
+}
+
+When(re('每分鐘的排程(?:又)?執行(?:一次)?'), async ({ world }) => {
+  await expireAll(world)
+})
+
+// 「過了 6 分鐘」：把這個情境還在待付款的預約往前調 6 分鐘
+When(re('過了 ([0-9]+) 分鐘，每分鐘的排程又執行一次'), async ({ world }, min: string) => {
+  const ms = Number(min) * 60e3 + CLOCK_MARGIN_MS
+  for (const id of allBookings(world)) {
+    const b = check(await db.from('bookings').select('status, created_at, expires_at').eq('id', id).single(), '查預約')
+    if (b.status !== 'pending') continue
+    check(await db.from('bookings').update({
+      created_at: new Date(Date.parse(b.created_at) - ms).toISOString(),
+      expires_at: new Date(Date.parse(b.expires_at) - ms).toISOString(),
+    }).eq('id', id), '調整預約時間')
+  }
+  await expireAll(world)
+})
+
+Then(re(`${P}被禁約到一個月後的同一天、同一時間`), async ({ world }, who: string) => {
+  const u = check(await db.from('users').select('banned_until').eq('id', world.userId(who)).single(), '查帳號')
+  expect(u.banned_until).toBeTruthy()
+  const until = new Date(u.banned_until!)
+  const expected = new Date()
+  expected.setMonth(expected.getMonth() + 1)
+  // 資料庫用 now() + 1 個月，跟這裡的時間差幾秒
+  expect(Math.abs(until.getTime() - expected.getTime())).toBeLessThan(2 * 60e3)
+})
+
+Then(re(`${P}的禁約到期日沒有改變`), async ({ world }, who: string) => {
+  if (!world.bannedUntil) throw new Error('前面還沒確認過被禁約')
+  const u = check(await db.from('users').select('banned_until').eq('id', world.userId(who)).single(), '查帳號')
+  expect(Date.parse(u.banned_until!)).toBe(Date.parse(world.bannedUntil))
+})
+
+// ─────────────── 每月 1 日歸零（資料庫排程） ───────────────
+
+// reset_unpaid_counts() 會把所有人的次數歸零。正式資料庫裡的帳號是長久資料，所以先確認測試帳號以外沒有人的次數不是 0，
+// 這樣呼叫它只會動到測試帳號
+When('每月 1 日的排程執行', async ({ world }) => {
+  const others = check(await db.from('users').select('id').not('line_user_id', 'like', 'test-%').neq('unpaid_count', 0), '查其他帳號')
+  if (others.length) throw new Error(`有 ${others.length} 個不是測試的帳號未付款次數不是 0，不能在正式資料庫呼叫 reset_unpaid_counts()`)
+  check(await db.rpc('reset_unpaid_counts'), '每月 1 日歸零')
+  void world
+})
+
+// ─────────────── 查詢付款（每分鐘的排程 API） ───────────────
+
+/**
+ * 「付款建立後已經過了 N 分鐘」：付款的建立時間（和導回時間）往前調 N 分鐘，
+ * 查詢次數設成「N 分鐘以前就該查的次數」：那幾次已經查過、都還沒付款，現在輪到第 N 分鐘這一次。
+ *   付款確認中（有導回）：第 10、20、40 分鐘查；預約已失效（沒導回）：第 20、40 分鐘查（02 圖 13）
+ */
+Given(re('付款建立後已經過了 ([0-9]+) 分鐘'), async ({ world }, min: string) => {
+  const p = await latestPayment(world)
+  const n = Number(min)
+  const ms = n * 60e3 + CLOCK_MARGIN_MS
+  const points = p.returned_at ? [10, 20, 40] : [20, 40]
+  check(await db.from('payments').update({
+    created_at: new Date(Date.parse(p.created_at) - ms).toISOString(),
+    ...(p.returned_at && { returned_at: new Date(Date.parse(p.returned_at) - ms).toISOString() }),
+    query_count: points.filter(m => m < n).length,
+  }).eq('id', p.id), '調整付款時間')
+})
+
+// 付款確認中已經 N 分鐘（E1-Q4）：送出預約、前往付款、被導回，再把導回時間往前調
+Given(re(`${P}的預約「(.+)」${D} ${H} 共 ([0-9]) 小時已經「付款確認中」([0-9]+) 分鐘`), async ({ world }, who: string, venue: string, date: string, hour: string, hours: string, min: string) => {
+  await ensureMember(world, who)
+  const r = await submitBooking(world, who, venue, date, hour, hours)
+  expect(r.status, JSON.stringify(r.body)).toBe(201)
+  const fields = await startPayment(world, who)
+  check(await db.rpc('mark_payment_returned', { p_trade_no: fields.MerchantTradeNo! }), '導回')
+  const p = await latestPayment(world)
+  const n = Number(min)
+  check(await db.from('payments').update({
+    created_at: new Date(Date.parse(p.created_at) - n * 60e3 - CLOCK_MARGIN_MS).toISOString(),
+    returned_at: new Date(Date.parse(p.returned_at!) - n * 60e3 - CLOCK_MARGIN_MS).toISOString(),
+    query_count: [10, 20, 40].filter(m => m < n).length,
+  }).eq('id', p.id), '調整付款時間')
+})
+
+const ECPAY_RESULT: Record<string, 'paid' | 'unpaid'> = { 已付款: 'paid', 還沒付款: 'unpaid', 沒有付款: 'unpaid' }
+
+Given(re('(?:綠界恢復正常，)?(?:綠界)?查詢的結果是(已付款|還沒付款|沒有付款)'), async ({ world }, result: string) => {
+  await testDoubles(world, { ecpay_query: { trade_no: (await latestPayment(world)).merchant_trade_no, result: ECPAY_RESULT[result] } })
+})
+
+Given('向綠界查詢時綠界沒有回應', async ({ world }) => {
+  await testDoubles(world, { ecpay_query: { trade_no: (await latestPayment(world)).merchant_trade_no, result: 'no_response' } })
+})
+
+When(re('查詢付款的排程(?:又)?執行(?:一次)?'), async ({ world }) => {
+  await tick(world)
+})
+
+Then(re('這筆付款的查詢次數還是 ([0-9])'), async ({ world }, n: string) => {
+  expect((await latestPayment(world)).query_count).toBe(Number(n))
+})
+
+// 只是說明情境（瀏覽器沒被導回、通知也沒送）：什麼都不用做
+Given(re(`${P}在綠界付完款就關掉網頁，綠界的通知也沒送到`), async ({ world: _ }, _who: string) => {})
+
+// 查滿了：就算綠界現在說已付款，再跑一次排程也不會去查，預約照樣是已失效、次數不變
+Then('這筆付款之後不會再向綠界查詢', async ({ world }) => {
+  const before = await latestPayment(world)
+  await testDoubles(world, { ecpay_query: { trade_no: before.merchant_trade_no, result: 'paid' } })
+  await tick(world)
+  const after = await latestPayment(world)
+  expect(after.query_count).toBe(before.query_count)
+  const b = check(await db.from('bookings').select('status').eq('id', before.booking_id).single(), '查預約')
+  expect(b.status).toBe('expired')
+})
+
+Then(re(`${P}這筆付款標成紅色，註明「(.+)」`), async ({ world }, who: string, label: string) => {
+  const tradeNo = (await latestPayment(world)).merchant_trade_no
+  const row = world.page.getByRole('row').filter({ hasText: tradeNo })
+  await expect(row).toHaveCount(1)
+  await expect(row).toHaveClass(/alert/)
+  await expect(row).toContainText(label)
+  void who
+})
+
+// ─────────────── 查詢退款（每分鐘的排程 API） ───────────────
+
+/**
+ * 取消已付款的預約，退款逾時（確認中或處理中）已經 N 分鐘。
+ * 退款帳戶用模擬銀行的 998（逾時、查到沒轉出去、同一個帳戶再轉一次就成功），之後的步驟再決定銀行查到什麼。
+ * 「處理中、一直沒有寫入結果」：後端在轉帳途中中斷，所以把確認中改回處理中、沒有確認中的時間
+ */
+Given(re(`${P}取消已付款的預約「(.+)」${D} ${H}，退款「(確認中|處理中)」已經 ([0-9]+) 分鐘(?:，一直沒有寫入結果)?`), async ({ world }, who: string, venue: string, date: string, hour: string, state: string, min: string) => {
+  await ensureMember(world, who)
+  expect((await submitBooking(world, who, venue, date, hour, '1')).status).toBe(201)
+  await startPayment(world, who)
+  await payLatest(world, who)
+  const r = await world.api(who, 'POST', `/api/bookings/${world.lastBooking(who as PersonName)}/cancel`, { bank_code: '012', account_no: '123456789998' })
+  expect(r.status, JSON.stringify(r.body)).toBe(200)
+  expect(r.body.refund).toBe('confirming')
+
+  const f = await latestRefund(world, who)
+  const back = (iso: string) => new Date(Date.parse(iso) - Number(min) * 60e3 - CLOCK_MARGIN_MS).toISOString()
+  check(await db.from('refunds').update(state === '確認中'
+    ? { created_at: back(f.created_at), confirming_since: back(f.confirming_since!) }
+    : { created_at: back(f.created_at), status: 'processing', confirming_since: null },
+  ).eq('id', f.id), '調整退款時間')
+})
+
+// 模擬銀行裡這筆轉帳改成「已轉出」（逾時，其實錢已經轉過去了）
+Given('銀行現在查得到這筆已經轉出', async ({ world }) => {
+  const f = await latestRefund(world, world.lastPayer!)
+  check(await db.from('mock_bank_transfers').update({ transferred: true }).eq('ref', String(f.id)), '改模擬銀行')
+})
+
+// 998 本來就是這樣：查到沒轉出去，同一個帳戶再轉一次就成功。確認一下模擬銀行裡是這個帳號、沒轉出
+Given('銀行現在查得到這筆沒有轉出去，再轉一次會成功', async ({ world }) => {
+  const f = await latestRefund(world, world.lastPayer!)
+  const t = check(await db.from('mock_bank_transfers').select('transferred, account_hash').eq('ref', String(f.id)).single(), '查模擬銀行')
+  expect(t.transferred).toBe(false)
+  expect(t.account_hash).toBe(createHash('sha256').update('123456789998').digest('hex'))
+})
+
+Given('銀行一直沒有回覆', async ({ world }) => {
+  const f = await latestRefund(world, world.lastPayer!)
+  await testDoubles(world, { bank_no_answer: { ref: String(f.id), on: true } })
+})
+
+When('每分鐘的退款查詢排程執行', async ({ world }) => {
+  await tick(world)
+})
+
+const REFUND_STATUS: Record<string, string> = { 處理中: 'processing', 確認中: 'confirming', 退款成功: 'succeeded', 退款失敗: 'failed' }
+
+Then(re(`${P}的退款狀態(?:還)?是「(.+)」`), async ({ world }, who: string, status: string) => {
+  expect((await latestRefund(world, who)).status).toBe(REFUND_STATUS[status])
+})
+
+// 跟排程用同一個規則（server/utils/refunds.ts 的 shouldConfirm）：確認中滿 5 秒、還沒滿 30 分鐘才查
+Then(re('下一分鐘的排程(還會再|不會再)查這筆退款'), async ({ world }, will: string) => {
+  const f = await latestRefund(world, world.lastPayer!)
+  expect(f.status).toBe('confirming')
+  const since = Date.parse(f.confirming_since!)
+  const next = Date.now() + 60e3
+  const due = next - since >= 5e3 && next - since < 30 * 60e3
+  expect(due).toBe(will === '還會再')
+})
+
+Then(re(`${P}在後台的「退款記錄」看到這筆標成紅色`), async ({ world }, who: string) => {
+  await ensureMember(world, who)
+  const page = await world.use(who)
+  await open(page, '/admin/refunds')
+  const row = page.locator('tr.alert')
+  await expect(row).toHaveCount(1)
+  await expect(row).toContainText('已查 30 分鐘')
+})

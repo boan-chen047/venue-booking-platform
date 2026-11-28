@@ -18,6 +18,7 @@ export type TransferResult =
 export type QueryResult =
   | { kind: 'transferred', transferRef: string }
   | { kind: 'not_transferred' }
+  | { kind: 'no_answer' } // 銀行沒有回覆：還是不知道結果，維持確認中、下次再查（02 圖 9B 的「查不到」）
 
 const transferRef = (ref: string) => `MB${ref.padStart(10, '0')}`
 
@@ -90,6 +91,8 @@ export async function transfer(input: { ref: string, bankCode: string, account: 
 
 /** 查詢一筆轉帳的結果。用我們送出的序號查，因為逾時的時候拿不到銀行的轉帳編號 */
 export async function queryTransfer(ref: string): Promise<QueryResult> {
+  // 模擬銀行查詢一定有結果；BDD 要測「銀行一直沒有回覆」時，用開發模式的測試替身指定（正式環境沒有作用）
+  if (testDoubles()?.bankNoAnswer.has(ref)) return { kind: 'no_answer' }
   const { data, error } = await useDb().from('mock_bank_transfers').select('transferred').eq('ref', ref).maybeSingle()
   if (error) dbError('bank.query', error)
   // 銀行沒有這個序號＝沒收到這筆轉帳

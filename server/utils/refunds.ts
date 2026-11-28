@@ -73,7 +73,8 @@ export function shouldConfirm(f: OpenRefund, now: number = Date.now()): boolean 
  * 向銀行查詢一筆確認中（或卡在處理中）的退款：
  *   已轉出   → 退款成功
  *   沒轉出去 → 舊的記為失敗，用同一個帳戶建立新的一筆再轉（最多自動重轉 3 次，之後就是退款失敗）
- * 退款結果頁每 3 秒查一次預約明細，明細 API 會呼叫這裡；之後的每分鐘排程（confirm-refunds）也用同一個函式。
+ *   沒有回覆 → 維持確認中，下次再查（滿 30 分鐘就不再自動查，見 shouldConfirm）
+ * 退款結果頁每 3 秒呼叫的 POST /api/bookings/{id}/refund-check、每分鐘的排程 API（/api/cron/tick）都用這個函式。
  *
  * 兩個請求同時查同一筆（顧客開了兩個分頁）時，後到的那個在資料庫會被擋下（INVALID_STATE：已經有結果了）；
  * 這不是錯誤，結果已經由先到的寫好，所以直接結束。
@@ -86,6 +87,7 @@ export async function confirmRefund(f: OpenRefund): Promise<void> {
   }
 
   const q = await queryTransfer(String(f.id))
+  if (q.kind === 'no_answer') return
   if (q.kind === 'transferred') {
     const { error } = await db.rpc('complete_refund', { p_refund_id: f.id, p_transfer_ref: q.transferRef })
     if (error && error.message !== 'INVALID_STATE') dbError('complete_refund', error)

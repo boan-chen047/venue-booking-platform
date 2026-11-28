@@ -39,6 +39,12 @@ export default defineEventHandler(async (event): Promise<CreateBookingResult> =>
   // 格式對，但不符合時間規則
   if (!dateOptions().includes(date) || hours < 1 || hours > maxHours(hour) || !isBookable(date, hour)) fail('SLOT_NOT_BOOKABLE')
 
+  // 先把這個人自己過期的待付款照逾時處理（記未付款次數、到 3 次就禁約），再送出預約（migration 010）。
+  // 以時間為準，不等排程：不然沒人再訂那幾個時段的話，次數一直不會記，永遠不會被禁約。
+  // 分開呼叫是因為 create_booking 發現禁約會 raise，整個交易取消，剛記上的次數也會跟著不見。
+  const { error: expireError } = await useDb().rpc('expire_user_bookings', { p_user_id: userId })
+  if (expireError) dbError('expire_user_bookings', expireError)
+
   const { data, error } = await useDb().rpc('create_booking', {
     p_user_id: userId, p_venue_id: venueId, p_date: date, p_start_hour: hour, p_hours: hours,
   })
@@ -55,7 +61,11 @@ export default defineEventHandler(async (event): Promise<CreateBookingResult> =>
         fail('SLOT_TAKEN', { hour })
       }
       // 禁約的原因（未付款 3 次／一天取消太多次）決定畫面上的說明；11/26 以前被禁約的原因是空的，當成未付款
-      if (error.message === 'BANNED') fail('BANNED', { banned_until: new Date(error.details).toISOString(), ban_reason: member.ban_reason === 'cancel_limit' ? 'cancel_limit' : 'unpaid' })
+      // 原因重新讀一次：可能是上面 expire_user_bookings 剛禁約的，member 是那之前讀的
+      if (error.message === 'BANNED') {
+        const { data: u } = await useDb().from('users').select('ban_reason').eq('id', userId).maybeSingle()
+        fail('BANNED', { banned_until: new Date(error.details).toISOString(), ban_reason: (u?.ban_reason ?? member.ban_reason) === 'cancel_limit' ? 'cancel_limit' : 'unpaid' })
+      }
       if (error.message === 'SUSPENDED') fail('SUSPENDED', { reason: error.details })
       fail(error.message)
     }

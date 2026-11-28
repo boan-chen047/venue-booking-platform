@@ -2,7 +2,7 @@
 import { expect } from '@playwright/test'
 import { Given, Then, When, type World } from './fixtures'
 import { PEOPLE, check, db, type PersonName } from './support/db'
-import { realDate, taipeiTime } from './support/dates'
+import { CLOCK_MARGIN_MS, realDate, taipeiTime } from './support/dates'
 import { notification } from './support/ecpay'
 import { open } from './support/ui'
 
@@ -148,10 +148,18 @@ Given(re(`${P}剛送出預約「(.+)」${D} ${H} 共 (\\d) 小時`), async ({ wo
 
 Given(re(`${P}在 (\\d+) 分(?:鐘)?(?: ?(\\d+) 秒)?前送出預約「(.+)」${D} ${H} 共 (\\d) 小時(，當時有前往付款)?`), async ({ world }, who: string, min: string, sec: string | undefined, venue: string, date: string, hour: string, hours: string, paid?: string) => {
   await ensureMember(world, who)
+  const ms = (Number(min) * 60 + Number(sec ?? 0)) * 1000 + CLOCK_MARGIN_MS
+  // 模擬「N 分鐘前」那一刻送出：那時還沒過期、只是被前面的步驟往前調而現在過期的待付款，送出時不能被當成逾時
+  // （送出預約前會先處理自己過期的待付款，migration 010）。送出前先把它們的期限暫時往後延，送完再改回來
+  const at = new Date(Date.now() - ms).toISOString()
+  const held = check(await db.from('bookings').select('id, expires_at').eq('user_id', world.userId(who)).eq('status', 'pending')
+    .gt('expires_at', at).lte('expires_at', new Date().toISOString()), '查待付款')
+  for (const b of held) check(await db.from('bookings').update({ expires_at: new Date(Date.now() + 3600e3).toISOString() }).eq('id', b.id), '暫時延後期限')
   const r = await submitBooking(world, who, venue, date, hour, hours)
+  for (const b of held) check(await db.from('bookings').update({ expires_at: b.expires_at }).eq('id', b.id), '改回期限')
   expect(r.status, JSON.stringify(r.body)).toBe(201)
   if (paid) await startPayment(world, who)
-  await shiftBooking(Number(r.body.id), (Number(min) * 60 + Number(sec ?? 0)) * 1000)
+  await shiftBooking(Number(r.body.id), ms)
 })
 
 Given(re(`${P}送出預約「(.+)」${D} ${H} 共 (\\d) 小時，保留只剩 (\\d+) 秒`), async ({ world }, who: string, venue: string, date: string, hour: string, hours: string, left: string) => {

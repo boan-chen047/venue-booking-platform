@@ -140,6 +140,8 @@ When(re(`${P}直接呼叫後台的 API`), async ({ world }, who: string) => {
 When(re(`${P}打開後台的「(.+)」`), async ({ world }, who: string, name: string) => {
   const path = ADMIN_PAGES[name]
   if (!path) throw new Error(`後台沒有這一頁：${name}`)
+  // 還沒登入就先登入（E1 的背景只登入小明）；已經登入的什麼都不做
+  await ensureMember(world, who)
   await open(await world.use(who), path)
 })
 

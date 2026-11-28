@@ -40,3 +40,10 @@ export function zhDate(date: string): string {
   const [y, m, d] = date.split('-').map(Number)
   return `${y}/${m}/${d}`
 }
+
+/**
+ * 「N 分鐘前」「已經過了 N 分鐘」往前調時多留的時間。
+ * 資料庫的時間是 Supabase 的時鐘，判斷到了沒（能不能付款、該不該查詢、要不要標紅）是開發伺服器用本機的時鐘；
+ * 本機慢一點點（11/28 實測慢約 1 秒），剛好 N 分鐘整就會被當成還不到。多留 3 秒等於「至少過了 N 分鐘」，跟情境的意思一樣。
+ */
+export const CLOCK_MARGIN_MS = 3000

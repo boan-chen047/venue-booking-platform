@@ -777,6 +777,8 @@ export type Database = {
       }
       expire_booking: { Args: { p_booking_id: number }; Returns: undefined }
       expire_bookings: { Args: never; Returns: number }
+      expire_confirming_booking: { Args: { p_booking_id: number }; Returns: boolean }
+      expire_user_bookings: { Args: { p_user_id: number }; Returns: number }
       mark_paid: {
         Args: {
           p_amount: number

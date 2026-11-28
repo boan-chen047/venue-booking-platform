@@ -3,8 +3,8 @@
 //   退款成功 → 金額、退回帳戶、退款收據
 //   處理中、確認中 → 等待畫面，每 3 秒自動重新查詢，最多查 1 分鐘（之後請顧客到我的預約看）
 //   退款失敗 → 可以修改退款帳戶
-// 確認中的時候，每次查預約明細，後端都會先向銀行查一次結果（server/api/bookings/[id]/index.get.ts），
-// 所以停在這一頁就會看到結果。沒有退款的預約當成沒有這一頁。
+// 確認中的時候，每 3 秒先請後端向銀行查一次（POST /api/bookings/{id}/refund-check），再重新讀預約明細，
+// 所以停在這一頁就會看到結果。預約明細的 GET 只讀，不會順便查銀行（11/27 修 L4）。沒有退款的預約當成沒有這一頁。
 import { useIntervalFn } from '@vueuse/core'
 
 definePageMeta({ middleware: 'member' })
@@ -23,6 +23,8 @@ const waiting = computed(() => refund.value?.status === 'processing' || refund.v
 const { pause } = useIntervalFn(async () => {
   if (!waiting.value || waited.value >= MAX_WAIT_MS) return pause()
   waited.value += POLL_MS
+  // 查詢失敗不影響畫面：照舊重新讀明細，3 秒後再試
+  await $fetch(`/api/bookings/${id}/refund-check`, { method: 'POST' }).catch(() => {})
   await refresh()
 }, POLL_MS)
 

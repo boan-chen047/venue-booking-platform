@@ -38,8 +38,11 @@ export interface AdminVenues {
   closures: { id: number, venue_id: number, date: string, start_hour: number, end_hour: number, reason: string }[]
 }
 
-/** 付款記錄上的狀態：anomaly 是綠界通知的金額跟資料庫對不上 */
-export type AdminPaymentStatus = 'pending' | 'paid' | 'failed' | 'refunded' | 'anomaly'
+/**
+ * 付款記錄上的狀態：anomaly 是綠界通知的金額跟資料庫對不上；
+ * confirm_timeout 是付款確認中查了 3 次都沒付款、預約已失效（綠界前後不一致，要標紅讓管理者知道，E1-Q4）
+ */
+export type AdminPaymentStatus = 'pending' | 'paid' | 'failed' | 'refunded' | 'anomaly' | 'confirm_timeout'
 
 /** GET /api/admin/payments?month=&status=&q= */
 export interface AdminPayments {

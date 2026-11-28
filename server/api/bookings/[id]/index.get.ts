@@ -20,24 +20,11 @@ export default defineEventHandler(async (event): Promise<BookingDetail> => {
     if (!data || data.user_id !== user.id || !data.venue) throw notFound()
     return data
   }
-  let b = await load()
+  const b = await load()
 
   // 最新的一筆退款（退款失敗後修改帳戶、自動重轉都會再新增一筆，編號最大的就是最新的）
   const newest = (rows: typeof b.refunds) => rows.reduce<(typeof rows)[number] | null>((x, y) => (!x || y.id > x.id ? y : x), null)
-
-  // 退款還在等銀行（轉帳逾時）：先向銀行查一次，再回傳查完的結果。
-  // 退款結果頁每 3 秒查這支，所以顧客停在結果頁時，不用等每分鐘的排程就看得到結果（C4 R3）
-  const open = newest(b.refunds)
-  if (open && shouldConfirm(open)) {
-    try {
-      await confirmRefund(open)
-      b = await load()
-    }
-    catch (e) {
-      // 查詢失敗不影響看明細：這次照舊顯示確認中，下次再查
-      console.error('[refund] confirm', open.id, e)
-    }
-  }
+  // 這支只讀。確認中的退款由退款結果頁呼叫的 POST /api/bookings/{id}/refund-check 和每分鐘的排程向銀行查（11/27 修 L4）
 
   const now = Date.now()
   const created = Date.parse(b.created_at)

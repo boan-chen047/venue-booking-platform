@@ -5,7 +5,7 @@ import type { AdminPaymentStatus, AdminPayments } from '#shared/types/admin'
 import { maskName } from '#shared/utils/mask'
 
 type Item = AdminPayments['items'][number]
-const STATUSES: AdminPaymentStatus[] = ['pending', 'paid', 'failed', 'refunded', 'anomaly']
+const STATUSES: AdminPaymentStatus[] = ['pending', 'paid', 'failed', 'refunded', 'anomaly', 'confirm_timeout']
 const MAX_ROWS = 1000
 
 export default defineEventHandler(async (event): Promise<AdminPayments> => {
@@ -17,9 +17,9 @@ export default defineEventHandler(async (event): Promise<AdminPayments> => {
   const { from, to } = monthRange(month)
   const db = useDb()
 
-  const BOOKING = 'booking:bookings(date, start_hour, hours, amount, venue:venues(name), user:users(name, deleted_at))'
+  const BOOKING = 'booking:bookings(status, date, start_hour, hours, amount, venue:venues(name), user:users(name, deleted_at))'
   const [payments, notices] = await Promise.all([
-    db.from('payments').select(`id, created_at, paid_at, receipt_no, receipt_customer_name, merchant_trade_no, amount, status, ${BOOKING}`)
+    db.from('payments').select(`id, created_at, paid_at, receipt_no, receipt_customer_name, merchant_trade_no, amount, status, returned_at, ${BOOKING}`)
       .gte('created_at', from).lt('created_at', to).order('created_at', { ascending: false }).limit(MAX_ROWS),
     db.from('payment_notifications').select('id, received_at, merchant_trade_no, payload')
       .eq('invalid_reason', 'amount_mismatch').gte('received_at', from).lt('received_at', to).limit(MAX_ROWS),
@@ -46,7 +46,9 @@ export default defineEventHandler(async (event): Promise<AdminPayments> => {
         merchant_trade_no: p.merchant_trade_no,
         amount: p.amount,
         expected_amount: null,
-        status: p.status as AdminPaymentStatus,
+        // 付款確認逾時：有被導回（綠界說付款成功），付款還是待付款，預約已經失效（排程查了 3 次都沒付，migration 010）。
+        // 用現有欄位判斷，不另外加欄位
+        status: p.status === 'pending' && p.returned_at && b.status === 'expired' ? 'confirm_timeout' : p.status as AdminPaymentStatus,
       },
     }
   })
@@ -84,7 +86,7 @@ export default defineEventHandler(async (event): Promise<AdminPayments> => {
     kpi: {
       received: received.reduce((sum, i) => sum + i.amount, 0),
       count: received.length,
-      anomalies: all.filter(i => i.status === 'anomaly').length,
+      anomalies: all.filter(i => i.status === 'anomaly' || i.status === 'confirm_timeout').length,
     },
     items,
   }

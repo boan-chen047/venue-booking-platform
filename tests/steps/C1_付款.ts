@@ -166,6 +166,7 @@ Then(re(`${P}(被禁約了|沒有被禁約)`), async ({ world }, who: string, ba
   const u = check(await db.from('users').select('banned_until').eq('id', world.userId(who)).single(), '查帳號')
   const isBanned = !!u.banned_until && Date.parse(u.banned_until) > Date.now()
   expect(isBanned).toBe(banned === '被禁約了')
+  world.bannedUntil = u.banned_until ?? undefined
 })
 
 /** 最近一次送去綠界的那筆訂單，是哪一筆預約的 */
