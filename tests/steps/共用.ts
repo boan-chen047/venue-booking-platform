@@ -95,6 +95,13 @@ export async function ensureMember(world: World, who: string) {
   if (me.body.state !== 'member') await world.login(who)
 }
 
+/** 設定開發模式的綠界或銀行查詢替身 */
+export async function testDoubles(world: World, body: unknown) {
+  const a = await world.actor('王經理') // 借一個瀏覽器的連線來送
+  const r = await a.context.request.post('/api/dev/test-doubles', { data: body, failOnStatusCode: false })
+  expect(r.status(), await r.text()).toBe(200)
+}
+
 /** 送出預約。成功的話記到這個人的預約清單 */
 export async function submitBooking(world: World, who: string, venue: string, date: string, hour: string, hours: string, extra: Record<string, unknown> = {}) {
   const r = await world.api(who, 'POST', '/api/bookings', {

@@ -83,7 +83,11 @@ function note(b: BookingListItem): { text: string, tone: 'warn' | 'muted' } | nu
       if (b.refund_failure === 'invalid_account') return { text: '退款失敗：帳號有誤，請修改帳戶', tone: 'warn' }
       if (b.refund_failure) return { text: '退款失敗：重新轉帳 3 次都沒有成功，請修改帳戶', tone: 'warn' }
       return { text: '取消處理中，退款成功後時段才會釋放', tone: 'warn' }
-    case 'expired': return { text: '15 分鐘內沒有付款', tone: 'muted' }
+    // 已失效只講確定的事（11/29 使用者同意）：查了兩次沒查到付款，不代表一定沒扣款，所以不寫「沒有付款」。
+    // 付完款才被導回、還在向綠界確認的，提醒顧客（分區照舊在「已完成」）
+    case 'expired': return b.late_payment_checking
+      ? { text: '付款結果確認中', tone: 'warn' }
+      : { text: '預約已逾時', tone: 'muted' }
     default: return null
   }
 }

@@ -7,6 +7,7 @@
 // 一位顧客的預約很少（同時最多 2 筆待付款、一筆最多 3 小時），幾年下來也只有幾百筆，全部讀出來不會慢。
 import type { BookingList, BookingListItem } from '#shared/types/booking'
 import { SECTION_STATUSES, compareBookings, displayStatus, sectionOf, type BookingSection } from '#shared/utils/bookingSection'
+import { hasLateReturnChecking } from '#shared/utils/latePayment'
 
 const PAGE_SIZE = 20
 const PAY_WINDOW_MS = 13 * 60e3 // 送出後 13 分鐘內才能進綠界（跟預約明細、資料庫函式 start_payment 同一個數字）
@@ -25,7 +26,7 @@ export default defineEventHandler(async (event): Promise<BookingList> => {
 
   // 只查自己的；venue:venues(...) 順著外鍵把場地一起帶回來（停用的場地也要，以前的預約還是要看得到）
   const { data, error } = await useDb().from('bookings')
-    .select('id, date, start_hour, hours, amount, status, created_at, expires_at, venue:venues(id, name, type), refunds(id, status, failure_reason)')
+    .select('id, date, start_hour, hours, amount, status, created_at, expires_at, venue:venues(id, name, type), refunds(id, status, failure_reason), payments(status, returned_at, query_count)')
     .eq('user_id', user.id)
     .limit(MAX_ROWS)
   if (error) dbError('booking.list', error)
@@ -46,6 +47,8 @@ export default defineEventHandler(async (event): Promise<BookingList> => {
       expires_at: new Date(b.expires_at).toISOString(),
       can_pay: shown === 'pending' && now.getTime() < Date.parse(b.created_at) + PAY_WINDOW_MS,
       refund_failure: shown === 'cancelling' && latest?.status === 'failed' ? latest.failure_reason : null,
+      // 已失效、付款結果還在向綠界確認（看資料庫的原始狀態，規則在 shared/utils/latePayment.ts）
+      late_payment_checking: hasLateReturnChecking(b.status, b.payments),
     }
     return { item, section: sectionOf(shown) }
   })

@@ -86,6 +86,7 @@ const blockedReason = computed(() => {
   if (b.status === 'paid') return '開場前 15 分鐘內不能取消，這筆預約會照常保留。'
   if (b.status === 'cancelling') return '這筆預約正在退款中，退款成功後時段才會釋放，不用再操作。'
   if (b.status === 'payment_confirming') return '正在等綠界通知付款結果，確認之後才能取消。'
+  if (b.late_payment_checking) return '這筆預約已逾時，付款結果還在確認，請回預約明細查看。'
   return '這筆預約已經結束或已經取消，不用再取消。'
 })
 

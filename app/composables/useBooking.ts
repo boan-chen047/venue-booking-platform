@@ -3,15 +3,22 @@ import type { BookingDetail } from '#shared/types/booking'
 import { formatHour, formatSlotDate } from '#shared/utils/slot'
 
 /**
- * 預約明細的快取名稱。明細、取消、退款結果、收據這幾頁讀的是同一份資料（同一個名稱），
- * 在這幾頁之間換頁時，新的頁面會直接沿用舊頁面已經讀好的資料，不會重新讀。
- * 所以改了預約狀態（例如取消）之後，要先用 refreshNuxtData(bookingKey(id)) 重新讀一次再換頁（11/27 BDD 發現）。
+ * 預約明細的快取名稱。明細、取消、退款結果、收據、付款結果這幾頁讀的是同一份資料（同一個名稱）。
+ * 改了預約狀態（例如取消）之後，換頁前還是先用 refreshNuxtData(bookingKey(id)) 重新讀一次，下一頁一出現就是新的（11/27 BDD 發現）。
  */
 export const bookingKey = (id: number) => `booking-${id}`
 
 export async function useBooking(id: number) {
-  // useFetch 在伺服器端算畫面時會自動帶上瀏覽器的 Cookie
+  // useFetch 在伺服器端算畫面時會自動帶上瀏覽器的 Cookie。
+  // 站內換頁時，Nuxt 先建立新頁、再卸載舊頁；舊頁已經讀好同一個名稱的資料，新頁就直接沿用、不會自己重讀。
+  // 預約狀態會在背景改變（綠界通知補到、排程查到已付款），沿用上一頁的資料會看到舊狀態，
+  // 例如付款結果頁停止更新後才入帳，點「預約明細」還顯示確認中、找不到「填寫退款帳戶」（11/29 AI 討論）。
+  // 所以：在瀏覽器裡站內換頁進來、而且已經有上一頁留下的資料時，明確重讀一次再顯示。
+  // 伺服器剛算好、瀏覽器接手的那一次（isHydrating）照用伺服器送來的；沒有舊資料的，useFetch 本來就會去讀，不重複發請求
+  const nuxtApp = useNuxtApp()
+  const reuse = import.meta.client && !nuxtApp.isHydrating && useNuxtData(bookingKey(id)).data.value != null
   const { data: booking, error, refresh } = await useFetch<BookingDetail>(`/api/bookings/${id}`, { key: bookingKey(id) })
+  if (reuse) await refresh()
   return { booking, error, refresh }
 }
 

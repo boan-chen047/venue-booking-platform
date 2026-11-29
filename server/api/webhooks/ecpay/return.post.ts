@@ -21,7 +21,9 @@ export default defineEventHandler(async (event) => {
     // 開發模式：綠界的伺服器打不到 localhost，通知永遠不會到，所以這裡直接向綠界查一次結果。
     // 查詢是我們主動連到綠界問的，內容可信，查到已付款就可以入帳。
     // 正式環境不這樣做：綠界建議付款後過一段時間再查，那邊由通知和排程處理（循序圖 3）。
-    if (import.meta.dev && bookingId !== null) {
+    // BDD 用測試替身指定了這筆訂單的查詢結果時，這裡不查：由測試自己決定什麼時候跑排程去查
+    // （C1-2「預約先失效、才被導回」要確認導回當下沒有入帳，排程才是第一次查詢，11/29 AI 討論）
+    if (import.meta.dev && bookingId !== null && !testDoubles()?.ecpayQuery.has(result.tradeNo)) {
       const queried = await queryTrade(config, result.tradeNo)
       if (queried?.status === 'paid') await settlePayment(queried.result)
     }

@@ -100,6 +100,15 @@ When(re(`${P}重新整理`), async ({ world }, who: string) => {
   await waitHydrated(page)
 })
 
+Then(re(`${P}的預約明細(?:不再顯示「([^」]+)」，)?顯示「([^」]+)」`), async ({ world }, who: string, previous: string | undefined, text: string) => {
+  const a = await world.actor(who)
+  await open(a.page, `/my/bookings/${world.lastBooking(a.name)}`)
+  const main = a.page.getByRole('main')
+  await expect(main.getByRole('heading', { level: 1, name: '預約明細', exact: true })).toBeVisible()
+  await expect(main.getByText(text)).toBeVisible()
+  if (previous) await expect(main.getByText(previous)).toBeHidden()
+})
+
 // ─────────────── 列表 ───────────────
 
 const tab = (page: Page, section: string) => page.getByRole('tab', { name: new RegExp(`^${section}`) })

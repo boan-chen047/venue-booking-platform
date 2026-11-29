@@ -7,11 +7,16 @@
 // 兩次排程剛好重疊時也不會重複處理：退款由資料庫函式擋（已經有結果就 INVALID_STATE），
 // 付款的查詢次數只在「還是原本的次數」時才加 1，入帳的 mark_paid 本身就能重複呼叫。
 import type { EcpayConfig, EcpayResult } from './ecpay'
+import { EXPIRED_QUERY_MINUTES } from '#shared/utils/latePayment'
 
-/** 付款確認中：從被導回的時間起，第幾分鐘向綠界查詢（綠界官方建議信用卡付款 10 分鐘後才查，查太頻繁會被擋 30 分鐘） */
+// 預約已失效、付款還沒結果（有沒有被導回都一樣）：從付款建立的時間起第 20、40 分鐘查詢（功能清單第 19 題；
+// 11/29 擴大到有被導回的）。EXPIRED_QUERY_MINUTES 放在 shared/utils/latePayment.ts，預約明細和後台判斷「還在確認」也用同一份
+
+/**
+ * 付款確認中：從被導回的時間起，第幾分鐘向綠界查詢（綠界官方建議信用卡付款 10 分鐘後才查，查太頻繁會被擋 30 分鐘）。
+ * 長度要跟 shared/utils/latePayment.ts 的 CONFIRMING_QUERY_LIMIT 一樣（後台用它判斷「付款確認逾時」）
+ */
 export const CONFIRMING_QUERY_MINUTES = [10, 20, 40]
-/** 預約已失效、付款還沒結果（沒被導回、通知也沒到）：從付款建立的時間起，第幾分鐘查詢（功能清單第 19 題） */
-export const EXPIRED_QUERY_MINUTES = [20, 40]
 
 export interface CronScope {
   /** 只處理這幾筆預約。只有開發模式的 BDD 會用：測試自己決定什麼時候跑排程 */
@@ -32,7 +37,7 @@ export interface PaymentToQuery {
   created_at: string
   returned_at: string | null
   query_count: number
-  /** confirming：付款確認中；expired：預約已失效、付款還沒結果 */
+  /** confirming：付款確認中；expired：預約已失效、付款還沒結果（有沒有被導回都是這種，從付款建立時間起算） */
   kind: 'confirming' | 'expired'
 }
 
@@ -108,8 +113,9 @@ export async function queryDuePayments(scope: CronScope = {}): Promise<PaymentJo
   // 付款確認中：被導回過、還沒查滿 3 次
   let confirming = db.from('payments').select(COLS).eq('status', 'pending').not('returned_at', 'is', null)
     .lt('query_count', CONFIRMING_QUERY_MINUTES.length).eq('booking.status', 'payment_confirming')
-  // 預約已失效、付款還沒結果：沒被導回、還沒查滿 2 次
-  let expired = db.from('payments').select(COLS).eq('status', 'pending').is('returned_at', null)
+  // 預約已失效、付款還沒結果、還沒查滿 2 次。有沒有被導回都查（11/29）：預約先失效、顧客才付完被導回、
+  // 通知又沒到的，以前兩條都撈不到，錢扣了沒人處理。付款確認中查滿 3 次才失效的，次數已經是 3，這裡撈不到
+  let expired = db.from('payments').select(COLS).eq('status', 'pending')
     .lt('query_count', EXPIRED_QUERY_MINUTES.length).eq('booking.status', 'expired')
   if (scope.bookingIds) {
     confirming = confirming.in('booking_id', scope.bookingIds)

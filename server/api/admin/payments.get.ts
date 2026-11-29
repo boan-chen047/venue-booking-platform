@@ -2,10 +2,11 @@
 // 除了每一筆付款，綠界通知的金額跟資料庫對不上的「異常」也列在這裡（狀態 anomaly），讓管理者看得到。
 // q 用收據編號或顧客姓名找；姓名是在這裡用程式比對，不放進資料庫查詢條件。
 import type { AdminPaymentStatus, AdminPayments } from '#shared/types/admin'
+import { lateReturnAdminStatus } from '#shared/utils/latePayment'
 import { maskName } from '#shared/utils/mask'
 
 type Item = AdminPayments['items'][number]
-const STATUSES: AdminPaymentStatus[] = ['pending', 'paid', 'failed', 'refunded', 'anomaly', 'confirm_timeout']
+const STATUSES: AdminPaymentStatus[] = ['pending', 'paid', 'failed', 'refunded', 'anomaly', 'confirm_timeout', 'late_checking', 'late_unconfirmed']
 const MAX_ROWS = 1000
 
 export default defineEventHandler(async (event): Promise<AdminPayments> => {
@@ -19,7 +20,7 @@ export default defineEventHandler(async (event): Promise<AdminPayments> => {
 
   const BOOKING = 'booking:bookings(status, date, start_hour, hours, amount, venue:venues(name), user:users(name, deleted_at))'
   const [payments, notices] = await Promise.all([
-    db.from('payments').select(`id, created_at, paid_at, receipt_no, receipt_customer_name, merchant_trade_no, amount, status, returned_at, ${BOOKING}`)
+    db.from('payments').select(`id, created_at, paid_at, receipt_no, receipt_customer_name, merchant_trade_no, amount, status, returned_at, query_count, ${BOOKING}`)
       .gte('created_at', from).lt('created_at', to).order('created_at', { ascending: false }).limit(MAX_ROWS),
     db.from('payment_notifications').select('id, received_at, merchant_trade_no, payload')
       .eq('invalid_reason', 'amount_mismatch').gte('received_at', from).lt('received_at', to).limit(MAX_ROWS),
@@ -46,9 +47,9 @@ export default defineEventHandler(async (event): Promise<AdminPayments> => {
         merchant_trade_no: p.merchant_trade_no,
         amount: p.amount,
         expected_amount: null,
-        // 付款確認逾時：有被導回（綠界說付款成功），付款還是待付款，預約已經失效（排程查了 3 次都沒付，migration 010）。
-        // 用現有欄位判斷，不另外加欄位
-        status: p.status === 'pending' && p.returned_at && b.status === 'expired' ? 'confirm_timeout' : p.status as AdminPaymentStatus,
+        // 有被導回（綠界說付款成功）、付款還是待付款、預約已經失效的，依查詢次數分成確認中／未查到付款／付款確認逾時
+        // （付款確認中查了 3 次都沒付，migration 010）。用現有欄位判斷，不另外加欄位；規則在 shared/utils/latePayment.ts
+        status: lateReturnAdminStatus(b.status, p) ?? p.status as AdminPaymentStatus,
       },
     }
   })

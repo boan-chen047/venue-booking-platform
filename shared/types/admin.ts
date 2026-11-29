@@ -40,9 +40,10 @@ export interface AdminVenues {
 
 /**
  * 付款記錄上的狀態：anomaly 是綠界通知的金額跟資料庫對不上；
- * confirm_timeout 是付款確認中查了 3 次都沒付款、預約已失效（綠界前後不一致，要標紅讓管理者知道，E1-Q4）
+ * confirm_timeout 是付款確認中查了 3 次都沒付款、預約已失效（綠界前後不一致，要標紅讓管理者知道，E1-Q4）；
+ * late_checking、late_unconfirmed 是預約先失效、才被導回的付款：還在向綠界確認／查了 2 次都沒查到付款（11/29，shared/utils/latePayment.ts）
  */
-export type AdminPaymentStatus = 'pending' | 'paid' | 'failed' | 'refunded' | 'anomaly' | 'confirm_timeout'
+export type AdminPaymentStatus = 'pending' | 'paid' | 'failed' | 'refunded' | 'anomaly' | 'confirm_timeout' | 'late_checking' | 'late_unconfirmed'
 
 /** GET /api/admin/payments?month=&status=&q= */
 export interface AdminPayments {

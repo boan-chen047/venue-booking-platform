@@ -35,6 +35,11 @@ export interface BookingDetail {
    * 不是待退款是 null
    */
   late_reason: 'cancelled' | 'started' | 'taken' | null
+  /**
+   * 預約已失效，但有一筆被導回過（綠界說付款成功）、還沒結果、還沒查完 2 次的付款：
+   * 錢可能已經扣了，排程還在向綠界確認。付款結果頁、明細、取消頁用它顯示「付款結果確認中」（11/29，shared/utils/latePayment.ts）
+   */
+  late_payment_checking: boolean
   /** 最新的一筆退款；沒有退款是 null */
   refund: RefundInfo | null
 }
@@ -87,6 +92,8 @@ export interface BookingListItem {
   can_pay: boolean
   /** 取消中、最新一筆退款失敗時的原因（invalid_account、retry_limit），列表上提醒顧客修改帳戶；其他是 null */
   refund_failure: string | null
+  /** 跟預約明細的 late_payment_checking 一樣：已失效、付款結果還在向綠界確認，列表上提醒顧客 */
+  late_payment_checking: boolean
 }
 
 /** GET /api/bookings：我的預約。section 分「正在進行」「已完成」，一頁 20 筆 */

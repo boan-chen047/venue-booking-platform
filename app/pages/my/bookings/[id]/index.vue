@@ -39,7 +39,10 @@ const note = computed(() => {
   switch (b.status) {
     case 'pending': return b.can_pay ? null : '快到付款期限了，已經不能再進入付款頁。可以按「取消並重新預約」重訂同一段時間，不算未付款次數；不處理的話，到期後會自動失效、算 1 次未付款。'
     case 'payment_confirming': return '正在等綠界通知付款結果，時段會繼續幫你保留，不用再付一次。'
-    case 'expired': return '超過 15 分鐘沒有完成付款，這筆預約已經失效，時段已釋放。'
+    // 只講確定的事（11/29 使用者同意）；付完款才被導回、還在向綠界確認的另外說明（狀態標籤照舊是「已失效」）
+    case 'expired': return b.late_payment_checking
+      ? '付款結果還在向綠界確認，請稍後重新整理查看。若確認已付款，且場次尚未開始、時段仍空著也沒有暫停開放，預約會成立；若已付款但預約未成立，會在這裡請你填寫退款帳戶，全額退款。'
+      : '預約已逾時，時段已釋放。'
     case 'paid': {
       // 已經過了取消期限、場次還沒結束：說明為什麼沒有「取消預約」（結束了的就是已完成，不用說明）
       const ends = Date.parse(`${b.date}T00:00:00+08:00`) + (b.start_hour + b.hours) * 3600e3

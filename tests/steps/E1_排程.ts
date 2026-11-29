@@ -9,10 +9,13 @@
 import { createHash } from 'node:crypto'
 import { expect } from '@playwright/test'
 import { Given, Then, When, type World } from './fixtures'
-import { D, H, P, ensureMember, payLatest, startPayment, submitBooking } from './共用'
+import { D, H, P, ensureMember, payLatest, startPayment, submitBooking, testDoubles } from './共用'
 import { check, db, type PersonName } from './support/db'
 import { CLOCK_MARGIN_MS } from './support/dates'
 import { open } from './support/ui'
+import type { PaymentJobResult } from '../../server/utils/scheduled'
+import type { AdminPayments } from '../../shared/types/admin'
+import { todayTaipei } from '../../shared/utils/slot'
 
 const re = (s: string) => new RegExp(`^${s}$`)
 
@@ -21,19 +24,15 @@ function allBookings(world: World): number[] {
   return [...world.actors.values()].flatMap(a => a.bookingIds)
 }
 
-async function testDoubles(world: World, body: unknown) {
-  const a = await world.actor('王經理') // 借一個瀏覽器的連線來送
-  const r = await a.context.request.post('/api/dev/test-doubles', { data: body, failOnStatusCode: false })
-  expect(r.status(), await r.text()).toBe(200)
-}
-
 /** 呼叫排程 API（查退款或查付款），只處理這個情境的預約。有任何一筆出錯就當成失敗 */
-async function cron(world: World, job: 'confirm-refunds' | 'query-payments') {
+async function cron<Result extends { errors: number }>(world: World, job: 'confirm-refunds' | 'query-payments'): Promise<Result> {
   const a = await world.actor('王經理')
   const r = await a.context.request.post(`/api/cron/${job}`, { data: { booking_ids: allBookings(world) }, failOnStatusCode: false })
   const text = await r.text()
   expect(r.status(), text).toBe(200)
-  expect((JSON.parse(text) as { errors: number }).errors, text).toBe(0)
+  const result = JSON.parse(text) as Result
+  expect(result.errors, text).toBe(0)
+  return result
 }
 
 /** 最近一次送去綠界的那筆付款 */
@@ -121,6 +120,12 @@ Given(re('付款建立後已經過了 ([0-9]+) 分鐘'), async ({ world }, min: 
   }).eq('id', p.id), '調整付款時間')
 })
 
+Given(re('付款建立已經滿 ([0-9]+) 分鐘'), async ({ world }, min: string) => {
+  const p = await latestPayment(world)
+  const createdAt = new Date(Date.now() - Number(min) * 60e3 - CLOCK_MARGIN_MS).toISOString()
+  check(await db.from('payments').update({ created_at: createdAt }).eq('id', p.id), '調整付款建立時間')
+})
+
 // 付款確認中已經 N 分鐘（E1-Q4）：送出預約、前往付款、被導回，再把導回時間往前調
 Given(re(`${P}的預約「(.+)」${D} ${H} 共 ([0-9]) 小時已經「付款確認中」([0-9]+) 分鐘`), async ({ world }, who: string, venue: string, date: string, hour: string, hours: string, min: string) => {
   await ensureMember(world, who)
@@ -148,10 +153,13 @@ Given('向綠界查詢時綠界沒有回應', async ({ world }) => {
 })
 
 When(re('查詢付款的排程(?:又)?執行(?:一次)?'), async ({ world }) => {
-  await cron(world, 'query-payments')
+  world.lastPaymentQuery = await cron<PaymentJobResult>(world, 'query-payments')
 })
 
-Then(re('這筆付款的查詢次數還是 ([0-9])'), async ({ world }, n: string) => {
+Then(re('這筆付款的查詢次數(還是|是) ([0-9]+)'), async ({ world }, verb: string, n: string) => {
+  if (verb === '還是' && n === '0') {
+    expect(world.lastPaymentQuery).toMatchObject({ checked: 1, noResponse: 1 })
+  }
   expect((await latestPayment(world)).query_count).toBe(Number(n))
 })
 
@@ -162,11 +170,59 @@ Given(re(`${P}在綠界付完款就關掉網頁，綠界的通知也沒送到`),
 Then('這筆付款之後不會再向綠界查詢', async ({ world }) => {
   const before = await latestPayment(world)
   await testDoubles(world, { ecpay_query: { trade_no: before.merchant_trade_no, result: 'paid' } })
-  await cron(world, 'query-payments')
+  const result = await cron<PaymentJobResult>(world, 'query-payments')
+  expect(result.checked).toBe(0)
   const after = await latestPayment(world)
   expect(after.query_count).toBe(before.query_count)
   const b = check(await db.from('bookings').select('status').eq('id', before.booking_id).single(), '查預約')
   expect(b.status).toBe('expired')
+  if (before.returned_at) {
+    const { page } = await world.actor(world.lastPayer!)
+    await open(page, `/my/bookings/${before.booking_id}/result`)
+    await expect(page.getByRole('heading', { name: '這筆預約已經結束', exact: true })).toBeVisible()
+    await expect(page.getByRole('heading', { name: '付款結果確認中', exact: true })).toBeHidden()
+  }
+})
+
+const LATE_PAYMENT_FILTER = { 確認中: 'late_checking', 未查到付款: 'late_unconfirmed' } as const
+type LatePaymentLabel = keyof typeof LATE_PAYMENT_FILTER
+
+Then(re('這筆付款顯示「(確認中|未查到付款)」，沒有標成紅色'), async ({ world }, label: LatePaymentLabel) => {
+  const p = await latestPayment(world)
+  const page = world.page
+  // 調整建立時間可能跨到上個月，後台要看該筆付款所在的月份。
+  const month = todayTaipei(new Date(p.created_at)).slice(0, 7)
+  const filter = page.getByRole('combobox', { name: '月份' })
+  if (await filter.inputValue() !== month) await filter.selectOption(month)
+
+  const order = page.getByRole('cell', { name: p.merchant_trade_no, exact: true })
+  const row = page.getByRole('row').filter({ has: order })
+  await expect(row).toHaveCount(1)
+  const state = row.getByRole('cell').last().getByText(label, { exact: true })
+  await expect(state).toBeVisible()
+  await expect(state).toHaveClass(/\bbg-hold-bg\b/)
+  await expect(row).not.toHaveClass(/\balert\b/)
+
+  const statusFilter = page.getByRole('combobox', { name: '狀態' })
+  async function selectStatus(name: LatePaymentLabel, shouldShow: boolean) {
+    const [response] = await Promise.all([
+      page.waitForResponse((r) => {
+        const url = new URL(r.url())
+        return r.request().method() === 'GET' && url.pathname === '/api/admin/payments'
+          && url.searchParams.get('status') === LATE_PAYMENT_FILTER[name]
+      }, { timeout: 10_000 }),
+      statusFilter.selectOption({ label: name }),
+    ])
+    expect(response.ok()).toBe(true)
+    const { items } = await response.json() as AdminPayments
+    expect(items.some(item => item.merchant_trade_no === p.merchant_trade_no)).toBe(shouldShow)
+    await expect(row).toHaveCount(shouldShow ? 1 : 0)
+  }
+
+  // 忽略篩選時，正確狀態底下仍找得到訂單，所以也驗它會被另一個狀態排除。
+  await selectStatus(label === '確認中' ? '未查到付款' : '確認中', false)
+  await selectStatus(label, true)
+  await expect(state).toBeVisible()
 })
 
 Then(re(`${P}這筆付款標成紅色，註明「(.+)」`), async ({ world }, who: string, label: string) => {

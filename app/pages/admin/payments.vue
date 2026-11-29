@@ -28,6 +28,9 @@ const STATUS: Record<AdminPaymentStatus, [label: string, look: string]> = {
   failed: ['付款失敗', 'bg-[#F8C9C5] text-[#7E1F1A]'],
   anomaly: ['異常', 'bg-[#B3261E] text-white'],
   confirm_timeout: ['付款確認逾時', 'bg-[#B3261E] text-white'],
+  // 預約先失效、才被導回的付款（11/29）：跟「還沒付款」同色、不算異常。標籤配合固定寬度，最多 6 個字
+  late_checking: ['確認中', 'bg-hold-bg text-hold-fg'],
+  late_unconfirmed: ['未查到付款', 'bg-hold-bg text-hold-fg'],
 }
 const months = recentMonths()
 </script>

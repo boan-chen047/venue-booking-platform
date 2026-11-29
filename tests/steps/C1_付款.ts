@@ -1,9 +1,10 @@
 // C1 付款與付款收據（features/C1-1_付款與通知.feature、C1-2_期限與晚到的付款.feature）
-import { expect } from '@playwright/test'
+import { expect, type Page, type Request } from '@playwright/test'
 import { Given, Then, When, type World } from './fixtures'
-import { P, payLatest, sendNotification } from './共用'
+import { P, payLatest, sendNotification, testDoubles } from './共用'
 import { check, db, type PersonName } from './support/db'
 import { ECPAY_ORIGIN, notification } from './support/ecpay'
+import { waitHydrated } from './support/ui'
 import { todayTaipei } from '../../shared/utils/slot'
 
 const re = (s: string) => new RegExp(`^${s}$`)
@@ -99,14 +100,48 @@ Then(re(`${P}的預約只有一張付款收據`), async ({ world }, who: string)
   expect(await receipts(world, who)).toHaveLength(1)
 })
 
+function watchBookingRequests(page: Page, detailUrl: URL) {
+  const pending = new Set<Request>()
+  const counts = { started: 0, finished: 0, failed: 0, stop }
+
+  function onRequest(request: Request) {
+    const url = new URL(request.url())
+    if (request.method() !== 'GET' || url.origin !== detailUrl.origin || url.pathname !== detailUrl.pathname) return
+    pending.add(request)
+    counts.started++
+  }
+
+  function onFinished(request: Request) {
+    if (pending.delete(request)) counts.finished++
+  }
+
+  function onFailed(request: Request) {
+    if (pending.delete(request)) counts.failed++
+  }
+
+  function stop() {
+    page.off('request', onRequest)
+    page.off('requestfinished', onFinished)
+    page.off('requestfailed', onFailed)
+  }
+
+  page.on('request', onRequest)
+  page.on('requestfinished', onFinished)
+  page.on('requestfailed', onFailed)
+  return counts
+}
+
 // 綠界用「瀏覽器送出表單」把顧客導回我們的 OrderResultURL。從綠界（替身）的網域送出，跟真的一樣是跨網站的 POST
-When(re(`${P}付完款被綠界導回(?:，綠界的通知還沒到)?`), async ({ world }, who: string) => {
+async function returnFromEcpay(world: World, who: string) {
   const a = await world.actor(who)
   world.current = a
   const checkout = a.checkouts.at(-1)
   if (!checkout) throw new Error(`${who}還沒有前往付款`)
+  const bookingId = world.lastBooking(a.name)
   const params = notification({ tradeNo: checkout.MerchantTradeNo!, amount: Number(checkout.TotalAmount) })
   await a.page.goto(`${ECPAY_ORIGIN}/Cashier/AioCheckOut/V5`)
+  world.paymentResultRequests?.stop()
+  world.paymentResultRequests = watchBookingRequests(a.page, new URL(`/api/bookings/${bookingId}`, world.baseURL))
   await a.page.evaluate(({ action, params }) => {
     const form = document.createElement('form')
     form.method = 'POST'
@@ -121,7 +156,37 @@ When(re(`${P}付完款被綠界導回(?:，綠界的通知還沒到)?`), async (
     document.body.appendChild(form)
     form.submit()
   }, { action: `${world.baseURL}/api/webhooks/ecpay/return`, params })
-  await expect(a.page).toHaveURL(new RegExp(`/my/bookings/${world.lastBooking(a.name)}/result$`))
+  await expect(a.page).toHaveURL(new RegExp(`/my/bookings/${bookingId}/result$`))
+  world.paymentResultTimeOrigin = await a.page.evaluate(() => performance.timeOrigin)
+}
+
+When(re(`${P}付完款被綠界導回(?:，綠界的通知還沒到)?`), async ({ world }, who: string) => {
+  await returnFromEcpay(world, who)
+})
+
+Given(re(`${P}在綠界付完款後被導回網站，綠界的通知沒送到`), async ({ world }, who: string) => {
+  const a = await world.actor(who)
+  const tradeNo = a.checkouts.at(-1)?.MerchantTradeNo
+  if (!tradeNo) throw new Error(`${who}還沒有前往付款`)
+  const bookingId = world.lastBooking(a.name)
+  const payment = async () => check(await db.from('payments').select('status, returned_at, query_count, receipt_no')
+    .eq('merchant_trade_no', tradeNo).eq('booking_id', bookingId).single(), '查付款')
+  expect((await payment()).returned_at).toBeNull()
+
+  await testDoubles(world, { ecpay_query: { trade_no: tradeNo, result: 'no_response' } })
+  await returnFromEcpay(world, who)
+
+  const [returned, booking, user] = await Promise.all([
+    payment(),
+    db.from('bookings').select('status').eq('id', bookingId).single().then(r => check(r, '查預約')),
+    db.from('users').select('unpaid_count').eq('id', world.userId(who)).single().then(r => check(r, '查未付款次數')),
+  ])
+  expect(returned.returned_at).toBeTruthy()
+  expect(returned).toMatchObject({ status: 'pending', query_count: 0, receipt_no: null })
+  expect(booking.status).toBe('expired')
+  expect(user.unpaid_count).toBe(1)
+  // 補送通知前，結果頁已經顯示正在確認，才能驗證接下來是同頁更新。
+  await expect(a.page.getByRole('heading', { name: '付款結果確認中', exact: true })).toBeVisible()
 })
 
 Then(re(`${P}不用重新整理，就看到「預約完成」和收據編號`), async ({ world }, who: string) => {
@@ -131,12 +196,39 @@ Then(re(`${P}不用重新整理，就看到「預約完成」和收據編號`), 
   await expect(page.getByRole('heading', { name: '預約完成' })).toBeVisible({ timeout: 20_000 })
   await expect(page.getByText(/^R\d{8}-\d{4}$/)).toBeVisible()
   expect(page.url()).toBe(url)
+  expect(await page.evaluate(() => performance.timeOrigin)).toBe(world.paymentResultTimeOrigin)
 })
 
 // 付款結果頁最多等 30 秒（每 2 秒問一次後端），之後改顯示「付款還在確認」。要真的等，所以 timeout 放寬到 45 秒
 Then(re(`30 秒後${P}看到「(.+)」`), async ({ world }, who: string, text: string) => {
   const page = (await world.actor(who)).page
   await expect(page.getByText(text).filter({ visible: true }).first()).toBeVisible({ timeout: 45_000 })
+})
+
+// 初次資料由伺服器渲染，瀏覽器在 30 秒內每 2 秒更新一次。
+const RESULT_POLL_COUNT = 15
+
+Then(re(`30 秒後付款結果頁停止自動更新，${P}仍看到「([^」]+)」`), async ({ world }, who: string, text: string) => {
+  const a = await world.actor(who)
+  await expect(a.page.getByText('畫面會自動更新，最多等 30 秒。', { exact: true })).toBeHidden({ timeout: 45_000 })
+  // 提示消失時最後一次請求才送出，等它收完回應才補送通知。
+  await expect.poll(() => world.paymentResultRequests).toMatchObject({ started: RESULT_POLL_COUNT, finished: RESULT_POLL_COUNT, failed: 0 })
+  await expect(a.page.getByRole('heading', { name: text, exact: true })).toBeVisible()
+})
+
+When(re(`${P}在付款結果頁點「預約明細」，不重新載入整頁`), async ({ world }, who: string) => {
+  const a = await world.actor(who)
+  const path = `/my/bookings/${world.lastBooking(a.name)}`
+  await expect(a.page).toHaveURL(new RegExp(`${path}/result$`))
+  await waitHydrated(a.page)
+  // 通知已補到，舊結果頁仍在確認，下一頁必須自己取得最新狀態。
+  await expect(a.page.getByRole('heading', { name: '付款結果確認中', exact: true })).toBeVisible()
+  expect(world.paymentResultRequests).toMatchObject({ started: RESULT_POLL_COUNT, finished: RESULT_POLL_COUNT, failed: 0 })
+  await a.page.getByRole('main').getByRole('link', { name: '預約明細', exact: true }).click()
+  await expect(a.page).toHaveURL(new RegExp(`${path}$`))
+  await expect(a.page.getByRole('heading', { level: 1, name: '預約明細', exact: true })).toBeVisible()
+  expect(await a.page.evaluate(() => performance.timeOrigin)).toBe(world.paymentResultTimeOrigin)
+  await expect.poll(() => world.paymentResultRequests).toMatchObject({ started: RESULT_POLL_COUNT + 1, finished: RESULT_POLL_COUNT + 1, failed: 0 })
 })
 
 Then(re('付款收據列出收據編號、顧客姓名「(.+)」、付款方式「(.+)」和付款時間'), async ({ world }, name: string, method: string) => {

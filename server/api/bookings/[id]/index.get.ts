@@ -1,6 +1,7 @@
 // GET /api/bookings/{id}：預約明細（04 API 表 B3、C1）。付款結果頁也是每 2 秒查這支。
 // 只能看自己的；別人的預約跟不存在的一樣回 404，不讓人知道那個編號有沒有人用。
 import type { BookingDetail, RefundInfo } from '#shared/types/booking'
+import { hasLateReturnChecking } from '#shared/utils/latePayment'
 import { canCancelPaid } from '#shared/utils/slot'
 
 const PAY_WINDOW_MS = 13 * 60e3 // 送出後 13 分鐘內才能按「前往付款」（資料庫函式 start_payment 也是這個數字）
@@ -14,7 +15,7 @@ export default defineEventHandler(async (event): Promise<BookingDetail> => {
   // venue:venues(...)、payments(...)：順著外鍵把場地和這筆預約的付款、退款一起帶回來
   const load = async () => {
     const { data, error } = await useDb().from('bookings')
-      .select('id, user_id, date, start_hour, hours, amount, status, created_at, expires_at, cancelled_at, paid_at, venue:venues(id, name, type), payments(status, receipt_no, paid_at, payment_type, receipt_customer_name), refunds(id, status, amount, bank_code, account_masked, refund_receipt_no, succeeded_at, failure_reason, receipt_customer_name, created_at, confirming_since)')
+      .select('id, user_id, date, start_hour, hours, amount, status, created_at, expires_at, cancelled_at, paid_at, venue:venues(id, name, type), payments(status, receipt_no, paid_at, payment_type, receipt_customer_name, returned_at, query_count), refunds(id, status, amount, bank_code, account_masked, refund_receipt_no, succeeded_at, failure_reason, receipt_customer_name, created_at, confirming_since)')
       .eq('id', id).maybeSingle()
     if (error) dbError('booking.get', error)
     if (!data || data.user_id !== user.id || !data.venue) throw notFound()
@@ -91,6 +92,8 @@ export default defineEventHandler(async (event): Promise<BookingDetail> => {
     can_cancel: canCancel,
     cancel_will_ban: cancelWillBan,
     late_reason: lateReason,
+    // 看資料庫的原始狀態（b.status），不是上面以時間換算的 status：期限剛過、排程還沒處理的不算
+    late_payment_checking: hasLateReturnChecking(b.status, b.payments),
     refund,
   }
 })

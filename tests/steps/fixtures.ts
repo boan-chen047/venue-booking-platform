@@ -40,6 +40,12 @@ export class World {
   lastNotification?: Record<string, string>
   /** 最近一個前往付款的人：「綠界送來通知」說的是他最近一次送去綠界的訂單 */
   lastPayer?: PersonName
+  /** 最近一次付款排程，實際查了幾筆、其中幾筆沒有回應 */
+  lastPaymentQuery?: { checked: number, noResponse: number }
+  /** 瀏覽器導回時的文件起始時間，用來確認付款結果在同一份文件更新 */
+  paymentResultTimeOrigin?: number
+  /** 從綠界導回後，瀏覽器對這筆預約明細發出的請求 */
+  paymentResultRequests?: { started: number, finished: number, failed: number, stop: () => void }
   /** 「同時送出」時每個人的結果 */
   together: { who: string, status: number, code?: string }[] = []
   /** 「禁約到期日沒有改變」要比對的：「被禁約了」那一刻的禁約到期時間 */
@@ -112,6 +118,7 @@ export class World {
   }
 
   async close(): Promise<void> {
+    this.paymentResultRequests?.stop()
     for (const a of this.actors.values()) await a.context.close()
   }
 }

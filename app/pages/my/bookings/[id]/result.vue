@@ -19,8 +19,8 @@ const POLL_MS = 2000
 const MAX_WAIT_MS = 30_000
 const waited = ref(0)
 
-// 這幾種狀態還可能變：繼續問
-const stillWaiting = computed(() => booking.value?.status === 'payment_confirming' || booking.value?.status === 'pending')
+// 這幾種狀態還可能變：繼續問。預約已失效、付款結果還在確認的也是：通知幾秒後補到，畫面要跟著變（11/29）
+const stillWaiting = computed(() => booking.value?.status === 'payment_confirming' || booking.value?.status === 'pending' || !!booking.value?.late_payment_checking)
 const timedOut = computed(() => waited.value >= MAX_WAIT_MS)
 
 const { pause } = useIntervalFn(async () => {
@@ -37,6 +37,8 @@ const view = computed(() => {
   if (b.status === 'payment_confirming') return timedOut.value ? 'late' : 'wait'
   // 待付款：剛從綠界回來的頭幾秒可能只是通知還沒到，先等一下；等不到就是沒付成功
   if (b.status === 'pending') return waited.value < 6000 ? 'wait' : 'unpaid'
+  // 預約先失效、才付完被導回：時段已經釋放，不能用「時段會幫你保留」的等待畫面（11/29 AI 討論）
+  if (b.late_payment_checking) return 'late_check'
   return 'closed' // 已失效、已取消
 })
 
@@ -73,6 +75,17 @@ const summary = computed(() => {
         <template v-else-if="view === 'refund'">
           <h1 class="text-[28px] font-black">已收到付款，但預約沒有成立</h1>
           <p class="mt-2 text-muted-foreground">{{ lateReasonText(booking.late_reason) }}。這筆款項會全額退還，請到預約明細填寫退款帳戶。</p>
+        </template>
+        <template v-else-if="view === 'late_check'">
+          <h1 class="text-[28px] font-black">付款結果確認中</h1>
+          <p class="mt-2 text-muted-foreground">
+            預約已逾時，時段已釋放。我們正在向綠界確認付款結果，請稍後到預約明細查看。若確認已付款，且場次尚未開始、時段仍空著也沒有暫停開放，預約會成立。若已付款但預約未成立，請到預約明細填寫退款帳戶，我們會全額退款。
+          </p>
+          <!-- 30 秒內自動更新；之後收掉進度條，說明留著 -->
+          <template v-if="!timedOut">
+            <div class="mx-auto mt-5 h-1.5 w-48 overflow-hidden rounded-full bg-muted" aria-hidden="true"><i class="wait-bar block h-full w-1/3 rounded-full bg-primary" /></div>
+            <p class="mt-3 text-sm text-muted-foreground">畫面會自動更新，最多等 30 秒。</p>
+          </template>
         </template>
         <template v-else-if="view === 'unpaid'">
           <h1 class="text-[28px] font-black">付款沒有完成</h1>
