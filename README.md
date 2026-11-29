@@ -36,7 +36,7 @@ pnpm dev               # http://localhost:3000
 - **登入與通知：** LINE Login、LINE Messaging API
 - **付款：** 綠界金流
 - **部署：** Vercel（後端在東京）
-- **測試：** Vitest（單元測試）、Playwright＋playwright-bdd（BDD 情境）
+- **測試：** Vitest（單元測試，157 條）、Playwright＋playwright-bdd（BDD 情境，390 個測試）
 
 ## 文件
 
