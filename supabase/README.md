@@ -18,7 +18,7 @@
 | `20261127000010_scheduled_jobs.sql` | 排程要用的兩支函式：付款確認中查了 3 次都沒付款的收尾（`expire_confirming_booking`，不算未付款次數）；送出預約前先處理自己過期的待付款（`expire_user_bookings`）。PGlite 驗證 30 項 | ✅ 11/28 |
 | `20261128000011_cron_skip_test_accounts.sql` | 每分鐘的逾時釋放（`expire_bookings`）跳過 `test-` 開頭的測試帳號，正式排程才不會打亂在正式資料庫跑的 BDD。PGlite 驗證 7 項 | ✅ 11/29 |
 | `20261129000012_enable_cron_refunds.sql` | 打開正式排程第 1 批：每分鐘查退款（`confirm-refunds`，pg_net 呼叫網站的 `/api/cron/confirm-refunds`，密鑰從 Vault 讀）。前置：Vercel 的 `CRON_SECRET` 和 Vault 的 `cron_secret` 是同一把，你自己設的 | ✅ 11/29，請求回 200 |
-| `20261129000013_enable_cron_expire.sql` | 第 2 批：每分鐘逾時釋放（`expire-bookings`）、每天 UTC 16:00 檢查台灣日期是 1 日就歸零未付款次數（`reset-unpaid`）。只動資料庫 | ✅ 11/29 |
+| `20261129000013_enable_cron_expire.sql` | 第 2 批：每分鐘逾時釋放（`expire-bookings`）、每天 UTC 16:00 檢查台灣日期是 1 日就歸零未付款次數（`reset-unpaid`）。只動資料庫。**更正（11/30）**：檔案開頭的驗證步驟寫「個人資料的未付款次數加 1」，個人資料頁其實沒有顯示次數，要到後台「會員管理」點進那個帳號看（檔案已套用，不改檔，在這裡更正） | ✅ 11/29 |
 | `20261129000014_enable_cron_payments.sql` | 第 3 批：每 5 分鐘查付款（`query-payments`，呼叫 `/api/cron/query-payments`） | ✅ 11/29 |
 
 三批原本打算每批在公開網站驗證過再開下一批（11/28），11/29 第 8 週收尾時決定一起打開：第 1 批的請求已確認回 200，三批都跳過 `test-` 測試帳號，套用前也確認過正式資料庫沒有逾期的待付款，打開時不會一次把別人的預約改成已失效。草稿資料夾 `待套用/` 已刪除。
