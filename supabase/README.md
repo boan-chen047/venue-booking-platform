@@ -16,8 +16,12 @@
 | `20261116000008_cancel_refund_functions.sql` | 取消與退款：取消、填退款帳戶、退款成功與失敗、改確認中、自動重轉的函式；模擬銀行的轉帳紀錄表。11/26 加上：帳號的禁約原因 `ban_reason`、今天取消了幾筆待付款 `pending_cancels_today`、第 5 次取消禁約 3 天、逾時禁約記原因。11/27 改：退款帳號不加密，`refunds.account_no_encrypted`（bytea）改成 `account_no`（text） | ✅ 11/27 套用（你同意後用 `supabase db push`） |
 | `20261127000009_late_payment_on_stale_pending.sql` | 期限過了、排程還沒改成已失效的待付款收到付款時，先照逾時處理，再走「期限過了才付款」的規則（場次已開始、時段被占 → 待退款）。只改 `mark_paid`，從 007 複製再加 4 行（決策紀錄 Q12） | ✅ 11/27 套用（你同意後用 `supabase db push`） |
 | `20261127000010_scheduled_jobs.sql` | 排程要用的兩支函式：付款確認中查了 3 次都沒付款的收尾（`expire_confirming_booking`，不算未付款次數）；送出預約前先處理自己過期的待付款（`expire_user_bookings`）。PGlite 驗證 30 項 | ✅ 11/28 |
-| `20261128000011_cron_skip_test_accounts.sql` | 每分鐘的逾時釋放（`expire_bookings`）跳過 `test-` 開頭的測試帳號，正式排程才不會打亂在正式資料庫跑的 BDD。PGlite 驗證 7 項 | ⬜ 要你同意 |
-| `待套用/第1批_查退款.sql`、`第2批_逾時釋放與歸零.sql`、`第3批_查付款.sql` | 打開正式環境的排程，分三批，每批在公開網站驗證過再開下一批（11/28 決定）。**放在 migrations 外面，`db push` 不會套到**；第 1 批要你先設好排程密鑰（步驟寫在檔頭），第 2 批要先套第 11 支 | ⬜ |
+| `20261128000011_cron_skip_test_accounts.sql` | 每分鐘的逾時釋放（`expire_bookings`）跳過 `test-` 開頭的測試帳號，正式排程才不會打亂在正式資料庫跑的 BDD。PGlite 驗證 7 項 | ✅ 11/29 |
+| `20261129000012_enable_cron_refunds.sql` | 打開正式排程第 1 批：每分鐘查退款（`confirm-refunds`，pg_net 呼叫網站的 `/api/cron/confirm-refunds`，密鑰從 Vault 讀）。前置：Vercel 的 `CRON_SECRET` 和 Vault 的 `cron_secret` 是同一把，你自己設的 | ✅ 11/29，請求回 200 |
+| `20261129000013_enable_cron_expire.sql` | 第 2 批：每分鐘逾時釋放（`expire-bookings`）、每天 UTC 16:00 檢查台灣日期是 1 日就歸零未付款次數（`reset-unpaid`）。只動資料庫 | ✅ 11/29 |
+| `20261129000014_enable_cron_payments.sql` | 第 3 批：每 5 分鐘查付款（`query-payments`，呼叫 `/api/cron/query-payments`） | ✅ 11/29 |
+
+三批原本打算每批在公開網站驗證過再開下一批（11/28），11/29 第 8 週收尾時決定一起打開：第 1 批的請求已確認回 200，三批都跳過 `test-` 測試帳號，套用前也確認過正式資料庫沒有逾期的待付款，打開時不會一次把別人的預約改成已失效。草稿資料夾 `待套用/` 已刪除。
 | `seed.sql` | 範例資料：6 個場地、2 個開發用帳號、3 則公告 | ✅ |
 
 ## 套用到 Supabase
