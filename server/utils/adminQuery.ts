@@ -6,7 +6,8 @@ const DAY_MS = 24 * 3600e3
 
 /** 網址上的 date（YYYY-MM-DD）；沒帶或格式不對就用今天 */
 export function dateParam(value: unknown): string {
-  return typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(Date.parse(value)) ? value : todayTaipei()
+  // 真的存在的日期才收（2026-02-30 這種 Date.parse 會進位成 3 月的不收，isCalendarDate 在 adminActions.ts）
+  return typeof value === 'string' && isCalendarDate(value) ? value : todayTaipei()
 }
 
 /** 網址上的 month（YYYY-MM）；沒帶或格式不對就用這個月 */

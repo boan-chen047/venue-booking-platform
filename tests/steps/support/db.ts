@@ -4,6 +4,9 @@
 //   * 測試帳號一律是 test- 開頭的假 LINE 使用者（真的 LINE 編號是 U 開頭，不會撞到真人）
 //   * 測試場地排序值 900 以上，名稱是情境裡的「A 羽球場」「B 桌球室」
 //   * 每個情境開始前、結束後都把這些資料清掉；跑測試的那幾分鐘，正式網站首頁會看到測試場地
+//   * 例外：情境裡的管理者「王經理」用一個長久保留的測試帳號 TEST（test-TEST，11/30 使用者要求）。
+//     後台動作會寫操作紀錄，操作紀錄刪不掉、又用外鍵連著操作人，帳號也就刪不掉；
+//     所以這個帳號不刪、每次沿用，操作紀錄上的操作人一律是「TEST」，一看就知道是測試留下的
 import { createClient } from '@supabase/supabase-js'
 import type { Database } from '../../../shared/types/database'
 
@@ -19,14 +22,23 @@ export const db = createClient<Database>(process.env.SUPABASE_URL, process.env.S
   auth: { persistSession: false },
 })
 
-/** 情境裡的人。小明、小華、王經理一開始就註冊好了；小美還沒登入過（共同假資料，features/README.md） */
+/**
+ * 情境裡的人。小明、小華、王經理一開始就註冊好了；小美還沒登入過（共同假資料，features/README.md）。
+ * 王經理是長久保留的測試帳號 TEST（persistent：不刪、每次沿用，見檔頭），帳號上的姓名是「TEST」
+ */
 export const PEOPLE = {
   小明: { lineUserId: 'test-xiaoming', phone: '0911000001', role: 'customer', registered: true },
   小華: { lineUserId: 'test-xiaohua', phone: '0911000002', role: 'customer', registered: true },
   小美: { lineUserId: 'test-xiaomei', phone: '', role: 'customer', registered: false },
-  王經理: { lineUserId: 'test-manager', phone: '0911000003', role: 'admin', registered: true },
+  王經理: { lineUserId: 'test-TEST', name: 'TEST', phone: '0911000009', role: 'admin', registered: true, persistent: true },
 } as const
 export type PersonName = keyof typeof PEOPLE
+
+/** 帳號上的 LINE 名稱：長久保留的測試帳號用它自己的（TEST），其他用情境裡的稱呼 */
+export function displayName(who: PersonName): string {
+  const p = PEOPLE[who]
+  return 'name' in p ? p.name : who
+}
 
 export function isPerson(name: string): name is PersonName {
   return name in PEOPLE
@@ -47,7 +59,7 @@ function check<T>(r: { data: T, error: { message: string } | null }, what: strin
 
 /** 清掉所有測試資料。順序照外鍵：模擬銀行的轉帳、退款、通知 → 付款 → 預約（時段跟著刪）→ 暫停開放 → 帳號、場地 */
 export async function cleanTestData(): Promise<void> {
-  const users = check(await db.from('users').select('id').like('line_user_id', 'test-%'), '查測試帳號')
+  const users = check(await db.from('users').select('id, line_user_id').like('line_user_id', 'test-%'), '查測試帳號')
   const venues = check(await db.from('venues').select('id').gte('sort_order', TEST_SORT_ORDER).in('name', Object.keys(VENUES)), '查測試場地')
   const userIds = users.map(u => u.id)
   const venueIds = venues.map(v => v.id)
@@ -72,7 +84,10 @@ export async function cleanTestData(): Promise<void> {
     check(await db.from('booking_slots').delete().in('venue_id', venueIds), '刪時段')
     check(await db.from('venue_closures').delete().in('venue_id', venueIds), '刪暫停開放')
   }
-  if (userIds.length) check(await db.from('users').delete().in('id', userIds), '刪測試帳號')
+  // 長久保留的測試帳號（TEST）不刪：它的預約、付款上面已經清掉了
+  const keep = new Set<string>(Object.values(PEOPLE).filter(p => 'persistent' in p && p.persistent).map(p => p.lineUserId))
+  const removable = users.filter(u => !keep.has(u.line_user_id)).map(u => u.id)
+  if (removable.length) check(await db.from('users').delete().in('id', removable), '刪測試帳號')
   if (venueIds.length) check(await db.from('venues').delete().in('id', venueIds), '刪測試場地')
 }
 
@@ -84,16 +99,29 @@ export async function seedTestData(): Promise<{ venues: Map<string, number>, use
     Object.entries(VENUES).map(([name, v]) => ({ name, ...v, price_per_hour: 300, open_hour: 9, close_hour: 21 })),
   ).select('id, name'), '建測試場地')
 
+  // 每次新建的測試帳號；長久保留的（TEST）沒有就建、有就沿用（狀態還原成管理者、沒停權、沒禁約）
+  const fresh = Object.entries(PEOPLE).filter(([, p]) => p.registered && !('persistent' in p && p.persistent))
   const userRows = check(await db.from('users').insert(
-    Object.entries(PEOPLE).filter(([, p]) => p.registered).map(([name, p]) => ({
+    fresh.map(([name, p]) => ({
       line_user_id: p.lineUserId, line_display_name: name, name, phone: p.phone, role: p.role,
       privacy_agreed_at: new Date().toISOString(),
     })),
-  ).select('id, name'), '建測試帳號')
+  ).select('id, line_user_id'), '建測試帳號')
+  const kept = Object.entries(PEOPLE).filter(([, p]) => 'persistent' in p && p.persistent)
+  const keptRows = check(await db.from('users').upsert(
+    kept.map(([, p]) => ({
+      line_user_id: p.lineUserId, line_display_name: 'name' in p ? p.name : p.lineUserId, name: 'name' in p ? p.name : p.lineUserId,
+      phone: p.phone, role: p.role, privacy_agreed_at: new Date().toISOString(),
+      suspended_at: null, suspend_reason: null, banned_until: null, ban_reason: null, unpaid_count: 0, unpaid_month: null,
+    })),
+    { onConflict: 'line_user_id' },
+  ).select('id, line_user_id'), '準備長久保留的測試帳號')
 
+  // 用情境裡的稱呼（小明、王經理）對應帳號編號；王經理的帳號姓名是 TEST，所以用 LINE 編號對
+  const byLine = new Map([...userRows, ...keptRows].map(u => [u.line_user_id, u.id]))
   return {
     venues: new Map(venueRows.map(v => [v.name, v.id])),
-    users: new Map(userRows.map(u => [u.name!, u.id])),
+    users: new Map(Object.entries(PEOPLE).filter(([, p]) => byLine.has(p.lineUserId)).map(([name, p]) => [name, byLine.get(p.lineUserId)!])),
   }
 }
 

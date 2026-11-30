@@ -2,7 +2,7 @@
 // 情境裡有誰、各自開著哪個瀏覽器、送出了哪些預約、最後一次操作的結果。
 import { test as base, createBdd } from 'playwright-bdd'
 import type { APIResponse, Browser, BrowserContext, BrowserContextOptions, Page, TestInfo } from '@playwright/test'
-import { PEOPLE, cleanTestData, isPerson, seedTestData, type PersonName } from './support/db'
+import { PEOPLE, cleanTestData, displayName, isPerson, seedTestData, type PersonName } from './support/db'
 import { ECPAY_ORIGIN } from './support/ecpay'
 
 /** 情境裡的一個人：自己的瀏覽器（Cookie 分開，所以小明和小華的登入互不影響） */
@@ -102,7 +102,7 @@ export class World {
   /** 用開發用的登入入口登入（只跳過 LINE 的畫面，之後跟真的登入一樣，見 server/api/auth/dev-login.get.ts） */
   async login(name: string, redirect = '/'): Promise<void> {
     const a = await this.actor(name)
-    const r = await a.context.request.get(`/api/auth/dev-login?line_user_id=${PEOPLE[a.name].lineUserId}&name=${encodeURIComponent(a.name)}&redirect=${encodeURIComponent(redirect)}`, { maxRedirects: 0 })
+    const r = await a.context.request.get(`/api/auth/dev-login?line_user_id=${PEOPLE[a.name].lineUserId}&name=${encodeURIComponent(displayName(a.name))}&redirect=${encodeURIComponent(redirect)}`, { maxRedirects: 0 })
     if (r.status() !== 302) throw new Error(`${name}登入失敗：${r.status()}`)
   }
 

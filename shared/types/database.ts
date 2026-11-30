@@ -786,6 +786,17 @@ export type Database = {
         Args: { p_payment_id: number; p_query_count: number }
         Returns: Json
       }
+      // 017（11/30）後台：場地設定、暫停開放、操作紀錄（回傳 { ok, ... }，見 migration 註解）
+      admin_create_venue: {
+        Args: { p_admin_id: number; p_name: string; p_type: string; p_capacity: number; p_price_per_hour?: number; p_open_hour?: number; p_close_hour?: number; p_equipment?: string; p_notes?: string }
+        Returns: Json
+      }
+      admin_update_venue: { Args: { p_admin_id: number; p_venue_id: number; p_changes: Json }; Returns: Json }
+      admin_create_closure: {
+        Args: { p_admin_id: number; p_venue_id: number; p_date: string; p_start_hour: number; p_end_hour: number; p_reason: string }
+        Returns: Json
+      }
+      admin_cancel_closure: { Args: { p_admin_id: number; p_closure_id: number }; Returns: Json }
       mark_paid: {
         Args: {
           p_amount: number

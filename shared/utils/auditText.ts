@@ -1,0 +1,53 @@
+// 操作紀錄（E3）的中文：操作類型代碼 → 中文、修改前後的欄位 → 「價格 300 → 350」這種一行一行的說明。
+// 後端存代碼、前端只在這裡換中文（跟 StatusChip 同一個做法），改說法不用動資料庫。
+import { formatHour } from './slot'
+
+/** 操作類型代碼 → 中文（E3 情境的「操作類型」欄）；順序就是類型選單的順序 */
+export const AUDIT_ACTIONS: Record<string, string> = {
+  'venue.create': '新增場地',
+  'venue.update_info': '修改場地資訊',
+  'venue.update_price': '調整價格',
+  'venue.update_hours': '調整開放時間',
+  'venue.deactivate': '停用場地',
+  'venue.activate': '啟用場地',
+  'closure.create': '暫停開放',
+  'closure.cancel': '取消暫停開放',
+}
+
+export function auditActionText(action: string): string {
+  return AUDIT_ACTIONS[action] ?? action
+}
+
+/** 欄位代碼 → 中文 */
+const FIELD: Record<string, string> = {
+  name: '名稱', type: '類型', capacity: '可容納人數', equipment: '設備', notes: '注意事項',
+  price_per_hour: '價格（每小時）', open_hour: '開門', close_hour: '關門', is_active: '狀態',
+  venue_name: '場地', date: '日期', start_hour: '開始', end_hour: '結束', reason: '原因',
+}
+
+/** 不顯示的欄位：內部編號 */
+const HIDDEN = new Set(['venue_id'])
+
+function show(key: string, value: unknown): string {
+  if (value === null || value === undefined || value === '') return '（空）'
+  if (key === 'open_hour' || key === 'close_hour' || key === 'start_hour' || key === 'end_hour') return formatHour(Number(value))
+  if (key === 'price_per_hour') return `$${value}`
+  if (key === 'capacity') return `${value} 人`
+  if (key === 'is_active') return value ? '啟用' : '停用'
+  return String(value)
+}
+
+/**
+ * 修改前後 → 一行一行的說明：
+ *   修改：「價格（每小時） $300 → $350」
+ *   新增（修改前是空的）：「名稱 C 籃球場」
+ *   刪除（修改後是空的）：「原因 地板保養」
+ */
+export function auditChanges(before: Record<string, unknown> | null, after: Record<string, unknown> | null): string[] {
+  const keys = [...new Set([...Object.keys(before ?? {}), ...Object.keys(after ?? {})])].filter(k => !HIDDEN.has(k))
+  return keys.map((k) => {
+    const label = FIELD[k] ?? k
+    if (before && after) return `${label} ${show(k, before[k])} → ${show(k, after[k])}`
+    return `${label} ${show(k, (after ?? before)![k])}`
+  })
+}

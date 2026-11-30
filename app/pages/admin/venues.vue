@@ -1,47 +1,248 @@
 <script setup lang="ts">
 // 後台・場地設定（設計稿 docs/設計稿/後台_場地設定.html、功能清單 D1）。
-// 左邊是所有場地（含停用的），點一個在右邊看它的設定和之後的暫停開放。
-// 這一版只能看：新增、修改、啟用停用、上傳照片、暫停開放的後端都還沒做，所以欄位是唯讀的、按鈕不能按。
-import type { AdminVenues } from '#shared/types/admin'
-import { formatHour, formatSlotDate } from '#shared/utils/slot'
+// 左邊是所有場地（含停用的），點一個在右邊改它的設定、停用或重新啟用、設定暫停開放。
+// 11/30 起可以修改（migration 017）：每個動作在資料庫同一個交易裡檢查、寫入、記操作紀錄（E3）。
+// 停用、縮短開放時間、暫停開放遇到已經有人訂的時段會被擋下，列出這些預約（D1-Q1、Q3）。
+// 照片的上傳、刪除、調順序要先建 Supabase Storage，下一批做。
+// 看哪一個場地記在網址上（?id=3）；沒帶就看第一個
+import type { AdminBookingConflict, AdminVenues } from '#shared/types/admin'
+import { formatHour, formatSlotDate, todayTaipei } from '#shared/utils/slot'
 
 definePageMeta({ layout: 'admin', middleware: 'admin' })
 useHead({ title: '場地設定｜後台' })
 
-const { data } = await useFetch<AdminVenues>('/api/admin/venues')
+const { data, refresh } = await useFetch<AdminVenues>('/api/admin/venues')
 
 const route = useRoute()
-// 看哪一個場地記在網址上（?id=3）；沒帶就看第一個
 const current = computed(() => {
   const venues = data.value?.venues ?? []
   return venues.find(v => String(v.id) === route.query.id) ?? venues[0] ?? null
 })
 const closures = computed(() => (data.value?.closures ?? []).filter(c => c.venue_id === current.value?.id))
 
-/** 設備在資料庫是一段文字，用頓號、逗號或換行分開 */
-const equipment = computed(() => (current.value?.equipment ?? '').split(/[、,，\n]/).map(s => s.trim()).filter(Boolean))
+/** 0～24 點的選項；開門可以選 0～23、關門 1～24 */
+const HOURS = Array.from({ length: 25 }, (_, h) => h)
 
-const fields = computed(() => {
+// ── 錯誤訊息 ──
+const STATUS_TEXT: Record<AdminBookingConflict['status'], string> = { pending: '保留中', payment_confirming: '付款確認中', paid: '已付款', cancelling: '取消中' }
+const FIELD_TEXT: Record<string, string> = {
+  name: '請填場地名稱（50 字以內）。', type: '請填場地類型（30 字以內）。', capacity: '可容納人數要是 1～999 的整數。', price_per_hour: '價格要是 1～100,000 的整數。',
+  hours: '開放時間不對：開門要早於關門；暫停開放要在場地的開放時間內。', reason: '請填暫停開放的原因。', date: '請選日期。',
+  past: '開始時間已經過了，不能設定暫停開放（已經開始的時段顧客本來就訂不到）。', is_active: '狀態不對。', body: '沒有要修改的欄位。',
+}
+type ApiError = { data?: { data?: { code?: string, field?: string, conflicts?: AdminBookingConflict[] } } }
+function explain(e: unknown, conflictLead: string): { text: string, conflicts: AdminBookingConflict[] } {
+  const d = (e as ApiError).data?.data
+  switch (d?.code) {
+    case 'BOOKING_CONFLICT': return { text: conflictLead, conflicts: d.conflicts ?? [] }
+    case 'VALIDATION_FAILED': return { text: FIELD_TEXT[d.field ?? ''] ?? '欄位格式不對，請檢查後再送出。', conflicts: [] }
+    case 'CLOSURE_OVERLAP': return { text: '這段時間已經有暫停開放了，不能重疊。', conflicts: [] }
+    case 'CLOSURE_STARTED': return { text: '已經開始的暫停開放不能取消。', conflicts: [] }
+    case 'SLOT_BUSY': return { text: '這段時間剛好有人在預約，請稍等一下再試一次。', conflicts: [] }
+    case 'NOT_FOUND': return { text: '找不到這筆資料，可能已經被別人改掉了，請重新整理。', conflicts: [] }
+    case 'FORBIDDEN': return { text: '只有管理者可以操作。', conflicts: [] }
+    default: return { text: '儲存失敗，請稍後再試一次。', conflicts: [] }
+  }
+}
+function conflictText(c: AdminBookingConflict): string {
+  const hold = c.status === 'pending' && c.hold_expires_at
+    ? `，保留到 ${new Date(c.hold_expires_at).toLocaleTimeString('zh-TW', { timeZone: 'Asia/Taipei', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })}`
+    : ''
+  return `${c.customer} ${c.venue_name} ${formatSlotDate(c.date)} ${formatHour(c.start_hour)}–${formatHour(c.start_hour + c.hours)}（${STATUS_TEXT[c.status]}${hold}）`
+}
+
+// ── 修改場地 ──
+const form = reactive({ name: '', type: '', price_per_hour: '', capacity: '', open_hour: 9, close_hour: 21, equipment: '', notes: '' })
+function resetForm() {
   const v = current.value
-  return v
-    ? [
-        { label: '名稱', value: v.name },
-        { label: '類型', value: v.type },
-        { label: '價格（每小時）', value: money(v.price_per_hour) },
-        { label: '可容納人數', value: `${v.capacity} 人` },
-        { label: '開放時間', value: `${formatHour(v.open_hour)}–${formatHour(v.close_hour)}` },
-      ]
-    : []
+  if (!v) return
+  Object.assign(form, {
+    name: v.name, type: v.type, price_per_hour: String(v.price_per_hour), capacity: String(v.capacity),
+    open_hour: v.open_hour, close_hour: v.close_hour, equipment: v.equipment, notes: v.notes,
+  })
+}
+// 只在換場地時重設：同一個場地存檔後重新讀資料，不要洗掉另一個表單正在填的內容（存檔成功時自己重設）
+watch(() => current.value?.id, resetForm, { immediate: true })
+function revert() {
+  resetForm()
+  message.value = null
+}
+
+const saving = ref(false)
+const message = ref<{ tone: 'info' | 'error', text: string, conflicts: AdminBookingConflict[] } | null>(null)
+watch(() => current.value?.id, () => { message.value = null })
+
+/**
+ * 只送改了的欄位（PATCH）。數字欄位送填的文字（去掉前後空白），由後端檢查：
+ * 在這裡先 Number() 的話，填錯的「abc」會變成 NaN、送出去變 null，被當成沒改（第 1 輪審查）
+ */
+const changes = computed(() => {
+  const v = current.value
+  if (!v) return {}
+  const next: Record<string, unknown> = {}
+  if (form.name.trim() !== v.name) next.name = form.name.trim()
+  if (form.type.trim() !== v.type) next.type = form.type.trim()
+  if (form.price_per_hour.trim() !== String(v.price_per_hour)) next.price_per_hour = form.price_per_hour.trim()
+  if (form.capacity.trim() !== String(v.capacity)) next.capacity = form.capacity.trim()
+  if (form.open_hour !== v.open_hour) next.open_hour = form.open_hour
+  if (form.close_hour !== v.close_hour) next.close_hour = form.close_hour
+  if (form.equipment !== v.equipment) next.equipment = form.equipment
+  if (form.notes !== v.notes) next.notes = form.notes
+  return next
 })
+const dirty = computed(() => Object.keys(changes.value).length > 0)
+
+async function patch(body: Record<string, unknown>, done: string, conflictLead: string) {
+  if (!current.value) return
+  // 送出時是哪個場地：完成前管理者可能已經切到別的場地、開始填了，那時不要重設表單、也不顯示提示（第 2 輪審查）
+  const venueId = current.value.id
+  saving.value = true
+  message.value = null
+  try {
+    await $fetch(`/api/admin/venues/${venueId}`, { method: 'PATCH', body })
+    await refresh()
+    if (current.value?.id === venueId) {
+      resetForm()
+      message.value = { tone: 'info', text: done, conflicts: [] }
+    }
+  }
+  catch (e) {
+    if (current.value?.id === venueId) message.value = { tone: 'error', ...explain(e, conflictLead) }
+  }
+  finally {
+    saving.value = false
+  }
+}
+const save = () => patch(changes.value, '已儲存。', '有預約落在新的開放時間外，不能修改。請先處理這些預約：')
+const toggleActive = () => current.value && patch(
+  { is_active: !current.value.is_active },
+  current.value.is_active ? '已停用，首頁看不到這個場地了。' : '已重新啟用，首頁又看得到這個場地了。',
+  '還有預約，不能停用。請先處理這些預約：',
+)
+
+// ── 新增場地 ──
+const creating = ref(false)
+const createForm = reactive({ name: '', type: '', capacity: '', price_per_hour: '', open_hour: 9, close_hour: 21 })
+const createMessage = ref<string | null>(null)
+const createBusy = ref(false)
+async function createVenue() {
+  // 送出期間不能再按，不然連按兩次會建兩個場地（第 1 輪審查）
+  if (createBusy.value) return
+  createBusy.value = true
+  createMessage.value = null
+  try {
+    const r = await $fetch<{ id: number }>('/api/admin/venues', {
+      method: 'POST',
+      body: {
+        name: createForm.name.trim(), type: createForm.type.trim(), capacity: createForm.capacity.trim() || undefined,
+        // 沒填價格用預設每小時 300（D1 規則 1）；有填就照填的送，填錯由後端擋
+        price_per_hour: createForm.price_per_hour.trim() || undefined,
+        open_hour: createForm.open_hour, close_hour: createForm.close_hour,
+      },
+    })
+    await refresh()
+    creating.value = false
+    Object.assign(createForm, { name: '', type: '', capacity: '', price_per_hour: '', open_hour: 9, close_hour: 21 })
+    await navigateTo({ query: { id: r.id } })
+  }
+  catch (e) {
+    createMessage.value = explain(e, '').text
+  }
+  finally {
+    createBusy.value = false
+  }
+}
+
+// ── 暫停開放 ──
+const closureForm = reactive({ date: '', start_hour: 9, end_hour: 21, reason: '' })
+watch(() => current.value?.id, () => {
+  const v = current.value
+  if (v) Object.assign(closureForm, { start_hour: v.open_hour, end_hour: v.close_hour })
+}, { immediate: true })
+// 同一個場地改了開放時間：暫停開放的開始、結束超出新範圍就夾回來，不然下拉選單會變空白
+watch(() => [current.value?.open_hour, current.value?.close_hour], () => {
+  const v = current.value
+  if (!v) return
+  closureForm.start_hour = Math.min(Math.max(closureForm.start_hour, v.open_hour), v.close_hour - 1)
+  closureForm.end_hour = Math.min(Math.max(closureForm.end_hour, closureForm.start_hour + 1), v.close_hour)
+})
+const closureMessage = ref<{ tone: 'info' | 'error', text: string, conflicts: AdminBookingConflict[] } | null>(null)
+watch(() => current.value?.id, () => { closureMessage.value = null })
+const closureSaving = ref(false)
+async function addClosure() {
+  if (!current.value || closureSaving.value) return
+  closureSaving.value = true
+  closureMessage.value = null
+  try {
+    await $fetch(`/api/admin/venues/${current.value.id}/closures`, {
+      method: 'POST',
+      body: { date: closureForm.date, start_hour: closureForm.start_hour, end_hour: closureForm.end_hour, reason: closureForm.reason.trim() },
+    })
+    await refresh()
+    closureForm.reason = ''
+    closureMessage.value = { tone: 'info', text: '已設定暫停開放。', conflicts: [] }
+  }
+  catch (e) {
+    closureMessage.value = { tone: 'error', ...explain(e, '這段時間已經有人訂了，不能暫停開放。請先處理這些預約：') }
+  }
+  finally {
+    closureSaving.value = false
+  }
+}
+
+/** 還沒開始的才能取消（Q5）；畫面上的判斷只決定要不要放按鈕，後端會再檢查一次 */
+// 頁面開著跨過開始時間，「取消」按鈕要跟著消失：每 30 秒更新一次現在時間
+const now = ref(Date.now())
+let timer: ReturnType<typeof setInterval> | undefined
+onMounted(() => {
+  now.value = Date.now()
+  timer = setInterval(() => { now.value = Date.now() }, 30e3)
+})
+onBeforeUnmount(() => clearInterval(timer))
+const notStarted = (c: { date: string, start_hour: number }) => Date.parse(`${c.date}T${String(c.start_hour).padStart(2, '0')}:00:00+08:00`) > now.value
+const cancelling = ref<number | null>(null)
+async function cancelClosure(id: number) {
+  if (cancelling.value !== null) return
+  cancelling.value = id
+  closureMessage.value = null
+  try {
+    await $fetch(`/api/admin/closures/${id}`, { method: 'DELETE' })
+    await refresh()
+    closureMessage.value = { tone: 'info', text: '已取消暫停開放，時段重新開放了。', conflicts: [] }
+  }
+  catch (e) {
+    closureMessage.value = { tone: 'error', ...explain(e, '') }
+  }
+  finally {
+    cancelling.value = null
+  }
+}
 </script>
 
 <template>
   <div>
     <PageHead title="場地設定" description="場地的價格、開放時間、資訊，和暫停開放的時段。">
-      <ActionButton kind="primary" class="w-[132px]" disabled>＋ 新增場地</ActionButton>
+      <ActionButton kind="primary" class="w-[132px]" @click="creating = !creating">{{ creating ? '取消新增' : '＋ 新增場地' }}</ActionButton>
     </PageHead>
 
-    <ComingSoon class="mb-5">現在可以查看所有場地的設定；新增、修改、啟用停用、上傳照片和暫停開放還在製作中。</ComingSoon>
+    <AppPanel v-if="creating" title="新增場地" class="mb-5">
+      <form class="grid gap-4" @submit.prevent="createVenue">
+        <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          <FormField label="名稱" for="new-name"><TextInput id="new-name" v-model="createForm.name" /></FormField>
+          <FormField label="類型" for="new-type" hint="例如：羽球場、桌球室"><TextInput id="new-type" v-model="createForm.type" /></FormField>
+          <FormField label="可容納人數" for="new-cap"><TextInput id="new-cap" v-model="createForm.capacity" inputmode="numeric" /></FormField>
+          <FormField label="價格（每小時）" for="new-price" hint="沒填用預設 $300"><TextInput id="new-price" v-model="createForm.price_per_hour" inputmode="numeric" /></FormField>
+          <FormField label="開門" for="new-open">
+            <select id="new-open" v-model.number="createForm.open_hour" class="tool-input h-12"><option v-for="h in HOURS.slice(0, 24)" :key="h" :value="h">{{ formatHour(h) }}</option></select>
+          </FormField>
+          <FormField label="關門" for="new-close">
+            <select id="new-close" v-model.number="createForm.close_hour" class="tool-input h-12"><option v-for="h in HOURS.slice(1)" :key="h" :value="h">{{ formatHour(h) }}</option></select>
+          </FormField>
+        </div>
+        <NoticeBox v-if="createMessage" tone="error">{{ createMessage }}</NoticeBox>
+        <div class="flex justify-end"><ActionButton kind="primary" type="submit" class="w-[132px]" :disabled="createBusy">新增</ActionButton></div>
+      </form>
+    </AppPanel>
 
     <div v-if="data" class="grid items-start gap-6 lg:grid-cols-[340px_1fr]">
       <AppPanel>
@@ -67,54 +268,94 @@ const fields = computed(() => {
       <div v-if="current" class="grid gap-5">
         <AppPanel :title="current.name">
           <template #actions>
-            <span :class="['rounded-full px-3 py-1 text-sm font-bold', current.is_active ? 'bg-free-bg text-free-fg' : 'bg-off-bg text-off-fg']">{{ current.is_active ? '啟用中' : '已停用' }}</span>
+            <ActionButton :kind="current.is_active ? 'danger' : 'primary'" size="sm" class="w-[112px]" :disabled="saving" @click="toggleActive">
+              {{ current.is_active ? '停用場地' : '重新啟用' }}
+            </ActionButton>
           </template>
 
-          <div class="grid gap-4">
-            <dl class="grid gap-4 sm:grid-cols-2">
-              <div v-for="f in fields" :key="f.label">
-                <dt class="text-sm font-bold text-muted-foreground">{{ f.label }}</dt>
-                <dd class="mt-0.5 text-lg font-black">{{ f.value }}</dd>
-              </div>
-            </dl>
+          <form class="grid gap-4" @submit.prevent="save">
+            <div class="grid gap-4 sm:grid-cols-2">
+              <FormField label="名稱" for="v-name"><TextInput id="v-name" v-model="form.name" /></FormField>
+              <FormField label="類型" for="v-type"><TextInput id="v-type" v-model="form.type" /></FormField>
+              <FormField label="價格（每小時）" for="v-price" hint="只影響之後送出的預約"><TextInput id="v-price" v-model="form.price_per_hour" inputmode="numeric" /></FormField>
+              <FormField label="可容納人數" for="v-cap"><TextInput id="v-cap" v-model="form.capacity" inputmode="numeric" /></FormField>
+              <FormField label="開門" for="v-open">
+                <select id="v-open" v-model.number="form.open_hour" class="tool-input h-12"><option v-for="h in HOURS.slice(0, 24)" :key="h" :value="h">{{ formatHour(h) }}</option></select>
+              </FormField>
+              <FormField label="關門" for="v-close">
+                <select id="v-close" v-model.number="form.close_hour" class="tool-input h-12"><option v-for="h in HOURS.slice(1)" :key="h" :value="h">{{ formatHour(h) }}</option></select>
+              </FormField>
+            </div>
+            <FormField label="設備" for="v-equip" hint="一行一項，例如：冷氣、燈光、球拍租借">
+              <textarea id="v-equip" v-model="form.equipment" rows="3" class="tool-input min-h-24 py-2.5" />
+            </FormField>
+            <FormField label="注意事項" for="v-notes" hint="一行一項">
+              <textarea id="v-notes" v-model="form.notes" rows="3" class="tool-input min-h-24 py-2.5" />
+            </FormField>
 
-            <div>
-              <p class="text-sm font-bold text-muted-foreground">設備</p>
-              <ul v-if="equipment.length" class="mt-1.5 flex flex-wrap gap-2">
-                <li v-for="e in equipment" :key="e" class="inline-flex h-[34px] items-center rounded-full border border-border bg-card px-3 text-sm font-bold">{{ e }}</li>
+            <NoticeBox v-if="message" :tone="message.tone">
+              {{ message.text }}
+              <ul v-if="message.conflicts.length" class="mt-1.5 list-disc pl-5">
+                <li v-for="c in message.conflicts" :key="c.booking_id">{{ conflictText(c) }}</li>
               </ul>
-              <p v-else class="mt-0.5 text-muted-foreground">沒有填</p>
+            </NoticeBox>
+            <div class="flex justify-end gap-2.5">
+              <ActionButton kind="ghost" class="w-[112px]" :disabled="!dirty || saving" @click="revert">復原</ActionButton>
+              <ActionButton kind="primary" type="submit" class="w-[112px]" :disabled="!dirty || saving">儲存</ActionButton>
             </div>
+          </form>
 
-            <div>
-              <p class="text-sm font-bold text-muted-foreground">照片（最多 5 張）</p>
-              <ul v-if="current.photo_urls.length" class="mt-1.5 grid grid-cols-3 gap-2.5 md:grid-cols-5">
-                <li v-for="(url, i) in current.photo_urls" :key="url" class="relative aspect-[4/3] overflow-hidden rounded-md">
-                  <img :src="url" :alt="`${current.name}照片 ${i + 1}`" class="size-full object-cover" loading="lazy">
-                  <span v-if="i === 0" class="absolute top-1.5 left-1.5 rounded-[5px] bg-black/40 px-1.5 text-[11.5px] font-bold text-white">卡片照片</span>
-                </li>
-              </ul>
-              <p v-else class="mt-0.5 text-muted-foreground">還沒有照片，首頁卡片顯示預設的圖。</p>
-            </div>
-
-            <div>
-              <p class="text-sm font-bold text-muted-foreground">注意事項</p>
-              <p class="mt-0.5 whitespace-pre-line">{{ current.notes || '沒有填' }}</p>
-            </div>
+          <div class="mt-5 grid gap-2 border-t border-border pt-5">
+            <p class="text-sm font-bold text-muted-foreground">照片（最多 5 張）</p>
+            <ul v-if="current.photo_urls.length" class="grid grid-cols-3 gap-2.5 md:grid-cols-5">
+              <li v-for="(url, i) in current.photo_urls" :key="url" class="relative aspect-[4/3] overflow-hidden rounded-md">
+                <img :src="url" :alt="`${current.name}照片 ${i + 1}`" class="size-full object-cover" loading="lazy">
+                <span v-if="i === 0" class="absolute top-1.5 left-1.5 rounded-[5px] bg-black/40 px-1.5 text-[11.5px] font-bold text-white">卡片照片</span>
+              </li>
+            </ul>
+            <p v-else class="text-muted-foreground">還沒有照片，首頁卡片顯示預設的圖。</p>
+            <ComingSoon>上傳、刪除照片和調整順序還在製作中。</ComingSoon>
           </div>
         </AppPanel>
 
         <AppPanel title="暫停開放" body="white" class="[&>div]:p-0">
-          <template #actions><ActionButton kind="ghost" class="w-[132px]" disabled>＋ 新增時段</ActionButton></template>
+          <form class="grid gap-4 border-b border-border p-[22px]" aria-label="新增暫停開放" @submit.prevent="addClosure">
+            <div class="grid gap-4 sm:grid-cols-[1.3fr_1fr_1fr]">
+              <FormField label="日期" for="c-date"><input id="c-date" v-model="closureForm.date" type="date" :min="todayTaipei()" class="tool-input h-12" required></FormField>
+              <FormField label="開始" for="c-start">
+                <select id="c-start" v-model.number="closureForm.start_hour" class="tool-input h-12">
+                  <option v-for="h in HOURS.slice(current.open_hour, current.close_hour)" :key="h" :value="h">{{ formatHour(h) }}</option>
+                </select>
+              </FormField>
+              <FormField label="結束" for="c-end">
+                <select id="c-end" v-model.number="closureForm.end_hour" class="tool-input h-12">
+                  <option v-for="h in HOURS.slice(current.open_hour + 1, current.close_hour + 1)" :key="h" :value="h">{{ formatHour(h) }}</option>
+                </select>
+              </FormField>
+            </div>
+            <FormField label="原因" for="c-reason" hint="必填，只有後台看得到；要告訴顧客請另外發公告">
+              <TextInput id="c-reason" v-model="closureForm.reason" />
+            </FormField>
+            <NoticeBox v-if="closureMessage" :tone="closureMessage.tone">
+              {{ closureMessage.text }}
+              <ul v-if="closureMessage.conflicts.length" class="mt-1.5 list-disc pl-5">
+                <li v-for="c in closureMessage.conflicts" :key="c.booking_id">{{ conflictText(c) }}</li>
+              </ul>
+            </NoticeBox>
+            <div class="flex justify-end"><ActionButton kind="primary" type="submit" class="w-[132px]" :disabled="closureSaving">設定暫停開放</ActionButton></div>
+          </form>
           <p v-if="!closures.length" class="p-[22px] text-muted-foreground">今天以後沒有暫停開放的時段。</p>
           <div v-else class="overflow-x-auto">
             <table class="data-table">
-              <thead><tr><th>日期</th><th>時段</th><th>原因</th></tr></thead>
+              <thead><tr><th>日期</th><th>時段</th><th>原因</th><th /></tr></thead>
               <tbody>
                 <tr v-for="c in closures" :key="c.id">
                   <td>{{ formatSlotDate(c.date) }}</td>
                   <td>{{ c.start_hour <= current.open_hour && c.end_hour >= current.close_hour ? '全天' : `${formatHour(c.start_hour)}–${formatHour(c.end_hour)}` }}</td>
                   <td>{{ c.reason }}</td>
+                  <td class="text-right">
+                    <ActionButton v-if="notStarted(c)" kind="ghost" size="sm" class="w-[88px]" :disabled="cancelling !== null" @click="cancelClosure(c.id)">取消</ActionButton>
+                  </td>
                 </tr>
               </tbody>
             </table>

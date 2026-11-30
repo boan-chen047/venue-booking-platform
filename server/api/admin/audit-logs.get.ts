@@ -1,42 +1,78 @@
-// GET /api/admin/audit-logs?date=&admin_id=&action=：操作紀錄（04 API 表 E3）。只有查詢，沒有修改刪除。
-// 會改資料的後台動作都還沒做，所以現在這張表是空的；先把查詢和畫面接好。
+// GET /api/admin/audit-logs?from=&to=&admin_id=&action=：操作紀錄（04 API 表 E3）。只有查詢，沒有修改刪除。
+// from、to 是台北日期（含頭含尾），沒帶都是今天；篩選直接交給資料庫（原本先抓 1000 筆再篩，舊資料會被截掉）。
 import type { AdminAuditLogs } from '#shared/types/admin'
-import { maskName } from '#shared/utils/mask'
+import { AUDIT_ACTIONS } from '#shared/utils/auditText'
+import { formatHour, formatSlotDate } from '#shared/utils/slot'
+
+/** 一次最多回幾筆；範圍太大時畫面會提示縮小範圍 */
+const LIMIT = 500
 
 export default defineEventHandler(async (event): Promise<AdminAuditLogs> => {
   await requireAdmin(event)
   const query = getQuery(event)
-  const date = dateParam(query.date)
+  let from = dateParam(query.from ?? query.date)
+  let to = dateParam(query.to ?? query.date)
+  if (to < from) [from, to] = [to, from]
   const adminId = Number(query.admin_id)
-  const action = typeof query.action === 'string' ? query.action : ''
-  const { from, to } = dayRange(date)
+  const byAdmin = Number.isSafeInteger(adminId) && adminId > 0
+  const action = typeof query.action === 'string' && Object.hasOwn(AUDIT_ACTIONS, query.action) ? query.action : ''
   const db = useDb()
 
-  const [logs, admins] = await Promise.all([
-    db.from('audit_logs').select('id, created_at, admin_id, action, target_type, target_id')
-      .gte('created_at', from).lt('created_at', to).order('created_at', { ascending: false }).limit(1000),
-    db.from('users').select('id, name').eq('role', 'admin').order('id'),
-  ])
-  if (logs.error) dbError('admin.audit.list', logs.error)
-  if (admins.error) dbError('admin.audit.admins', admins.error)
+  let q = db.from('audit_logs').select('id, created_at, admin_id, action, target_type, target_id, before, after')
+    .gte('created_at', dayRange(from).from).lt('created_at', dayRange(to).to)
+    .order('created_at', { ascending: false }).order('id', { ascending: false }).limit(LIMIT)
+  if (byAdmin) q = q.eq('admin_id', adminId)
+  if (action) q = q.eq('action', action)
+  const { data: logs, error } = await q
+  if (error) dbError('admin.audit.list', error)
 
-  const adminName = new Map((admins.data ?? []).map(a => [a.id, a.name ? maskName(a.name) : `管理者 ${a.id}`]))
-  const all = logs.data ?? []
+  // 操作人的姓名：現在是管理者的，加上這段期間出現過的（可能已經不是管理者）。管理者不遮罩，才分得出是哪一位（02 只遮罩顧客）
+  // 篩選中的操作人：只有他真的有操作紀錄（不限這段期間）才一起查，選單才不會少了已卸任的他；
+  // 隨便帶一個顧客的編號不能拿到完整姓名（後台列表顧客姓名要遮罩，第 2 輪審查）
+  let extra: number[] = []
+  if (byAdmin) {
+    const { data: hit, error: hitError } = await db.from('audit_logs').select('admin_id').eq('admin_id', adminId).limit(1)
+    if (hitError) dbError('admin.audit.admin_hit', hitError)
+    extra = (hit ?? []).map(h => h.admin_id)
+  }
+  const adminIds = [...new Set([...(logs ?? []).map(l => l.admin_id), ...extra])]
+  const { data: people, error: peopleError } = await db.from('users').select('id, name, role')
+    .or(`role.eq.admin${adminIds.length ? `,id.in.(${adminIds.join(',')})` : ''}`).order('id')
+  if (peopleError) dbError('admin.audit.admins', peopleError)
+  const nameOf = new Map((people ?? []).map(p => [p.id, p.name || `管理者 ${p.id}`]))
+
+  // 對象的名稱：場地查目前的名稱；暫停開放用紀錄裡存的場地名稱、日期、時段
+  const venueIds = [...new Set((logs ?? []).filter(l => l.target_type === 'venue' && l.target_id).map(l => l.target_id!))]
+  const venueName = new Map<number, string>()
+  if (venueIds.length) {
+    const { data: venues, error: venueError } = await db.from('venues').select('id, name').in('id', venueIds)
+    if (venueError) dbError('admin.audit.venues', venueError)
+    for (const v of venues ?? []) venueName.set(v.id, v.name)
+  }
+
+  const asObject = (v: unknown) => (v && typeof v === 'object' && !Array.isArray(v) ? v as Record<string, unknown> : null)
+  function target(l: { target_type: string, target_id: number | null, before: unknown, after: unknown }): string {
+    if (l.target_type === 'venue' && l.target_id) return venueName.get(l.target_id) ?? `場地 #${l.target_id}`
+    if (l.target_type === 'closure') {
+      const c = asObject(l.after) ?? asObject(l.before)
+      if (c?.date) return `${c.venue_name ?? ''} ${formatSlotDate(String(c.date))} ${formatHour(Number(c.start_hour))}–${formatHour(Number(c.end_hour))}`.trim()
+    }
+    return l.target_id ? `${l.target_type} #${l.target_id}` : l.target_type
+  }
 
   return {
-    date,
-    items: all
-      .filter(l => !(Number.isInteger(adminId) && adminId > 0) || l.admin_id === adminId)
-      .filter(l => !action || l.action === action)
-      .map(l => ({
-        id: l.id,
-        created_at: new Date(l.created_at).toISOString(),
-        admin: adminName.get(l.admin_id) ?? `管理者 ${l.admin_id}`,
-        action: l.action,
-        target: l.target_id ? `${l.target_type} #${l.target_id}` : l.target_type,
-      })),
-    admins: [...adminName].map(([id, name]) => ({ id, name })),
-    // 類型的選項：這一天出現過的動作
-    actions: [...new Set(all.map(l => l.action))].sort(),
+    from,
+    to,
+    items: (logs ?? []).map(l => ({
+      id: l.id,
+      created_at: new Date(l.created_at).toISOString(),
+      admin: nameOf.get(l.admin_id) ?? `管理者 ${l.admin_id}`,
+      action: l.action,
+      target: target(l),
+      before: asObject(l.before),
+      after: asObject(l.after),
+    })),
+    admins: (people ?? []).map(p => ({ id: p.id, name: nameOf.get(p.id)! })),
+    actions: Object.keys(AUDIT_ACTIONS),
   }
 })

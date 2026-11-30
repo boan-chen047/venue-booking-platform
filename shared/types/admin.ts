@@ -1,4 +1,4 @@
-// 管理後台的 API 格式（04 API 表 D1～D5、E3）。目前只有查詢；新增、修改、停權等動作還沒做。
+// 管理後台的 API 格式（04 API 表 D1～D5、E3）。11/30 起場地設定、暫停開放可以修改（migration 017），其他還只有查詢。
 import type { BookingStatus, RefundStatus } from './status'
 
 /** GET /api/admin/bookings?date=：預約總覽，一天所有場地的時間軸 */
@@ -36,6 +36,45 @@ export interface AdminVenues {
     is_active: boolean
   }[]
   closures: { id: number, venue_id: number, date: string, start_hour: number, end_hour: number, reason: string }[]
+}
+
+/** POST /api/admin/venues 的內容；價格、開放時間沒帶就用預設（每小時 300、09:00～21:00） */
+export interface AdminVenueCreate {
+  name: string
+  type: string
+  capacity: number
+  price_per_hour?: number
+  open_hour?: number
+  close_hour?: number
+  equipment?: string
+  notes?: string
+}
+
+/** PATCH /api/admin/venues/{id} 的內容：只帶要改的欄位 */
+export type AdminVenuePatch = Partial<AdminVenueCreate & { is_active: boolean }>
+
+/** POST /api/admin/venues/{id}/closures 的內容；end_hour 不含（13～15 表示 13:00–15:00） */
+export interface AdminClosureCreate {
+  date: string
+  start_hour: number
+  end_hour: number
+  reason: string
+}
+
+/**
+ * 409 BOOKING_CONFLICT 時，錯誤的 data.conflicts：擋住這個動作的預約（D1-Q1、Q3）。
+ * 待付款的 hold_expires_at 是保留最晚到幾點；其他狀態是 null
+ */
+export interface AdminBookingConflict {
+  booking_id: number
+  /** 遮罩後的顧客姓名 */
+  customer: string
+  venue_name: string
+  date: string
+  start_hour: number
+  hours: number
+  status: Extract<BookingStatus, 'pending' | 'payment_confirming' | 'paid' | 'cancelling'>
+  hold_expires_at: string | null
 }
 
 /**
@@ -149,9 +188,26 @@ export interface AdminReport {
 }
 
 /** GET /api/admin/audit-logs?date=&admin_id=&action= */
+/** GET /api/admin/audit-logs?from=&to=&admin_id=&action=：操作紀錄（E3） */
 export interface AdminAuditLogs {
-  date: string
-  items: { id: number, created_at: string, admin: string, action: string, target: string }[]
+  /** 查詢的日期範圍（含頭含尾，YYYY-MM-DD） */
+  from: string
+  to: string
+  items: {
+    id: number
+    created_at: string
+    /** 操作人的姓名（管理者不遮罩，才分得出是哪一位） */
+    admin: string
+    /** 操作類型代碼（venue.update_price…），畫面用 shared/utils/auditText.ts 換成中文 */
+    action: string
+    /** 對象：場地名稱、暫停開放的「場地 日期 時段」；找不到就是「類型 #編號」 */
+    target: string
+    /** 修改前、修改後的值（新增時修改前是 null、刪除時修改後是 null） */
+    before: Record<string, unknown> | null
+    after: Record<string, unknown> | null
+  }[]
+  /** 操作人選單：有管理者身分的人，和這段期間出現過的操作人 */
   admins: { id: number, name: string }[]
+  /** 類型選單：所有操作類型（不只這段期間出現過的） */
   actions: string[]
 }
