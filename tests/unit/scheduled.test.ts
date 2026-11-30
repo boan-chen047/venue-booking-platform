@@ -42,6 +42,14 @@ describe('isInTimeReturn：導回時間必須早於付款期限', () => {
     expect(isInTimeReturn(deadline, returned)).toBe(false)
   })
 
+  // 015 L252、L286、L369：排程和資料庫用同一個嚴格的導回期限。
+  it('前一秒的最後 1 微秒早於下一整秒', () => {
+    const returned = '2026-11-10T02:01:59.999999Z'
+    const deadline = '2026-11-10T02:02:00Z'
+    expect(isInTimeReturn(returned, deadline)).toBe(true)
+    expect(isInTimeReturn(deadline, returned)).toBe(false)
+  })
+
   it.each([
     '2026-11-10T02:02:00.123456Z',
     '2026-11-10T02:02:00.123456+00:00',
