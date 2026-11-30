@@ -2,9 +2,15 @@
 //
 // 分兩段檢查：
 //   1. 時間規則（30 天內、開場前 15 分鐘、最多 3 小時）在這裡用 shared/utils/slot.ts 檢查，跟前端同一份程式。
-//   2. 會被搶的東西（停權、禁約、待付款筆數、時段）交給資料庫函式 create_booking，在同一個交易裡檢查並寫入。
+//   2. 會被搶的東西（停權、禁約、待付款筆數、時段）和場地的開放時間交給資料庫函式 create_booking，
+//      鎖住場地後在同一個交易裡檢查並寫入（016 起：後台改開放時間時兩邊互相等，不會用到舊的設定）。
 import type { CreateBookingBody, CreateBookingResult } from '#shared/types/venue'
-import { dateOptions, isBookable, maxHours } from '#shared/utils/slot'
+import { MAX_HOURS, dateOptions, isBookable } from '#shared/utils/slot'
+
+// 日期選項用整天（00:00～24:00）算：各場地開放時間不同，這裡只擋「超過 30 天、已過截止」，
+// 開放時間由 create_booking 看場地自己的設定。用預設 09:00～21:00 算的話，晚上 19:45 之後
+// 會把「今天」整天排除，開到 22:00 的場地 21:00 那場就訂不到
+const WHOLE_DAY = { open: 0, close: 24 }
 
 // 資料庫函式丟出的錯誤代碼 → HTTP 狀態碼（04 第三章（一）4 的錯誤代碼表）
 const STATUS_BY_CODE: Record<string, number> = {
@@ -37,7 +43,7 @@ export default defineEventHandler(async (event): Promise<CreateBookingResult> =>
     throw createError({ statusCode: 400, statusMessage: 'VALIDATION_FAILED', data: { code: 'VALIDATION_FAILED' } })
   }
   // 格式對，但不符合時間規則
-  if (!dateOptions().includes(date) || hours < 1 || hours > maxHours(hour) || !isBookable(date, hour)) fail('SLOT_NOT_BOOKABLE')
+  if (!dateOptions(new Date(), WHOLE_DAY).includes(date) || hours < 1 || hours > MAX_HOURS || hour < 0 || hour + hours > 24 || !isBookable(date, hour)) fail('SLOT_NOT_BOOKABLE')
 
   // 先把這個人自己過期的待付款照逾時處理（記未付款次數、到 3 次就禁約），再送出預約（migration 010）。
   // 以時間為準，不等排程：不然沒人再訂那幾個時段的話，次數一直不會記，永遠不會被禁約。

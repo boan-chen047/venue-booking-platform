@@ -14,7 +14,8 @@ const props = withDefaults(defineProps<{
 const emit = defineEmits<{ pick: [hour: number] }>()
 
 type Cell = { hour: number, label: string, kind: 'free' | 'hold' | 'off', price: number }
-const LABEL = { held: '保留中', mine: '你的保留', booked: '已預約', closed: '暫停開放' } as const
+// outside 不會出現在這裡（時段 API 只列場地開放時間內的整點），列出來是讓型別完整
+const LABEL = { held: '保留中', mine: '你的保留', booked: '已預約', closed: '暫停開放', outside: '非開放時段' } as const
 
 const cells = computed<Cell[]>(() => {
   const now = new Date()

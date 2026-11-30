@@ -47,7 +47,7 @@ export function refundFailureText(reason: string | null): string {
 export function lateReasonText(reason: 'cancelled' | 'started' | 'taken' | null): string {
   if (reason === 'cancelled') return '你取消這筆預約之後，才收到綠界的付款通知，所以預約不會恢復'
   if (reason === 'started') return '收到付款時，這個場次已經開始了'
-  return '付款時已經過了期限，這個時段已經被別人訂走或暫停開放'
+  return '付款時已經過了期限，這個時段已經被別人訂走、暫停開放，或場地已停用、調整了開放時間'
 }
 
 /** 「2026/11/13 15:02」台北時間 */

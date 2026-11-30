@@ -13,7 +13,7 @@ const toggleLogin = () => {
     : { state: 'member', id: 1, name: '王小明', phone: '0912345678', role: 'customer', is_line_friend: false, suspended_reason: null, banned_until: null, ban_reason: null }
 }
 
-const slotStatuses: StatusCode[] = ['free', 'held', 'mine', 'booked', 'closed']
+const slotStatuses: StatusCode[] = ['free', 'held', 'mine', 'booked', 'closed', 'outside']
 const bookingStatuses: StatusCode[] = ['pending', 'payment_confirming', 'paid', 'cancelling', 'refund_pending', 'cancelled', 'expired', 'done']
 const refundStatuses: StatusCode[] = ['processing', 'confirming', 'succeeded', 'failed']
 

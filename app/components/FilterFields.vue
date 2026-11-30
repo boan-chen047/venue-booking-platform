@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // 篩選欄位（04 第六章（一））：欄位只寫一次，電腦版直接排一排（layout="row"），
 // 手機、平板放進從下方滑出的面板（layout="sheet"）。改了欄位不會馬上查詢，由頁面決定什麼時候套用。
-import { bookableHours, formatHour, formatSlotDate, maxHours } from '#shared/utils/slot'
+import { DEFAULT_RANGE, bookableHours, formatHour, formatSlotDate, maxHours, type OpenRange } from '#shared/utils/slot'
 
 export interface Filters {
   date: string
@@ -12,21 +12,22 @@ export interface Filters {
   availableOnly: boolean
 }
 
-const props = withDefaults(defineProps<{ types: string[], dates: string[], layout?: 'row' | 'sheet' }>(), { layout: 'row' })
+// ranges：所有啟用場地的開放時間（後端 GET /api/venues 回的），開始時間選單只列至少一個場地有開的整點
+const props = withDefaults(defineProps<{ types: string[], dates: string[], ranges?: OpenRange[], layout?: 'row' | 'sheet' }>(), { layout: 'row', ranges: () => [DEFAULT_RANGE] })
 const model = defineModel<Filters>({ required: true })
 
 // 可容納人數的選項；之後如果要依場地實際人數產生，改成後端回傳
 const CAPACITIES = [0, 4, 10, 20]
 
-const hourOptions = computed(() => bookableHours(model.value.date))
-const hoursOptions = computed(() => Array.from({ length: maxHours(model.value.hour) }, (_, i) => i + 1))
+const hourOptions = computed(() => bookableHours(model.value.date, new Date(), props.ranges))
+const hoursOptions = computed(() => Array.from({ length: maxHours(model.value.hour, props.ranges) }, (_, i) => i + 1))
 
 // 換日期後原本的開始時間可能已經過了；換開始時間後時數可能超過關門時間
 watch(() => model.value.date, () => {
   if (!hourOptions.value.includes(model.value.hour) && hourOptions.value[0] !== undefined) model.value.hour = hourOptions.value[0]
 })
 watch(() => model.value.hour, () => {
-  model.value.hours = Math.min(model.value.hours, maxHours(model.value.hour))
+  model.value.hours = Math.min(model.value.hours, maxHours(model.value.hour, props.ranges))
 })
 
 const id = useId()

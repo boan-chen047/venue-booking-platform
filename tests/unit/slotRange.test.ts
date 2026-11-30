@@ -30,8 +30,21 @@ describe('pickRange 選連續時段', () => {
     expect(pickRange({ start: 15, end: 15 }, 15, free)).toEqual({ range: null, warning: null })
   })
 
-  it('已經選好一段，再點：重新開始', () => {
+  it('已經選好一段，再點這段外面的：重新開始', () => {
     expect(pickRange({ start: 15, end: 16 }, 18, free)).toEqual({ range: { start: 18, end: 18 }, warning: null })
+  })
+
+  // 11/30 使用者回報：選 16～18 再點 17，原本會跳成只剩 17
+  it('已經選好一段，點這段裡面的：縮短到點的那個為止', () => {
+    expect(pickRange({ start: 16, end: 18 }, 17, free)).toEqual({ range: { start: 16, end: 17 }, warning: null })
+  })
+
+  it('已經選好一段，點開頭那個：只留開頭', () => {
+    expect(pickRange({ start: 16, end: 18 }, 16, free)).toEqual({ range: { start: 16, end: 16 }, warning: null })
+  })
+
+  it('已經選好一段，點結尾那個：不變', () => {
+    expect(pickRange({ start: 16, end: 18 }, 18, free)).toEqual({ range: { start: 16, end: 18 }, warning: null })
   })
 
   it('點不能選的時段：不變', () => {

@@ -137,7 +137,8 @@ Then(re(`${P}還不能預約`), async ({ world }, who: string) => {
 Then(re(`${P}不會看到隱私權說明和填資料的畫面`), async ({ world }, who: string) => {
   const page = (await world.actor(who)).page
   await expect(page).toHaveURL(/\/$/)
-  await expect(page.getByRole('banner').getByRole('button', { name: new RegExp(who) })).toBeVisible()
+  // 頁首顯示名字（11/30 起名字不是按鈕，選單直接排在頂端列）
+  await expect(page.getByRole('banner').getByLabel(new RegExp(`已登入：.*${who}`))).toBeVisible()
   await expect(privacy(page)).toHaveCount(0)
 })
 

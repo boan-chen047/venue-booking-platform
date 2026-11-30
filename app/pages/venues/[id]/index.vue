@@ -2,7 +2,7 @@
 // 場地詳細頁（設計稿 docs/設計稿/場地詳細.html、02 場地詳細頁）。
 // 從首頁「預約」進來會帶 date、hour、hours，這裡先選好那個時段；在這頁只選開始時間，連續時段到下一頁選。
 import type { DaySlots, VenueDetail } from '#shared/types/venue'
-import { dateOptions, defaultSlot, formatHour, formatSlotDate, isBookable, todayTaipei } from '#shared/utils/slot'
+import { dateOptions, defaultSlot, formatHour, formatSlotDate, isBookable, todayTaipei, venueRange } from '#shared/utils/slot'
 import { CircleCheck, Info, Images } from '@lucide/vue'
 
 // 手機、平板有固定在底部的預約列，版面會在頁尾底下留空間
@@ -16,9 +16,13 @@ if (error.value || !venue.value) throw createError({ statusCode: 404, statusMess
 useHead({ title: venue.value.name })
 
 const qDate = String(route.query.date ?? '')
-const date = dateOptions().includes(qDate) ? qDate : defaultSlot().date
+// 開放時間用這個場地自己的（各場地可以不同）
+const open = venueRange(venue.value)
+const askDate = dateOptions(new Date(), open).includes(qDate) ? qDate : defaultSlot(new Date(), open).date
+const { data: day } = await useFetch<DaySlots>(`/api/venues/${id}/slots`, { query: { date: askDate } })
+// 後端回的日期可能跟問的不一樣（那天已經沒有能訂的時段）：畫面跟著後端的日期
+const date = day.value?.date ?? askDate
 const today = date === todayTaipei()
-const { data: day } = await useFetch<DaySlots>(`/api/venues/${id}/slots`, { query: { date } })
 
 const free = computed(() => (day.value?.slots ?? []).filter(s => s.status === 'free' && isBookable(date, s.hour)).map(s => s.hour))
 const qHour = Number(route.query.hour)

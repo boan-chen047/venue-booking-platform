@@ -5,6 +5,7 @@
 //   實收淨額  已收款 − 已退款
 //   使用率    已付款時數 ÷（開放時數 − 暫停開放時數），只算啟用中的場地
 import type { AdminReport } from '#shared/types/admin'
+import { overlapHours } from '#shared/utils/slot'
 
 const DAY_MS = 24 * 3600e3
 
@@ -40,7 +41,12 @@ export default defineEventHandler(async (event): Promise<AdminReport> => {
     return map
   }
   const paidHours = hoursBy(bookings.data, b => b.hours)
-  const closedHours = hoursBy(closures.data, c => c.end_hour - c.start_hour)
+  // 暫停開放只扣跟場地目前開放時間重疊的部分（11/30：開放時間可以改了，以前設的暫停可能有一段已經不在開放時間內）
+  const hoursOf = new Map((venues.data ?? []).map(v => [v.id, v]))
+  const closedHours = hoursBy(closures.data, (c) => {
+    const v = hoursOf.get(c.venue_id)
+    return v ? overlapHours(c.start_hour, c.end_hour, v.open_hour, v.close_hour) : 0
+  })
 
   const received = sum(paid.data)
   const refundedTotal = sum(refunded.data)

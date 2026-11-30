@@ -3,7 +3,7 @@
 // 內容都來自 GET /api/venues、GET /api/announcements，後端讀 Supabase。
 import type { Filters } from '~/components/FilterFields.vue'
 import type { VenueQuery } from '#shared/types/venue'
-import { dateOptions, defaultSlot, formatHour, formatSlotDate } from '#shared/utils/slot'
+import { DEFAULT_RANGE, dateOptions, defaultSlot, formatHour, formatSlotDate } from '#shared/utils/slot'
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from '@/components/ui/sheet'
 import { SlidersHorizontal } from '@lucide/vue'
 import { useDocumentVisibility, useIntervalFn } from '@vueuse/core'
@@ -15,10 +15,12 @@ const { data: announcements } = await useFetch('/api/announcements', { default: 
 // 目前套用的條件；一開始都不帶，後端回「下一個還能預約的時段」
 const applied = ref<VenueQuery>({})
 const { data, refresh, error } = await useFetch('/api/venues', { query: applied })
+// 所有啟用場地的開放時間（各場地可以不同），時段選單只列至少一個場地有開的整點
+const ranges = computed(() => data.value?.ranges ?? [DEFAULT_RANGE])
 
 // 選擇器的條件，從後端回的時段開始
 const toFilters = (q: VenueQuery = {}): Filters => {
-  const slot = data.value?.slot ?? defaultSlot()
+  const slot = data.value?.slot ?? defaultSlot(new Date(), ranges.value)
   return { date: slot.date, hour: slot.hour, hours: slot.hours, type: q.type ?? '', capacity: q.capacity ?? 0, availableOnly: q.available_only ?? false }
 }
 const toQuery = (f: Filters): VenueQuery => ({
@@ -26,7 +28,7 @@ const toQuery = (f: Filters): VenueQuery => ({
   ...(f.type && { type: f.type }), ...(f.capacity && { capacity: f.capacity }), ...(f.availableOnly && { available_only: true }),
 })
 const filters = ref<Filters>(toFilters())
-const dates = computed(() => dateOptions())
+const dates = computed(() => dateOptions(new Date(), ranges.value))
 
 // 審查報告 L7（11/27 決定）：選的時段過了預約截止，後端會改用下一個還能預約的時段算卡片狀態。
 // 選擇器跟著改成後端實際用的時段，並說明為什麼變了；顧客自己再改選條件，說明就拿掉
@@ -40,16 +42,27 @@ watch(filters, (f) => {
   applied.value = toQuery(f)
 }, { deep: true })
 
+// 11/30 起也比對時數：場地縮短開放時間後，後端可能只改時數（例如 19:00 開始只剩 1 小時能訂）。
+// 一開始沒帶條件、或定時重新查詢時後端換了預設時段，也要跟著同步（不顯示提示）
 watch(() => data.value?.slot, (slot) => {
+  if (!slot) return
+  const f = filters.value
+  if (slot.date === f.date && slot.hour === f.hour && slot.hours === f.hours) return
   const asked = applied.value
-  if (!slot || asked.date === undefined || asked.hour === undefined) return
-  if (slot.date === asked.date && slot.hour === Number(asked.hour)) return
-  const sameDay = slot.date === asked.date
-  const from = sameDay ? formatHour(Number(asked.hour)) : `${formatSlotDate(asked.date)} ${formatHour(Number(asked.hour))}`
-  const to = sameDay ? formatHour(slot.hour) : `${formatSlotDate(slot.date)} ${formatHour(slot.hour)}`
-  slotNotice.value = `${from} 已過預約截止時間，改顯示 ${to}。`
+  if (asked.date !== undefined && asked.hour !== undefined) {
+    const askedHours = Number(asked.hours ?? 1)
+    if (slot.date === asked.date && slot.hour === Number(asked.hour)) {
+      slotNotice.value = `${formatHour(slot.hour)} 起沒有場地能連續訂 ${askedHours} 小時，改成 ${slot.hours} 小時。`
+    }
+    else {
+      const sameDay = slot.date === asked.date
+      const from = sameDay ? formatHour(Number(asked.hour)) : `${formatSlotDate(asked.date)} ${formatHour(Number(asked.hour))}`
+      const to = sameDay ? formatHour(slot.hour) : `${formatSlotDate(slot.date)} ${formatHour(slot.hour)}`
+      slotNotice.value = `${from} 已經不能預約（過了預約截止時間，或不在場地的開放時間內），改顯示 ${to}。`
+    }
+  }
   syncingFromServer = true
-  filters.value = { ...filters.value, date: slot.date, hour: slot.hour, hours: slot.hours }
+  filters.value = { ...f, date: slot.date, hour: slot.hour, hours: slot.hours }
 })
 
 // 手機、平板：收在「篩選」按鈕，面板裡改完按「套用」才查（一次改好幾個欄位時卡片不會一直跳）
@@ -61,7 +74,7 @@ function applySheet() {
   sheetOpen.value = false
 }
 function clearSheet() {
-  const s = defaultSlot()
+  const s = defaultSlot(new Date(), ranges.value)
   draft.value = { date: s.date, hour: s.hour, hours: s.hours, type: '', capacity: 0, availableOnly: false }
 }
 
@@ -91,7 +104,7 @@ useIntervalFn(() => { if (visibility.value === 'visible') refresh() }, 3000)
 
         <!-- 電腦版：直接排一排 -->
         <div class="mt-6 hidden rounded-[16px] bg-card p-3 text-foreground shadow-[0_18px_40px_-18px_rgb(8_40_90/.45)] lg:block">
-          <FilterFields v-model="filters" :types="data?.types ?? []" :dates="dates" aria-label="篩選場地" />
+          <FilterFields v-model="filters" :types="data?.types ?? []" :dates="dates" :ranges="ranges" aria-label="篩選場地" />
         </div>
 
         <!-- 手機、平板：目前條件＋「篩選」按鈕 -->
@@ -136,7 +149,7 @@ useIntervalFn(() => { if (visibility.value === 'visible') refresh() }, 3000)
           <button type="button" class="min-h-11 cursor-pointer font-bold text-primary" @click="clearSheet">清除</button>
         </div>
         <SheetDescription class="sr-only">選好條件後按套用</SheetDescription>
-        <FilterFields v-model="draft" :types="data?.types ?? []" :dates="dates" layout="sheet" />
+        <FilterFields v-model="draft" :types="data?.types ?? []" :dates="dates" :ranges="ranges" layout="sheet" />
         <button type="button" class="mt-4 h-[50px] w-full cursor-pointer rounded-[14px] bg-primary text-[17px] font-black text-white" @click="applySheet">套用</button>
       </SheetContent>
     </Sheet>

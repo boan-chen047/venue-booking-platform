@@ -46,8 +46,15 @@ const blocks = computed(() => {
     if (!map.has(venueId)) map.set(venueId, new Map())
     map.get(venueId)!.set(b.start, b)
   }
+  // 暫停開放只畫在場地目前的開放時間內（11/30：開放時間可以改了，以前設的暫停可能有一段已經在範圍外，
+  // 色塊從範圍外開始的話整塊都不會畫出來）
+  const hoursOf = new Map((data.value?.venues ?? []).map(v => [v.id, v]))
   for (const c of data.value?.closures ?? []) {
-    put(c.venue_id, { key: `c${c.id}`, start: c.start_hour, span: c.end_hour - c.start_hour, tone: 'closed', title: c.reason || '暫停開放' })
+    const v = hoursOf.get(c.venue_id)
+    const start = v ? Math.max(c.start_hour, v.open_hour) : c.start_hour
+    const end = v ? Math.min(c.end_hour, v.close_hour) : c.end_hour
+    if (end <= start) continue
+    put(c.venue_id, { key: `c${c.id}`, start, span: end - start, tone: 'closed', title: c.reason || '暫停開放' })
   }
   for (const b of data.value?.bookings ?? []) {
     const left = Math.max(0, Math.ceil((Date.parse(b.expires_at) - now.value) / 60e3))

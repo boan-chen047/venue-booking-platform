@@ -18,7 +18,12 @@ export interface PickResult {
  */
 export function pickRange(current: HourRange | null, hour: number, free: number[]): PickResult {
   if (!free.includes(hour)) return { range: current, warning: null }
-  // 還沒選，或已經選好一段：從這次點的重新開始
+  // 已經選好一段、點這段裡面的：縮短到點的那個為止（11/30 使用者回報：選 16～18 再點 17，應該變 16～17，原本會跳成只剩 17）。
+  // 點開頭那個只留開頭；點這段外面的照舊從點的那個重新開始
+  if (current && current.start !== current.end && hour >= current.start && hour <= current.end) {
+    return { range: { start: current.start, end: hour }, warning: null }
+  }
+  // 還沒選，或已經選好一段、點這段外面：從這次點的重新開始
   if (!current || current.start !== current.end) return { range: { start: hour, end: hour }, warning: null }
   if (current.start === hour) return { range: null, warning: null }
 

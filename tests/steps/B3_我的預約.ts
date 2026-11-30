@@ -73,13 +73,11 @@ When(re(`${P}打開我的預約(?:的「${SECTION}」)?`), async ({ world }, who
   if (await mine.isVisible()) await waitHydrated(page)
 })
 
-// 頁首的會員選單：我的預約、個人資料；管理者多一個管理後台
+// 頁首的會員選單：我的預約、個人資料；管理者多一個管理後台。11/30 起直接排在頂端列，不用先點名字展開
 When(re(`${P}從頁首的選單按「(我的預約|個人資料|管理後台)」`), async ({ world }, who: string, item: string) => {
   const page = await world.use(who)
   await open(page, '/')
-  const banner = page.getByRole('banner')
-  await banner.getByRole('button', { name: new RegExp(who) }).click()
-  await banner.getByRole('link', { name: item }).click()
+  await page.getByRole('banner').getByRole('navigation', { name: '會員選單' }).getByRole('link', { name: item }).click()
 })
 
 Then(re(`${P}在我的預約的「${SECTION}」`), async ({ world }, who: string, section: string) => {

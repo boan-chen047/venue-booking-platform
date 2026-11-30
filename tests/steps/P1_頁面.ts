@@ -68,7 +68,7 @@ Then(re(`${P}的個人資料姓名是「(.+)」`), async ({ world }, who: string
   const u = check(await db.from('users').select('name').eq('id', world.userId(who)).single(), '查帳號')
   expect(u.name).toBe(name)
   // 頁首的名字也跟著變，不用重新整理
-  await expect((await world.actor(who)).page.getByRole('banner').getByRole('button', { name: new RegExp(name) })).toBeVisible()
+  await expect((await world.actor(who)).page.getByRole('banner').getByLabel(`已登入：${name}`)).toBeVisible()
 })
 
 Then(re(`${P}的手機號碼沒有改變`), async ({ world }, who: string) => {

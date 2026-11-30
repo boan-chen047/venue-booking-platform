@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // 場地卡片（04 第六章（三）、02 首頁場地卡片）：頁面只要把場地資料一筆筆丟進來。
 // 依狀態決定要不要顯示剩餘時間、放哪個按鈕：
-//   空閒 → 「預約」；你的保留 → 剩餘時間＋「繼續付款」；保留中 → 剩餘時間；已預約、暫停開放 → 沒有按鈕、照片變灰
+//   空閒 → 「預約」；你的保留 → 剩餘時間＋「繼續付款」；保留中 → 剩餘時間；已預約、暫停開放、非開放時段 → 沒有按鈕、照片變灰
 import type { VenueCardData } from '#shared/types/venue'
 import type { Slot } from '#shared/utils/slot'
 
@@ -22,7 +22,7 @@ const bookTo = computed(() => ({
 
 <template>
   <article v-reveal class="reveal flex flex-col overflow-hidden rounded-lg border border-border bg-card shadow-panel">
-    <VenueArt :photo-url="venue.photo_url" :type="venue.type" :alt="venue.name" :dim="status === 'booked' || status === 'closed'" />
+    <VenueArt :photo-url="venue.photo_url" :type="venue.type" :alt="venue.name" :dim="status === 'booked' || status === 'closed' || status === 'outside'" />
     <div class="grid flex-1 gap-1.5 bg-soft px-[18px] pt-4 pb-[18px]">
       <div class="grid grid-cols-[1fr_auto] gap-3">
         <div>

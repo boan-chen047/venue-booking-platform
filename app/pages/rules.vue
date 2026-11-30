@@ -15,7 +15,7 @@ const SECTIONS = [
   {
     title: '預約',
     items: [
-      `開放時間每天 ${formatHour(OPEN_HOUR)}–${formatHour(CLOSE_HOUR)}，一個時段 1 小時。`,
+      `開放時間依場地而定，每個場地的頁面上看得到（新場地預設每天 ${formatHour(OPEN_HOUR)}–${formatHour(CLOSE_HOUR)}）；一個時段 1 小時。`,
       `一次可以預約同一個場地連續 1～${MAX_HOURS} 小時。`,
       `可以預約今天起 ${DAYS_AHEAD} 天內的場次，每天 00:00 多開放一天。`,
       `開場前 ${CUTOFF_MINUTES} 分鐘截止預約。例如 10:00 的場次，9:45 以前可以預約。`,

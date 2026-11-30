@@ -2,7 +2,7 @@
 // 選時段＋確認預約（設計稿 docs/設計稿/確認預約.html、功能清單 B2）。
 // 點開始的時段、再點結束的時段，中間自動連起來，最多 3 小時；右邊即時顯示時段和金額，送出後保留 15 分鐘等付款。
 import type { CreateBookingResult, DaySlots, VenueDetail } from '#shared/types/venue'
-import { dateOptions, defaultSlot, formatHour, formatSlotDate, isBookable, maxHours, todayTaipei } from '#shared/utils/slot'
+import { dateOptions, defaultSlot, formatHour, formatSlotDate, isBookable, maxHours, todayTaipei, venueRange } from '#shared/utils/slot'
 import { pickRange, type HourRange } from '#shared/utils/slotRange'
 import { WELCOME_PATH } from '#shared/utils/paths'
 
@@ -18,25 +18,39 @@ const { data: venue, error } = await useFetch<VenueDetail>(`/api/venues/${id}`)
 if (error.value || !venue.value) throw createError({ statusCode: 404, statusMessage: '找不到這個場地', fatal: true })
 useHead({ title: `選時段｜${venue.value.name}` })
 
-const dates = dateOptions()
+// 開放時間用這個場地自己的（各場地可以不同，後台 D1 可以改）
+const open = venueRange(venue.value)
+const dates = dateOptions(new Date(), open)
 const qDate = String(route.query.date ?? '')
-const date = ref(dates.includes(qDate) ? qDate : defaultSlot().date)
+const date = ref(dates.includes(qDate) ? qDate : defaultSlot(new Date(), open).date)
 const { data: day, refresh } = await useFetch<DaySlots>(`/api/venues/${id}/slots`, { query: { date } })
+// 後端回的日期可能跟問的不一樣（那天已經沒有能訂的時段，例如場地剛縮短開放時間）：畫面跟著後端的日期，
+// 不然會把別天的時段畫在這天，點了也選不起來
+watch(day, (d) => { if (d && d.date !== date.value) date.value = d.date }, { immediate: true })
 
 const free = computed(() => (day.value?.slots ?? []).filter(s => s.status === 'free' && isBookable(date.value, s.hour)).map(s => s.hour))
 
-// 從前一頁帶來的時段：整段都還空著才先選好
+// 從前一頁帶來的日期已經不能訂、後端換成別天了（例如登入回來時已過截止、場地縮短開放時間）：
+// 不預選時段（不然會選到別天的同一個時段，顧客可能訂到隔天），並說明換了哪一天
+// 網址的日期要是真的存在的日期（手動改成 2026-99-99 之類的不提示，直接顯示後端回的那天）
+const isRealDate = (d: string) => /^\d{4}-\d{2}-\d{2}$/.test(d) && !Number.isNaN(Date.parse(`${d}T00:00:00Z`)) && new Date(`${d}T00:00:00Z`).toISOString().slice(0, 10) === d
+const replacedFrom = isRealDate(qDate) && day.value && day.value.date !== qDate ? qDate : null
+
+// 從前一頁帶來的時段：日期沒被換掉、整段都還空著才先選好
 function initialRange(): HourRange | null {
+  if (replacedFrom) return null
   const h = Number(route.query.hour)
   if (!free.value.includes(h)) return null
-  const n = Math.min(Math.max(Number(route.query.hours) || 1, 1), maxHours(h))
+  const n = Math.min(Math.max(Number(route.query.hours) || 1, 1), maxHours(h, open))
   for (let i = 0; i < n; i++) if (!free.value.includes(h + i)) return { start: h, end: h }
   return { start: h, end: h + n - 1 }
 }
 const range = ref<HourRange | null>(initialRange())
 const warning = ref<'max' | null>(null)
 // 送出失敗時要給顧客看的說明；null 表示沒有
-const problem = ref<string | null>(null)
+const problem = ref<string | null>(replacedFrom && day.value
+  ? `${formatSlotDate(replacedFrom)} 已經沒有能預約的時段，改顯示 ${formatSlotDate(day.value.date)}。請重新選時段。`
+  : null)
 
 function pick(h: number) {
   const r = pickRange(range.value, h, free.value)
@@ -113,7 +127,7 @@ async function submit() {
       case 'SLOT_NOT_BOOKABLE':
         problem.value = info.reason === 'closed'
           ? `此時段已暫停開放（${formatHour(info.hour ?? start)}）。請改選其他時段。`
-          : '這個時段已經不能預約了（開場前 15 分鐘截止）。請改選其他時段。'
+          : '這個時段已經不能預約了（過了開場前 15 分鐘的截止時間，或場地調整了開放時間）。請改選其他時段。'
         break
       case 'PENDING_LIMIT':
         problem.value = '你已經有 2 筆預約還沒付款。請先付款或取消，再預約新的時段。'

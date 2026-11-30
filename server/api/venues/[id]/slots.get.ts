@@ -1,7 +1,7 @@
 // GET /api/venues/{id}/slots?date=：這個場地那一天每個整點的狀態，選連續時段時用（04 API 表 B2）。
 // 只回狀態代碼；「已過」「已過截止」由前端依現在時間判斷（後端不知道使用者什麼時候看畫面）。
 import type { DaySlots } from '#shared/types/venue'
-import { dateOptions, defaultSlot } from '#shared/utils/slot'
+import { dateOptions, defaultSlot, venueRange } from '#shared/utils/slot'
 import { slotState } from '#shared/utils/slotStatus'
 
 export default defineEventHandler(async (event): Promise<DaySlots> => {
@@ -10,8 +10,9 @@ export default defineEventHandler(async (event): Promise<DaySlots> => {
   if (!v) throw createError({ statusCode: 404, statusMessage: 'NOT_FOUND', data: { code: 'NOT_FOUND' } })
 
   const q = String(getQuery(event).date ?? '')
-  const date = dateOptions().includes(q) ? q : defaultSlot().date
   const now = new Date()
+  const range = venueRange(v)
+  const date = dateOptions(now, range).includes(q) ? q : defaultSlot(now, range).date
   const [occupied, meId] = await Promise.all([occupiedByVenue(date, id), currentUserId(event)])
   const hours = occupied.get(id)
 

@@ -13,7 +13,7 @@
       <div>
         <h3 class="mb-2.5 text-[15px] font-bold text-white">場館資訊</h3>
         <ul class="grid gap-2 text-[14.5px]">
-          <li>開放時間 09:00–21:00</li>
+          <li>開放時間依場地而定</li>
           <li>電話 03-123-4567</li>
           <li>新竹市東區運動路 100 號</li>
         </ul>

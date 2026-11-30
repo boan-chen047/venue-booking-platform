@@ -1,6 +1,7 @@
 // GET /api/admin/bookings?date=：預約總覽（04 API 表 D2）。一天裡所有啟用場地的預約與暫停開放。
 // 只列還占著時段的預約：待付款（還沒過期）、付款確認中、已付款、取消中。
 import type { AdminOverview } from '#shared/types/admin'
+import { overlapHours } from '#shared/utils/slot'
 
 export default defineEventHandler(async (event): Promise<AdminOverview> => {
   await requireAdmin(event)
@@ -35,7 +36,12 @@ export default defineEventHandler(async (event): Promise<AdminOverview> => {
 
   // 使用率：已付款時數 ÷（開放時數 − 暫停開放時數）
   const openHours = (venues.data ?? []).reduce((sum, v) => sum + (v.close_hour - v.open_hour), 0)
-  const closedHours = closed.reduce((sum, c) => sum + (c.end_hour - c.start_hour), 0)
+  // 暫停開放只扣跟場地目前開放時間重疊的部分（11/30：開放時間可以改了，以前設的暫停可能有一段已經不在開放時間內）
+  const hoursOf = new Map((venues.data ?? []).map(v => [v.id, v]))
+  const closedHours = closed.reduce((sum, c) => {
+    const v = hoursOf.get(c.venue_id)
+    return sum + (v ? overlapHours(c.start_hour, c.end_hour, v.open_hour, v.close_hour) : 0)
+  }, 0)
   const paid = list.filter(b => b.status === 'paid')
   const paidHours = paid.reduce((sum, b) => sum + b.hours, 0)
   const available = openHours - closedHours

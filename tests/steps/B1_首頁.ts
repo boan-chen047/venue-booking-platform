@@ -3,7 +3,8 @@ import { expect, type Locator, type Page } from '@playwright/test'
 import { Then, When } from './fixtures'
 import { D, H, P } from './共用'
 import { realDate } from './support/dates'
-import { bookableHours, todayTaipei } from '../../shared/utils/slot'
+import { dateOptions, distinctRanges, venueRange } from '../../shared/utils/slot'
+import { check, db } from './support/db'
 import { card, chooseSlot, open } from './support/ui'
 
 const re = (s: string) => new RegExp(`^${s}$`)
@@ -84,6 +85,8 @@ Then(re(`日期最遠只能選到 ${D}，選不到 ${D}`), async ({ world }, las
   const values = await (await dateSelect(world.page)).locator('option').evaluateAll(os => os.map(o => (o as HTMLOptionElement).value))
   expect(values.at(-1)).toBe(realDate(last, world.anchor))
   expect(values).not.toContain(realDate(after, world.anchor))
-  // 今天最後一場過了截止（晚上 20:45 之後）就不列今天，只剩 29 天
-  expect(values).toHaveLength(bookableHours(todayTaipei()).length ? 30 : 29)
+  // 今天所有場地的最後一場都過了截止就不列今天，只剩 29 天。11/30 起各場地開放時間可以不同，
+  // 用正式資料庫裡啟用場地的開放時間算（原本寫死 09:00～21:00，晚上 20:45 之後才不列今天）
+  const venues = check(await db.from('venues').select('open_hour, close_hour').eq('is_active', true), '查場地開放時間')
+  expect(values).toHaveLength(dateOptions(new Date(), distinctRanges(venues.map(venueRange))).length)
 })

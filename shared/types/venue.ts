@@ -1,6 +1,6 @@
 // GET /api/venues、GET /api/announcements 回傳的格式（04 第六章（三））。前端和後端共用這份型別。
 import type { SlotStatus } from './status'
-import type { Slot } from '../utils/slot'
+import type { OpenRange, Slot } from '../utils/slot'
 
 export interface VenueCardData {
   id: number
@@ -15,6 +15,8 @@ export interface VenueCardData {
 
 export interface VenuesResponse {
   slot: Slot
+  /** 所有啟用場地的開放時間（去掉重複的），首頁的開始時間選單只列至少一個場地有開的整點 */
+  ranges: OpenRange[]
   types: string[]
   venues: VenueCardData[]
 }
