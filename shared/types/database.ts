@@ -589,6 +589,7 @@ export type Database = {
           suspended_at: string | null
           token_version: number
           unpaid_count: number
+          unpaid_month: string | null
           updated_at: string
         }
         Insert: {
@@ -610,6 +611,7 @@ export type Database = {
           suspended_at?: string | null
           token_version?: number
           unpaid_count?: number
+          unpaid_month?: string | null
           updated_at?: string
         }
         Update: {
@@ -631,6 +633,7 @@ export type Database = {
           suspended_at?: string | null
           token_version?: number
           unpaid_count?: number
+          unpaid_month?: string | null
           updated_at?: string
         }
         Relationships: []
@@ -779,10 +782,15 @@ export type Database = {
       expire_bookings: { Args: never; Returns: number }
       expire_confirming_booking: { Args: { p_booking_id: number }; Returns: boolean }
       expire_user_bookings: { Args: { p_user_id: number }; Returns: number }
+      finish_confirming_query: {
+        Args: { p_payment_id: number; p_query_count: number }
+        Returns: Json
+      }
       mark_paid: {
         Args: {
           p_amount: number
           p_ecpay_trade_no: string
+          p_paid_at?: string
           p_payment_type: string
           p_trade_no: string
         }
@@ -795,6 +803,8 @@ export type Database = {
       mark_payment_returned: { Args: { p_trade_no: string }; Returns: number }
       next_receipt_no: { Args: { p_prefix: string }; Returns: string }
       reset_unpaid_counts: { Args: never; Returns: number }
+      taipei_month: { Args: { p_at: string }; Returns: string }
+      undo_unpaid_count: { Args: { p_booking_id: number }; Returns: undefined }
       start_payment: {
         Args: { p_booking_id: number; p_trade_no: string; p_user_id: number }
         Returns: Json

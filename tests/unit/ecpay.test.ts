@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { buildCheckout, checkMacValue, formatTradeDate, newTradeNo, parseNotification, verifyCheckMac } from '../../server/utils/ecpay'
+import { buildCheckout, checkMacValue, formatTradeDate, newTradeNo, parseNotification, parseTradeDate, verifyCheckMac } from '../../server/utils/ecpay'
 
 // 綠界公開的測試特店金鑰（https://developers.ecpay.com.tw/2856/）
 const KEY = 'pwFHCqoQZGmho4w6'
@@ -69,6 +69,33 @@ describe('formatTradeDate：交易時間用台北時間', () => {
   })
 })
 
+describe('parseTradeDate：解析綠界的付款時間', () => {
+  it.each([
+    ['2026/11/30 00:00:00', '2026-11-30T00:00:00+08:00'],
+    ['2028/02/29 23:59:59', '2028-02-29T23:59:59+08:00'],
+  ])('將 %s 轉為保留台北時差的 ISO 格式', (value, expected) => {
+    expect(parseTradeDate(value)).toBe(expected)
+  })
+
+  it('沒有帶付款時間或欄位是空字串時回傳 null', () => {
+    expect(parseTradeDate(undefined)).toBeNull()
+    expect(parseTradeDate('')).toBeNull()
+  })
+
+  it.each(['2026-11-30T15:30:00+08:00', '2026/11/30', '2026/1/30 15:30:00'])('拒絕不符合綠界格式的輸入 %s', (value) => {
+    expect(parseTradeDate(value)).toBeNull()
+  })
+
+  it.each([
+    '2026/02/29 15:30:00',
+    '2026/02/30 15:30:00',
+    '2026/13/01 15:30:00',
+    '2026/11/30 25:00:00',
+  ])('拒絕不存在的日期或時間 %s', (value) => {
+    expect(parseTradeDate(value)).toBeNull()
+  })
+})
+
 describe('newTradeNo：訂單編號', () => {
   it('英數字、最多 20 碼、看得出是哪一筆預約', () => {
     const no = newTradeNo(12)
@@ -111,8 +138,8 @@ describe('buildCheckout：送去綠界的表單', () => {
 
 describe('parseNotification：讀綠界的付款結果', () => {
   it('RtnCode 是 1 才是付款成功', () => {
-    expect(parseNotification({ MerchantTradeNo: 'VB12TABC', RtnCode: '1', TradeAmt: '600', TradeNo: '2611201530001', PaymentType: 'Credit_CreditCard', SimulatePaid: '0' }))
-      .toEqual({ tradeNo: 'VB12TABC', paid: true, amount: 600, ecpayTradeNo: '2611201530001', paymentType: 'Credit_CreditCard', simulated: false })
+    expect(parseNotification({ MerchantTradeNo: 'VB12TABC', RtnCode: '1', TradeAmt: '600', TradeNo: '2611201530001', PaymentType: 'Credit_CreditCard', SimulatePaid: '0', PaymentDate: '2026/11/20 15:30:01' }))
+      .toEqual({ tradeNo: 'VB12TABC', paid: true, amount: 600, ecpayTradeNo: '2611201530001', paymentType: 'Credit_CreditCard', simulated: false, paidAt: '2026-11-20T15:30:01+08:00' })
   })
   it('其他代碼是付款失敗', () => {
     expect(parseNotification({ MerchantTradeNo: 'VB12TABC', RtnCode: '10100058', TradeAmt: '600' }).paid).toBe(false)

@@ -97,6 +97,10 @@ Then(re(`${P}的禁約到期日沒有改變`), async ({ world }, who: string) =>
 When('每月 1 日的排程執行', async ({ world }) => {
   const others = check(await db.from('users').select('id').not('line_user_id', 'like', 'test-%').neq('unpaid_count', 0), '查其他帳號')
   if (others.length) throw new Error(`有 ${others.length} 個不是測試的帳號未付款次數不是 0，不能在正式資料庫呼叫 reset_unpaid_counts()`)
+  // 015 起只歸零「不是這個月」的次數。測試沒辦法真的等到下個月 1 日，所以把測試帳號的次數改成上個月的，當作月份換了
+  const [y, m] = todayTaipei().split('-').map(Number)
+  const lastMonth = m === 1 ? `${y - 1}-12` : `${y}-${String(m - 1).padStart(2, '0')}`
+  check(await db.from('users').update({ unpaid_month: lastMonth }).like('line_user_id', 'test-%').neq('unpaid_count', 0), '當作月份換了')
   check(await db.rpc('reset_unpaid_counts'), '每月 1 日歸零')
   void world
 })

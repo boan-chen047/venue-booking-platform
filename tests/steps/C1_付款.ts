@@ -6,6 +6,7 @@ import { check, db, type PersonName } from './support/db'
 import { ECPAY_ORIGIN, notification } from './support/ecpay'
 import { waitHydrated } from './support/ui'
 import { todayTaipei } from '../../shared/utils/slot'
+import { taipeiMonth } from '../../shared/utils/unpaid'
 
 const re = (s: string) => new RegExp(`^${s}$`)
 
@@ -242,8 +243,9 @@ Then(re('付款收據列出收據編號、顧客姓名「(.+)」、付款方式�
 
 // ─────────────── 未付款次數與禁約（11/13 的決定，功能清單第 13、15 題） ───────────────
 
+// 015 起次數記在 unpaid_month 那個月，所以月份也要設成這個月
 Given(re(`${P}這個月已經有 ([0-9]) 次未付款`), async ({ world }, who: string, n: string) => {
-  check(await db.from('users').update({ unpaid_count: Number(n) }).eq('id', world.userId(who)), '設定未付款次數')
+  check(await db.from('users').update({ unpaid_count: Number(n), unpaid_month: taipeiMonth() }).eq('id', world.userId(who)), '設定未付款次數')
 })
 
 // 排程（pg_cron）還沒開：照送出的先後，一筆一筆呼叫排程會用的資料庫函式。
@@ -283,5 +285,5 @@ Given(re(`這筆預約是上個月逾時的，${P}這個月的未付款次數是
     created_at: new Date(Date.parse(b.created_at) - back).toISOString(),
     expires_at: new Date(Date.parse(b.expires_at) - back).toISOString(),
   }).eq('id', id), '把逾時時間改成上個月')
-  check(await db.from('users').update({ unpaid_count: Number(n) }).eq('id', world.userId(who)), '設定未付款次數')
+  check(await db.from('users').update({ unpaid_count: Number(n), unpaid_month: taipeiMonth() }).eq('id', world.userId(who)), '設定未付款次數')
 })

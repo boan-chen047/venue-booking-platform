@@ -18,6 +18,8 @@ export async function settlePayment(result: EcpayResult): Promise<{ outcome: Set
     p_amount: Number.isInteger(result.amount) ? result.amount : -1, // 金額不是整數就一定對不上
     p_ecpay_trade_no: result.ecpayTradeNo ?? '',
     p_payment_type: result.paymentType ?? '',
+    // 實際付款時間：期限內就付清、最後變成待退款的，資料庫用它決定要不要扣回未付款次數（migration 015）
+    p_paid_at: result.paidAt ?? undefined,
   })
   if (error) dbError('mark_paid', error)
   const r = data as { result: SettleOutcome, booking_id?: number }

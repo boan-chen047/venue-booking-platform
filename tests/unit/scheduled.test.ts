@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { CONFIRMING_QUERY_LIMIT } from '#shared/utils/latePayment'
-import { CONFIRMING_QUERY_MINUTES, isLastQuery, isQueryDue, type PaymentToQuery } from '../../server/utils/scheduled'
+import { CONFIRMING_QUERY_MINUTES, isInTimeReturn, isQueryDue, type PaymentToQuery } from '../../server/utils/scheduled'
 
 // 付款建立在 10:00:00、被導回在 10:02:00
 const T0 = Date.parse('2026-11-10T10:00:00+08:00')
@@ -15,6 +15,48 @@ function pay(kind: PaymentToQuery['kind'], queryCount: number): PaymentToQuery {
     query_count: queryCount, kind,
   }
 }
+
+describe('isInTimeReturn：導回時間必須早於付款期限', () => {
+  const expires = '2026-11-10T02:02:00.123456Z'
+
+  it.each([
+    ['早 1 微秒算期限內', '2026-11-10T02:02:00.123455Z', true],
+    ['剛好相等算逾期', expires, false],
+    ['晚 1 微秒算逾期', '2026-11-10T02:02:00.123457Z', false],
+  ])('%s', (_rule, returned, expected) => {
+    expect(isInTimeReturn(returned, expires)).toBe(expected)
+  })
+
+  it.each([
+    ['', '000001'],
+    ['.1', '100001'],
+    ['.12', '120001'],
+    ['.123', '123001'],
+    ['.1234', '123401'],
+    ['.12345', '123451'],
+    ['.123456', '123457'],
+  ])('小數部分「%s」比 .%s 早 1 微秒', (fraction, nextMicrosecond) => {
+    const returned = `2026-11-10T02:02:00${fraction}Z`
+    const deadline = `2026-11-10T02:02:00.${nextMicrosecond}Z`
+    expect(isInTimeReturn(returned, deadline)).toBe(true)
+    expect(isInTimeReturn(deadline, returned)).toBe(false)
+  })
+
+  it.each([
+    '2026-11-10T02:02:00.123456Z',
+    '2026-11-10T02:02:00.123456+00:00',
+    '2026-11-10T10:02:00.123456+08:00',
+  ])('同一瞬間寫成 %s 時，期限判斷相同', (instant) => {
+    expect(isInTimeReturn(instant, expires)).toBe(false)
+    expect(isInTimeReturn(expires, instant)).toBe(false)
+    expect(isInTimeReturn(instant, '2026-11-10T02:02:00.123457Z')).toBe(true)
+  })
+
+  it('導回時間或付款期限無法解析時會丟出錯誤', () => {
+    expect(() => isInTimeReturn('invalid', expires)).toThrow('時間格式不對')
+    expect(() => isInTimeReturn(expires, 'invalid')).toThrow('時間格式不對')
+  })
+})
 
 describe('isQueryDue 付款確認中：從被導回起第 10、20、40 分鐘各查一次（02 圖 13）', () => {
   it('排程查滿的次數與後台判定付款確認逾時的門檻相同', () => {
@@ -38,13 +80,9 @@ describe('isQueryDue 付款確認中：從被導回起第 10、20、40 分鐘各
   it('查過 2 次、導回後 39 分鐘 → 還不查', () => {
     expect(isQueryDue(pay('confirming', 2), min(39, RETURNED))).toBe(false)
   })
-  it('查過 2 次、導回後 40 分鐘 → 查第 3 次，這是最後一次', () => {
+  // 第幾次是最後一次改由資料庫的 finish_confirming_query 判斷（migration 015），PGlite 驗證
+  it('查過 2 次、導回後 40 分鐘 → 查第 3 次', () => {
     expect(isQueryDue(pay('confirming', 2), min(40, RETURNED))).toBe(true)
-    expect(isLastQuery(pay('confirming', 2))).toBe(true)
-  })
-  it('第 1、2 次不是最後一次', () => {
-    expect(isLastQuery(pay('confirming', 0))).toBe(false)
-    expect(isLastQuery(pay('confirming', 1))).toBe(false)
   })
   it('查滿 3 次 → 不再查', () => {
     expect(isQueryDue(pay('confirming', 3), min(600, RETURNED))).toBe(false)
@@ -60,11 +98,9 @@ describe('isQueryDue 預約已失效、付款還沒結果：從付款建立起�
   })
   it('建立後 20 分鐘 → 查第 1 次', () => {
     expect(isQueryDue(pay('expired', 0), min(20))).toBe(true)
-    expect(isLastQuery(pay('expired', 0))).toBe(false)
   })
-  it('查過 1 次、建立後 40 分鐘 → 查第 2 次，這是最後一次', () => {
+  it('查過 1 次、建立後 40 分鐘 → 查第 2 次', () => {
     expect(isQueryDue(pay('expired', 1), min(40))).toBe(true)
-    expect(isLastQuery(pay('expired', 1))).toBe(true)
   })
   it('查滿 2 次 → 不再查', () => {
     expect(isQueryDue(pay('expired', 2), min(600))).toBe(false)

@@ -124,6 +124,24 @@ export interface EcpayResult {
   paymentType: string | null
   /** 綠界後台按「模擬付款」送來的通知：只是測試通知收不收得到，不是真的有人付款，不能入帳 */
   simulated: boolean
+  /**
+   * 綠界記錄的實際付款時間（PaymentDate），ISO 格式；沒有或格式不對是 null。
+   * 晚到的付款變成待退款時，用它判斷顧客是不是在期限內就付清了（migration 015，11/30 決定）
+   */
+  paidAt: string | null
+}
+
+/**
+ * 綠界的時間 yyyy/MM/dd HH:mm:ss（台北時間）轉成 ISO；格式不對、或日期不存在（2/30、25:00）回 null。
+ * 不存在的日期 JavaScript 會自動往後推（2/30 變 3/2），資料庫卻會拒絕，整筆入帳就失敗，
+ * 所以轉回綠界的格式比對，一樣才算數
+ */
+export function parseTradeDate(value: string | undefined): string | null {
+  const m = /^(\d{4})\/(\d{2})\/(\d{2}) (\d{2}:\d{2}:\d{2})$/.exec(value ?? '')
+  if (!m) return null
+  const iso = `${m[1]}-${m[2]}-${m[3]}T${m[4]}+08:00`
+  const t = Date.parse(iso)
+  return !Number.isNaN(t) && formatTradeDate(new Date(t)) === value ? iso : null
 }
 
 /** 伺服器通知（ReturnURL）和瀏覽器導回（OrderResultURL）的內容：RtnCode 是 1 才是付款成功 */
@@ -135,6 +153,7 @@ export function parseNotification(params: EcpayParams): EcpayResult {
     ecpayTradeNo: params.TradeNo || null,
     paymentType: params.PaymentType || null,
     simulated: params.SimulatePaid === '1',
+    paidAt: parseTradeDate(params.PaymentDate),
   }
 }
 
@@ -181,6 +200,7 @@ export async function queryTrade(config: EcpayConfig, tradeNo: string): Promise<
       ecpayTradeNo: params.TradeNo || null,
       paymentType: params.PaymentType || null,
       simulated: false,
+      paidAt: parseTradeDate(params.PaymentDate),
     },
   }
 }
