@@ -21,11 +21,13 @@ const qDate = String(route.query.date ?? '')
 const open = venueRange(venue.value)
 const dates = dateOptions(new Date(), open)
 const askDate = dates.includes(qDate) ? qDate : defaultSlot(new Date(), open).date
-// 日期選單選的那天；換了就重新查那天的時段
-const pickedDate = ref(askDate)
-const { data: day } = await useFetch<DaySlots>(`/api/venues/${id}/slots`, { query: { date: pickedDate } })
-// 後端回的日期可能跟問的不一樣（那天已經沒有能訂的時段）：畫面跟著後端的日期，日期選單也跟著改
-const date = computed(() => day.value?.date ?? pickedDate.value)
+// 查時段用的日期（queryDate）跟日期選單（pickedDate）分開：後端換了日期時只改選單，不會再多查一次同一天
+const queryDate = ref(askDate)
+const { data: day } = await useFetch<DaySlots>(`/api/venues/${id}/slots`, { query: { date: queryDate } })
+// 後端回的日期可能跟問的不一樣（那天已經沒有能訂的時段）：畫面跟著後端的日期，日期選單也跟著改（一打開就同步）
+const date = computed(() => day.value?.date ?? queryDate.value)
+const pickedDate = ref(date.value)
+watch(pickedDate, (d) => { if (d !== date.value) queryDate.value = d })
 watch(day, (d) => { if (d && d.date !== pickedDate.value) pickedDate.value = d.date })
 const today = computed(() => date.value === todayTaipei())
 
