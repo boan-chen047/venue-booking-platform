@@ -82,7 +82,17 @@ Then(re(`${P}還是訪客`), async ({ world }, who: string) => {
   expect(me.body.state).toBe('guest')
 })
 
+/** 「繞過畫面」的後台動作被擋下時，畫面會顯示的那句話（app/pages/admin/venues.vue 的 explain） */
+const BYPASS_TEXT: Record<string, string> = { CLOSURE_STARTED: '已經開始的暫停開放不能取消' }
+
 Then(re(`${P}看到「(.+)」`), async ({ world }, who: string, text: string) => {
+  // 剛「繞過畫面」做了後台動作：畫面沒有變，看 API 的回應對到的那句話
+  if (world.lastBypass?.who === who) {
+    expect(world.lastBypass.status).toBe(409)
+    expect(BYPASS_TEXT[world.lastBypass.code ?? '']).toBe(text)
+    world.lastBypass = undefined
+    return
+  }
   const page = (await world.actor(who)).page
   await expect(page.getByText(text).filter({ visible: true }).first()).toBeVisible()
 })
@@ -153,7 +163,8 @@ Given(re(`${P}剛送出預約「(.+)」${D} ${H} 共 (\\d) 小時`), async ({ wo
   expect(r.status, JSON.stringify(r.body)).toBe(201)
 })
 
-Given(re(`${P}在 (\\d+) 分(?:鐘)?(?: ?(\\d+) 秒)?前送出預約「(.+)」${D} ${H} 共 (\\d) 小時(，當時有前往付款)?`), async ({ world }, who: string, min: string, sec: string | undefined, venue: string, date: string, hour: string, hours: string, paid?: string) => {
+// 「，還沒付款」只是把話說清楚（D1：期限已過的待付款），跟沒寫一樣不會前往付款
+Given(re(`${P}在 (\\d+) 分(?:鐘)?(?: ?(\\d+) 秒)?前送出預約「(.+)」${D} ${H} 共 (\\d) 小時(，當時有前往付款|，還沒付款)?`), async ({ world }, who: string, min: string, sec: string | undefined, venue: string, date: string, hour: string, hours: string, paid?: string) => {
   await ensureMember(world, who)
   const ms = (Number(min) * 60 + Number(sec ?? 0)) * 1000 + CLOCK_MARGIN_MS
   // 模擬「N 分鐘前」那一刻送出：那時還沒過期、只是被前面的步驟往前調而現在過期的待付款，送出時不能被當成逾時
@@ -165,7 +176,7 @@ Given(re(`${P}在 (\\d+) 分(?:鐘)?(?: ?(\\d+) 秒)?前送出預約「(.+)」${
   const r = await submitBooking(world, who, venue, date, hour, hours)
   for (const b of held) check(await db.from('bookings').update({ expires_at: b.expires_at }).eq('id', b.id), '改回期限')
   expect(r.status, JSON.stringify(r.body)).toBe(201)
-  if (paid) await startPayment(world, who)
+  if (paid === '，當時有前往付款') await startPayment(world, who)
   await shiftBooking(Number(r.body.id), ms)
 })
 
@@ -243,6 +254,7 @@ export const REASONS: Record<string, { code: string, status: number }> = {
   退款帳戶不對: { code: 'INVALID_BANK_ACCOUNT', status: 422 },
   現在的狀態不能這樣做: { code: 'INVALID_STATE', status: 409 },
   帳號禁約中: { code: 'BANNED', status: 403 },
+  找不到這個場地: { code: 'NOT_FOUND', status: 404 },
 }
 
 Then(re('(?:預約)?被拒絕，原因是「(.+)」'), async ({ world }, reason: string) => {

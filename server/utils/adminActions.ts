@@ -11,6 +11,10 @@ const STATUS_BY_CODE: Record<string, number> = {
   CLOSURE_OVERLAP: 409,
   CLOSURE_STARTED: 409,
   SLOT_BUSY: 409,
+  // 場地照片（migration 018）
+  PHOTO_TYPE: 400,
+  PHOTO_SIZE: 400,
+  PHOTO_LIMIT: 409,
 }
 
 export function adminFail(code: string, extra: Record<string, unknown> = {}): never {
@@ -34,7 +38,8 @@ interface RawConflict {
  * 成功回函式的結果。
  */
 export async function callAdminFunction<T extends Record<string, unknown>>(
-  name: 'admin_create_venue' | 'admin_update_venue' | 'admin_create_closure' | 'admin_cancel_closure',
+  name: 'admin_create_venue' | 'admin_update_venue' | 'admin_create_closure' | 'admin_cancel_closure'
+    | 'admin_add_venue_photo' | 'admin_delete_venue_photo' | 'admin_move_venue_photo',
   args: Record<string, unknown>,
 ): Promise<T> {
   const db = useDb()

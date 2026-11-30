@@ -2,7 +2,7 @@
 // 情境裡有誰、各自開著哪個瀏覽器、送出了哪些預約、最後一次操作的結果。
 import { test as base, createBdd } from 'playwright-bdd'
 import type { APIResponse, Browser, BrowserContext, BrowserContextOptions, Page, TestInfo } from '@playwright/test'
-import { PEOPLE, cleanTestData, displayName, isPerson, seedTestData, type PersonName } from './support/db'
+import { PEOPLE, cleanTestData, db, displayName, isPerson, seedTestData, type PersonName } from './support/db'
 import { ECPAY_ORIGIN } from './support/ecpay'
 
 /** 情境裡的一個人：自己的瀏覽器（Cookie 分開，所以小明和小華的登入互不影響） */
@@ -50,6 +50,14 @@ export class World {
   together: { who: string, status: number, code?: string }[] = []
   /** 「禁約到期日沒有改變」要比對的：「被禁約了」那一刻的禁約到期時間 */
   bannedUntil?: string
+  /** 情境開始時操作紀錄最大的編號：E3「操作紀錄最新一筆」「沒有新增任何一筆」只看這之後的 */
+  auditBaseline = 0
+  /** 「繞過畫面」做的後台動作（D1）：之後「王經理看到『＿』」看的是這個回應，不是畫面 */
+  lastBypass?: { who: PersonName, status: number, code?: string }
+  /** E3「有人直接改資料庫」改的那一筆和它原本的內容 */
+  tampered?: { id: number, after: unknown }
+  /** 這個情境真的上傳到 Storage 的照片網址（D1）：只有這些要檢查瀏覽器載入得出來，「假設」直接寫進資料庫的沒有檔案 */
+  uploaded = new Set<string>()
 
   constructor(private browser: Browser, private options: BrowserContextOptions) {}
 
@@ -106,7 +114,7 @@ export class World {
     if (r.status() !== 302) throw new Error(`${name}登入失敗：${r.status()}`)
   }
 
-  async api(name: string, method: 'GET' | 'POST', url: string, data?: unknown): Promise<ApiResult> {
+  async api(name: string, method: 'GET' | 'POST' | 'PATCH' | 'DELETE', url: string, data?: unknown): Promise<ApiResult> {
     const a = await this.actor(name)
     const r: APIResponse = await a.context.request.fetch(url, { method, data, failOnStatusCode: false })
     const text = await r.text()
@@ -175,6 +183,9 @@ export const test = base.extend<{ world: World }>({
     const seeded = await seedTestData()
     w.venues = seeded.venues
     w.users = seeded.users
+    const last = await db.from('audit_logs').select('id').order('id', { ascending: false }).limit(1).maybeSingle()
+    if (last.error) throw new Error(`查操作紀錄：${last.error.message}`)
+    w.auditBaseline = last.data?.id ?? 0
     // 清掉上一個情境指定的綠界、銀行查詢結果（測試替身，server/utils/testDoubles.ts）
     await fetch(`${w.baseURL}/api/dev/test-doubles`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ reset: true }) })
     await use(w)

@@ -27,7 +27,7 @@ const actions = (c: Locator) => c.getByRole('link').or(c.getByRole('button'))
 
 /**
  * 「A 羽球場」的卡片狀態是「保留中」，顯示「剩 15 分鐘」，沒有按鈕
- * 狀態後面可以接幾個用「，」分開的條件：每小時 $N／顯示「＿」／有「＿」按鈕／沒有按鈕
+ * 狀態後面可以接幾個用「，」分開的條件：每小時 $N／顯示「＿」／有「＿」按鈕／沒有按鈕／可以預約（有「預約」按鈕）
  */
 Then(re('「(.+?)」的卡片狀態是「(.+?)」((?:，.+)?)'), async ({ world }, venue: string, status: string, rest: string) => {
   const c = card(world.page, venue)
@@ -44,6 +44,10 @@ async function checkCardClause(c: Locator, clause: string) {
     await expect(actions(c)).toHaveText(m[1]!)
   }
   else if (clause === '沒有按鈕') await expect(actions(c)).toHaveCount(0)
+  else if (clause === '可以預約') {
+    await expect(actions(c)).toHaveCount(1)
+    await expect(actions(c)).toHaveText('預約')
+  }
   else throw new Error(`卡片的檢查看不懂：${clause}`)
 }
 

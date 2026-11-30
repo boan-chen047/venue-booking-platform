@@ -16,12 +16,13 @@ const HOUR_MS = 3600e3
 /**
  * 直接寫一筆預約進資料庫。場次已經過去的預約沒辦法用「送出預約」建（會被時間規則擋下），
  * 取消中、待退款也還沒有畫面可以操作，所以這幾種都用這個方式準備。
- * 送出時間一律設成 1 小時前：待付款的話已經過期，其他狀態不看這個時間。
+ * 送出時間一律設成 1 小時前，只有待付款設成現在（還在保留中，D1「還有預約的場地不能停用」）；其他狀態不看這個時間。
+ * 取消中的預約還占著時段（退款成功才釋放），所以也寫進時段表（D1：取消中要真的占著時段才算衝突）。
  */
 async function insertBooking(world: World, who: string, status: string, venue: string, date: string, hour: number, hours: number): Promise<number> {
   const code = BOOKING_STATUS[status]
   if (!code) throw new Error(`沒有這個預約狀態：${status}`)
-  const created = new Date(Date.now() - HOUR_MS)
+  const created = new Date(code === 'pending' ? Date.now() : Date.now() - HOUR_MS)
   const row = check(await db.from('bookings').insert({
     user_id: world.userId(who),
     venue_id: world.venueId(venue),
@@ -37,6 +38,11 @@ async function insertBooking(world: World, who: string, status: string, venue: s
     ...(code === 'cancelled' && { cancelled_at: created.toISOString(), cancelled_by: 'customer' }),
   }).select('id').single(), '建預約')
   ;(await world.actor(who)).bookingIds.push(row.id)
+  if (code === 'cancelling') {
+    check(await db.from('booking_slots').insert(Array.from({ length: hours }, (_, i) => ({
+      venue_id: world.venueId(venue), date: realDate(date, world.anchor), hour: hour + i, booking_id: row.id,
+    }))), '占住取消中的時段')
+  }
   return row.id
 }
 

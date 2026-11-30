@@ -7,8 +7,11 @@
 //   * 例外：情境裡的管理者「王經理」用一個長久保留的測試帳號 TEST（test-TEST，11/30 使用者要求）。
 //     後台動作會寫操作紀錄，操作紀錄刪不掉、又用外鍵連著操作人，帳號也就刪不掉；
 //     所以這個帳號不刪、每次沿用，操作紀錄上的操作人一律是「TEST」，一看就知道是測試留下的
+//   * 情境在後台新增的場地（D1、E3 的「C 籃球場」）排序值不在 900 以上，清的時候用「TEST 新增的、名稱是情境裡的」找出來
+//   * 測試場地的照片（Storage 的 venues/{場地編號}/）跟場地一起刪
 import { createClient } from '@supabase/supabase-js'
 import type { Database } from '../../../shared/types/database'
+import { PHOTO_BUCKET } from '../../../shared/utils/venuePhotos'
 
 // 跟 nuxt dev 讀同一個 .env（Node 21 起內建）
 try { process.loadEnvFile('.env') }
@@ -51,6 +54,8 @@ export const VENUES = {
 } as const
 export type VenueName = keyof typeof VENUES
 const TEST_SORT_ORDER = 900
+/** 情境裡由王經理在後台新增的場地名稱（D1、E3）。只清 TEST 帳號新增、名稱在這裡面的，不會動到正式場地 */
+export const CREATED_VENUES = ['C 籃球場'] as const
 
 function check<T>(r: { data: T, error: { message: string } | null }, what: string): T {
   if (r.error) throw new Error(`${what}：${r.error.message}`)
@@ -62,7 +67,7 @@ export async function cleanTestData(): Promise<void> {
   const users = check(await db.from('users').select('id, line_user_id').like('line_user_id', 'test-%'), '查測試帳號')
   const venues = check(await db.from('venues').select('id').gte('sort_order', TEST_SORT_ORDER).in('name', Object.keys(VENUES)), '查測試場地')
   const userIds = users.map(u => u.id)
-  const venueIds = venues.map(v => v.id)
+  const venueIds = [...venues.map(v => v.id), ...await createdTestVenues(users)]
 
   const bookingIds = new Set<number>()
   if (userIds.length) for (const b of check(await db.from('bookings').select('id').in('user_id', userIds), '查預約')) bookingIds.add(b.id)
@@ -81,6 +86,7 @@ export async function cleanTestData(): Promise<void> {
     check(await db.from('bookings').delete().in('id', ids), '刪預約')
   }
   if (venueIds.length) {
+    await removeVenuePhotos(venueIds)
     check(await db.from('booking_slots').delete().in('venue_id', venueIds), '刪時段')
     check(await db.from('venue_closures').delete().in('venue_id', venueIds), '刪暫停開放')
   }
@@ -89,6 +95,28 @@ export async function cleanTestData(): Promise<void> {
   const removable = users.filter(u => !keep.has(u.line_user_id)).map(u => u.id)
   if (removable.length) check(await db.from('users').delete().in('id', removable), '刪測試帳號')
   if (venueIds.length) check(await db.from('venues').delete().in('id', venueIds), '刪測試場地')
+}
+
+/** 情境在後台新增的場地：TEST 帳號的「新增場地」操作紀錄裡、名稱是 CREATED_VENUES 的，而且還在 */
+async function createdTestVenues(users: { id: number, line_user_id: string }[]): Promise<number[]> {
+  const admins = users.filter(u => Object.values(PEOPLE).some(p => 'persistent' in p && p.persistent && p.lineUserId === u.line_user_id)).map(u => u.id)
+  if (!admins.length) return []
+  // 先找名稱對得上、還在的場地（通常 0～1 個），再到操作紀錄確認是 TEST 新增的。
+  // 反過來（先撈 TEST 全部的新增紀錄）會隨紀錄越積越多，超過 1000 筆就漏掉（第 1 輪審查）
+  const candidates = check(await db.from('venues').select('id').in('name', [...CREATED_VENUES]), '查情境新增的場地').map(v => v.id)
+  if (!candidates.length) return []
+  const logs = check(await db.from('audit_logs').select('target_id').eq('action', 'venue.create').in('admin_id', admins).in('target_id', candidates), '查新增場地的紀錄')
+  return [...new Set(logs.map(l => l.target_id).filter((id): id is number => id !== null))]
+}
+
+/** 刪掉測試場地在 Storage 的照片。儲存空間還沒建（migration 018 之前）或刪不掉都不擋清理：留下的只是測試照片 */
+async function removeVenuePhotos(venueIds: number[]): Promise<void> {
+  const bucket = db.storage.from(PHOTO_BUCKET)
+  for (const id of venueIds) {
+    const { data, error } = await bucket.list(`venues/${id}`)
+    if (error || !data?.length) continue
+    await bucket.remove(data.map(f => `venues/${id}/${f.name}`))
+  }
 }
 
 /** 每個情境開始前：清乾淨，再建好共同假資料。回傳場地與帳號的編號 */

@@ -16,6 +16,9 @@ const { data: venue, error } = await useFetch<VenueDetail>(`/api/venues/${id}`)
 if (error.value || !venue.value) throw createError({ statusCode: 404, statusMessage: '找不到這個場地', fatal: true })
 useHead({ title: venue.value.name })
 
+// 超過一張照片時，按「N 張照片」在大照片下面展開全部（12/01：照片可以上傳了，原本這個按鈕還沒有作用）
+const showPhotos = ref(false)
+
 const qDate = String(route.query.date ?? '')
 // 開放時間用這個場地自己的（各場地可以不同）
 const open = venueRange(venue.value)
@@ -59,12 +62,26 @@ const bookTo = computed(() => ({
         <button
           v-if="venue.photo_urls.length > 1"
           type="button"
-          class="absolute top-4 right-0 flex h-10 items-center gap-2 rounded-full bg-white/20 px-3.5 font-bold backdrop-blur md:top-auto md:bottom-[34px]"
+          class="absolute top-4 right-0 flex h-10 cursor-pointer items-center gap-2 rounded-full bg-white/20 px-3.5 font-bold backdrop-blur md:top-auto md:bottom-[34px]"
+          :aria-expanded="showPhotos"
+          aria-controls="venue-photos"
+          @click="showPhotos = !showPhotos"
         >
           <Images class="size-[18px]" />{{ venue.photo_urls.length }} 張照片
         </button>
       </div>
     </section>
+
+    <ul
+      v-if="showPhotos && venue.photo_urls.length > 1"
+      id="venue-photos"
+      class="mx-auto mt-5 grid w-[min(1200px,100%-32px)] grid-cols-2 gap-3 md:grid-cols-5"
+      aria-label="場地照片"
+    >
+      <li v-for="(url, i) in venue.photo_urls" :key="url" class="relative aspect-[4/3] overflow-hidden rounded-md">
+        <img :src="url" :alt="`${venue.name}照片 ${i + 1}`" class="size-full object-cover" loading="lazy">
+      </li>
+    </ul>
 
     <main class="mx-auto grid w-[min(1200px,100%-32px)] items-stretch gap-7 pb-[72px] lg:grid-cols-[1fr_380px]">
       <div>

@@ -12,6 +12,9 @@ export const AUDIT_ACTIONS: Record<string, string> = {
   'venue.activate': '啟用場地',
   'closure.create': '暫停開放',
   'closure.cancel': '取消暫停開放',
+  'venue.photo_add': '上傳照片',
+  'venue.photo_delete': '刪除照片',
+  'venue.photo_move': '調整照片順序',
 }
 
 export function auditActionText(action: string): string {
@@ -23,10 +26,11 @@ const FIELD: Record<string, string> = {
   name: '名稱', type: '類型', capacity: '可容納人數', equipment: '設備', notes: '注意事項',
   price_per_hour: '價格（每小時）', open_hour: '開門', close_hour: '關門', is_active: '狀態',
   venue_name: '場地', date: '日期', start_hour: '開始', end_hour: '結束', reason: '原因',
+  photo: '照片', position: '位置',
 }
 
-/** 不顯示的欄位：內部編號 */
-const HIDDEN = new Set(['venue_id'])
+/** 不顯示的欄位：內部編號、照片的完整網址（留著查問題用，畫面看檔名就好） */
+const HIDDEN = new Set(['venue_id', 'photo_url'])
 
 function show(key: string, value: unknown): string {
   if (value === null || value === undefined || value === '') return '（空）'
@@ -34,6 +38,7 @@ function show(key: string, value: unknown): string {
   if (key === 'price_per_hour') return `$${value}`
   if (key === 'capacity') return `${value} 人`
   if (key === 'is_active') return value ? '啟用' : '停用'
+  if (key === 'position') return `第 ${value} 張`
   return String(value)
 }
 
@@ -42,6 +47,7 @@ function show(key: string, value: unknown): string {
  *   修改：「價格（每小時） $300 → $350」
  *   新增（修改前是空的）：「名稱 C 籃球場」
  *   刪除（修改後是空的）：「原因 地板保養」
+ *   修改前後一樣的欄位只寫一次：調整照片順序「照片 側面.png」「位置 第 2 張 → 第 1 張」
  */
 export function auditChanges(before: Record<string, unknown> | null, after: Record<string, unknown> | null): string[] {
   // 照上面 FIELD 的順序排（資料庫存的 jsonb 不保證欄位順序，不排的話會出現「日期、原因、結束、開始」）
@@ -52,7 +58,10 @@ export function auditChanges(before: Record<string, unknown> | null, after: Reco
     .sort((a, b) => rank(a) - rank(b))
   return keys.map((k) => {
     const label = FIELD[k] ?? k
-    if (before && after) return `${label} ${show(k, before[k])} → ${show(k, after[k])}`
+    if (before && after) {
+      const [from, to] = [show(k, before[k]), show(k, after[k])]
+      return from === to ? `${label} ${to}` : `${label} ${from} → ${to}`
+    }
     return `${label} ${show(k, (after ?? before)![k])}`
   })
 }

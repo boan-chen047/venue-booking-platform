@@ -3,10 +3,11 @@
 // 左邊是所有場地（含停用的），點一個在右邊改它的設定、停用或重新啟用、設定暫停開放。
 // 11/30 起可以修改（migration 017）：每個動作在資料庫同一個交易裡檢查、寫入、記操作紀錄（E3）。
 // 停用、縮短開放時間、暫停開放遇到已經有人訂的時段會被擋下，列出這些預約（D1-Q1、Q3）。
-// 照片的上傳、刪除、調順序要先建 Supabase Storage，下一批做。
+// 照片（12/01，migration 018）：上傳、刪除、用「往前」「往後」調順序，第一張當卡片照片（D1 規則 5、Q7）。
 // 看哪一個場地記在網址上（?id=3）；沒帶就看第一個
 import type { AdminBookingConflict, AdminVenues } from '#shared/types/admin'
 import { formatHour, formatSlotDate, todayTaipei } from '#shared/utils/slot'
+import { PHOTO_MAX_BYTES, PHOTO_MAX_COUNT, PHOTO_MESSAGES, PHOTO_TYPES, photoName } from '#shared/utils/venuePhotos'
 
 definePageMeta({ layout: 'admin', middleware: 'admin' })
 useHead({ title: '場地設定｜後台' })
@@ -152,6 +153,85 @@ async function createVenue() {
     createBusy.value = false
   }
 }
+
+// ── 照片（D1 規則 5、Q7，migration 018） ──
+const photoMessage = ref<{ tone: 'info' | 'error', text: string } | null>(null)
+watch(() => current.value?.id, () => { photoMessage.value = null })
+const photoBusy = ref(false)
+const PHOTO_CODE_TEXT: Record<string, string> = { PHOTO_TYPE: PHOTO_MESSAGES.type, PHOTO_SIZE: PHOTO_MESSAGES.size, PHOTO_LIMIT: PHOTO_MESSAGES.limit }
+function photoError(e: unknown, fallback: string): string {
+  const code = (e as ApiError).data?.data?.code ?? (e as { code?: string }).code
+  if (code && PHOTO_CODE_TEXT[code]) return PHOTO_CODE_TEXT[code]
+  if (code) return explain(e, '').text
+  return fallback
+}
+
+/**
+ * 照片的動作共用：送出時是哪個場地，完成前管理者切到別的場地就不顯示提示（跟上面的表單一樣）。
+ * 一次只做一個動作，連按不會重複上傳或連移兩格
+ */
+async function photoAction(run: (venueId: number) => Promise<unknown>, done: string, failed: string) {
+  const v = current.value
+  if (!v || photoBusy.value) return
+  const venueId = v.id
+  photoBusy.value = true
+  photoMessage.value = null
+  try {
+    await run(venueId)
+    await refresh()
+    if (current.value?.id === venueId) photoMessage.value = { tone: 'info', text: done }
+  }
+  catch (e) {
+    if (current.value?.id === venueId) photoMessage.value = { tone: 'error', text: photoError(e, failed) }
+  }
+  finally {
+    photoBusy.value = false
+  }
+}
+
+/**
+ * 上傳：先跟後端拿一次性的上傳網址，瀏覽器直接把檔案傳到 Storage，再請後端加進場地。
+ * 照片不經過我們的伺服器：Vercel 的函式收的請求最大 4.5MB，5MB 的照片傳不進來（04 照片 API）。
+ * 格式、大小、張數前端先擋一次（D1-Q2），後端和儲存空間都會再擋
+ */
+function uploadPhoto(event: Event) {
+  const input = event.target as HTMLInputElement
+  const file = input.files?.[0]
+  input.value = '' // 同一個檔案再選一次也要觸發
+  const v = current.value
+  if (!file || !v || photoBusy.value) return
+  const local = !Object.hasOwn(PHOTO_TYPES, file.type)
+    ? PHOTO_MESSAGES.type
+    : file.size > PHOTO_MAX_BYTES ? PHOTO_MESSAGES.size : v.photo_urls.length >= PHOTO_MAX_COUNT ? PHOTO_MESSAGES.limit : null
+  if (local) {
+    photoMessage.value = { tone: 'error', text: local }
+    return
+  }
+  return photoAction(async (venueId) => {
+    const signed = await $fetch<{ path: string, url: string }>(`/api/admin/venues/${venueId}/photos/upload-url`, {
+      method: 'POST', body: { name: file.name, type: file.type, size: file.size },
+    })
+    const put = await fetch(signed.url, { method: 'PUT', body: file, headers: { 'content-type': file.type, 'x-upsert': 'false' } })
+    // 儲存空間擋下（大小、格式）時照一樣的說法；其他錯誤顯示「上傳失敗」。
+    // Storage 有時回 400、把 413／415 放在回應的 statusCode 欄位，兩個都看
+    if (!put.ok) {
+      const detail = await put.json().catch(() => ({})) as { statusCode?: string | number }
+      const status = Number(detail.statusCode ?? put.status)
+      throw Object.assign(new Error(`storage ${put.status}`), { code: status === 413 ? 'PHOTO_SIZE' : status === 415 ? 'PHOTO_TYPE' : undefined })
+    }
+    await $fetch<{ photo_urls: string[] }>(`/api/admin/venues/${venueId}/photos`, { method: 'POST', body: { path: signed.path } })
+  }, '上傳成功。', '上傳失敗，請稍後再試一次。')
+}
+const movePhoto = (url: string, direction: 'forward' | 'backward') => photoAction(
+  venueId => $fetch<{ photo_urls: string[] }>(`/api/admin/venues/${venueId}/photos/move`, { method: 'POST', body: { url, direction } }),
+  '已調整照片順序。',
+  '調整順序失敗，請重新整理後再試一次。',
+)
+const deletePhoto = (url: string) => photoAction(
+  venueId => $fetch<{ photo_urls: string[] }>(`/api/admin/venues/${venueId}/photos`, { method: 'DELETE', body: { url } }),
+  '已刪除照片。',
+  '刪除失敗，請重新整理後再試一次。',
+)
 
 // ── 暫停開放 ──
 const closureForm = reactive({ date: '', start_hour: 9, end_hour: 21, reason: '' })
@@ -310,17 +390,37 @@ async function cancelClosure(id: number) {
             </div>
           </form>
 
-          <div class="mt-5 grid gap-2 border-t border-border pt-5">
-            <p class="text-sm font-bold text-muted-foreground">照片（最多 5 張）</p>
-            <ul v-if="current.photo_urls.length" class="grid grid-cols-3 gap-2.5 md:grid-cols-5">
-              <li v-for="(url, i) in current.photo_urls" :key="url" class="relative aspect-[4/3] overflow-hidden rounded-md">
-                <img :src="url" :alt="`${current.name}照片 ${i + 1}`" class="size-full object-cover" loading="lazy">
-                <span v-if="i === 0" class="absolute top-1.5 left-1.5 rounded-[5px] bg-black/40 px-1.5 text-[11.5px] font-bold text-white">卡片照片</span>
+          <section class="mt-5 grid gap-3 border-t border-border pt-5" aria-label="照片">
+            <div class="flex flex-wrap items-center justify-between gap-2.5">
+              <p class="text-sm font-bold text-muted-foreground">照片（JPG、PNG、WebP，每張 5MB 以內，最多 5 張；第一張是卡片照片）</p>
+              <!-- 檔案選擇框藏起來，用跟按鈕一樣大小的 label 點開（固定尺寸，04 第六章） -->
+              <label
+                :class="['inline-flex h-10 w-[112px] shrink-0 items-center justify-center rounded-md text-[15px] font-black text-white has-[:focus-visible]:outline-3 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ring', photoBusy ? 'pointer-events-none bg-[#C3CCD8]' : 'cursor-pointer bg-primary shadow-[inset_0_-3px_0_rgb(0_0_0/.18)] hover:bg-[#0A5EB8]']"
+              >
+                {{ photoBusy ? '處理中…' : '上傳照片' }}
+                <input type="file" accept="image/jpeg,image/png,image/webp" class="sr-only" aria-label="上傳照片" :disabled="photoBusy" @change="uploadPhoto">
+              </label>
+            </div>
+            <ul v-if="current.photo_urls.length" class="grid grid-cols-[repeat(auto-fill,minmax(216px,1fr))] gap-3">
+              <li v-for="(url, i) in current.photo_urls" :key="url" class="grid gap-1.5" :aria-label="photoName(url)">
+                <div class="relative aspect-[2/1] overflow-hidden rounded-md bg-muted">
+                  <img :src="url" :alt="photoName(url)" class="size-full object-cover" loading="lazy">
+                  <span v-if="i === 0" class="absolute top-1.5 left-1.5 rounded-[5px] bg-black/50 px-1.5 text-[11.5px] font-bold text-white">卡片照片</span>
+                </div>
+                <p class="truncate text-sm" :title="photoName(url)">{{ photoName(url) }}</p>
+                <!-- 第一張沒有「往前」、最後一張沒有「往後」（Q7）；沒有的位置留空，按鈕不會跟著跳 -->
+                <div class="flex gap-1.5">
+                  <ActionButton v-if="i > 0" kind="ghost" size="sm" class="w-16" :disabled="photoBusy" @click="movePhoto(url, 'forward')">往前</ActionButton>
+                  <span v-else class="w-16 shrink-0" />
+                  <ActionButton v-if="i < current.photo_urls.length - 1" kind="ghost" size="sm" class="w-16" :disabled="photoBusy" @click="movePhoto(url, 'backward')">往後</ActionButton>
+                  <span v-else class="w-16 shrink-0" />
+                  <ActionButton kind="danger" size="sm" class="w-16" :disabled="photoBusy" @click="deletePhoto(url)">刪除</ActionButton>
+                </div>
               </li>
             </ul>
             <p v-else class="text-muted-foreground">還沒有照片，首頁卡片顯示預設的圖。</p>
-            <ComingSoon>上傳、刪除照片和調整順序還在製作中。</ComingSoon>
-          </div>
+            <NoticeBox v-if="photoMessage" :tone="photoMessage.tone">{{ photoMessage.text }}</NoticeBox>
+          </section>
         </AppPanel>
 
         <AppPanel title="暫停開放" body="white" class="[&>div]:p-0">
