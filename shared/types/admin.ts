@@ -187,7 +187,6 @@ export interface AdminReport {
   venues: { id: number, name: string, paid_hours: number, open_hours: number, usage_pct: number }[]
 }
 
-/** GET /api/admin/audit-logs?date=&admin_id=&action= */
 /** GET /api/admin/audit-logs?from=&to=&admin_id=&action=：操作紀錄（E3） */
 export interface AdminAuditLogs {
   /** 查詢的日期範圍（含頭含尾，YYYY-MM-DD） */

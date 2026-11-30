@@ -52,7 +52,8 @@ export default defineEventHandler(async (event): Promise<AdminAuditLogs> => {
 
   const asObject = (v: unknown) => (v && typeof v === 'object' && !Array.isArray(v) ? v as Record<string, unknown> : null)
   function target(l: { target_type: string, target_id: number | null, before: unknown, after: unknown }): string {
-    if (l.target_type === 'venue' && l.target_id) return venueName.get(l.target_id) ?? `場地 #${l.target_id}`
+    // 場地被刪掉（例如測試場地清掉）時，用紀錄裡存的名稱
+    if (l.target_type === 'venue' && l.target_id) return venueName.get(l.target_id) ?? String(asObject(l.after)?.name ?? asObject(l.before)?.name ?? `場地 #${l.target_id}`)
     if (l.target_type === 'closure') {
       const c = asObject(l.after) ?? asObject(l.before)
       if (c?.date) return `${c.venue_name ?? ''} ${formatSlotDate(String(c.date))} ${formatHour(Number(c.start_hour))}–${formatHour(Number(c.end_hour))}`.trim()

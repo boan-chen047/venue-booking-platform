@@ -18,6 +18,7 @@ export default defineEventHandler(async (event): Promise<{ changed: boolean }> =
   }
   for (const key of ['capacity', 'price_per_hour', 'open_hour', 'close_hour']) {
     const v = intField(body, key)
+    checkVenueRange(key, v)
     if (v !== undefined) changes[key] = v
   }
   if (body.is_active !== undefined) {

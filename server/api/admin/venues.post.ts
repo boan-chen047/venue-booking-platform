@@ -10,18 +10,25 @@ export default defineEventHandler(async (event): Promise<{ id: number }> => {
   const name = textField(b, 'name', 50)
   const type = textField(b, 'type', 30)
   const capacity = intField(b, 'capacity')
+  const price = intField(b, 'price_per_hour')
+  const openHour = intField(b, 'open_hour')
+  const closeHour = intField(b, 'close_hour')
   if (!name?.trim()) adminFail('VALIDATION_FAILED', { field: 'name' })
   if (!type?.trim()) adminFail('VALIDATION_FAILED', { field: 'type' })
   if (capacity === undefined) adminFail('VALIDATION_FAILED', { field: 'capacity' })
+  checkVenueRange('capacity', capacity)
+  checkVenueRange('price_per_hour', price)
+  checkVenueRange('open_hour', openHour)
+  checkVenueRange('close_hour', closeHour)
 
   const r = await callAdminFunction<{ id: number }>('admin_create_venue', {
     p_admin_id: admin.id,
     p_name: name,
     p_type: type,
     p_capacity: capacity,
-    p_price_per_hour: intField(b, 'price_per_hour'),
-    p_open_hour: intField(b, 'open_hour'),
-    p_close_hour: intField(b, 'close_hour'),
+    p_price_per_hour: price,
+    p_open_hour: openHour,
+    p_close_hour: closeHour,
     p_equipment: textField(b, 'equipment') ?? '',
     p_notes: textField(b, 'notes') ?? '',
   })

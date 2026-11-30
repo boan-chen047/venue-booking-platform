@@ -33,10 +33,12 @@ export default defineEventHandler(async (event): Promise<CreateBookingResult> =>
   const userId = member.id
 
   const body = (await readBody<Partial<CreateBookingBody>>(event)) ?? {}
-  const venueId = Number(body.venue_id)
+  // 整數欄位只收數字（或只有數字的文字）：Number(null)、Number(false) 都是 0，00:00 開門的場地會被當成選了 00:00
+  const int = (v: unknown) => (typeof v === 'number' || (typeof v === 'string' && /^\d{1,10}$/.test(v)) ? Number(v) : Number.NaN)
+  const venueId = int(body.venue_id)
   const date = String(body.date ?? '')
-  const hour = Number(body.start_hour)
-  const hours = Number(body.hours)
+  const hour = int(body.start_hour)
+  const hours = int(body.hours)
 
   // 欄位格式不對
   if (!Number.isInteger(venueId) || venueId <= 0 || !/^\d{4}-\d{2}-\d{2}$/.test(date) || !Number.isInteger(hour) || !Number.isInteger(hours)) {

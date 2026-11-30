@@ -113,6 +113,7 @@ export async function seedTestData(): Promise<{ venues: Map<string, number>, use
       line_user_id: p.lineUserId, line_display_name: 'name' in p ? p.name : p.lineUserId, name: 'name' in p ? p.name : p.lineUserId,
       phone: p.phone, role: p.role, privacy_agreed_at: new Date().toISOString(),
       suspended_at: null, suspend_reason: null, banned_until: null, ban_reason: null, unpaid_count: 0, unpaid_month: null,
+      deletion_requested_at: null, deleted_at: null,
     })),
     { onConflict: 'line_user_id' },
   ).select('id, line_user_id'), '準備長久保留的測試帳號')

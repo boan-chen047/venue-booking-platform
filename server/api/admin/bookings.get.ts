@@ -10,7 +10,7 @@ export default defineEventHandler(async (event): Promise<AdminOverview> => {
 
   const [venues, bookings, closures] = await Promise.all([
     db.from('venues').select('id, name, open_hour, close_hour').eq('is_active', true).order('sort_order').order('id'),
-    db.from('bookings').select('id, venue_id, start_hour, hours, status, expires_at, user:users(name, deleted_at)')
+    db.from('bookings').select('id, venue_id, start_hour, hours, status, expires_at, user:users(name, deleted_at), slots:booking_slots(hour)')
       .eq('date', date).in('status', ['pending', 'payment_confirming', 'paid', 'cancelling']),
     db.from('venue_closures').select('id, venue_id, start_hour, end_hour, reason').eq('date', date),
   ])
@@ -23,6 +23,8 @@ export default defineEventHandler(async (event): Promise<AdminOverview> => {
   const list = (bookings.data ?? [])
     // 過了付款期限的待付款，排程還沒處理：時段其實已經放出來了，不列
     .filter(b => active.has(b.venue_id) && !(b.status === 'pending' && Date.parse(b.expires_at) <= now))
+    // 晚到付款轉退款的「取消中」本來就沒占時段：畫上去會蓋掉同一格別人真正的預約
+    .filter(b => b.status !== 'cancelling' || (b.slots ?? []).length > 0)
     .map(b => ({
       id: b.id,
       venue_id: b.venue_id,

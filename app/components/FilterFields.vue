@@ -1,12 +1,12 @@
 <script setup lang="ts">
 // 篩選欄位（04 第六章（一））：欄位只寫一次，電腦版直接排一排（layout="row"），
 // 手機、平板放進從下方滑出的面板（layout="sheet"）。改了欄位不會馬上查詢，由頁面決定什麼時候套用。
-import { DEFAULT_RANGE, bookableHours, formatHour, formatSlotDate, maxHours, type OpenRange } from '#shared/utils/slot'
+// 11/30 拿掉「時數」：卡片一律看開始時間那 1 小時，要打幾小時到選時段頁再選（使用者決定，見決策紀錄）。
+import { DEFAULT_RANGE, bookableHours, formatHour, formatSlotDate, type OpenRange } from '#shared/utils/slot'
 
 export interface Filters {
   date: string
   hour: number
-  hours: number
   type: string // ''＝全部
   capacity: number // 0＝不限
   availableOnly: boolean
@@ -20,22 +20,18 @@ const model = defineModel<Filters>({ required: true })
 const CAPACITIES = [0, 4, 10, 20]
 
 const hourOptions = computed(() => bookableHours(model.value.date, new Date(), props.ranges))
-const hoursOptions = computed(() => Array.from({ length: maxHours(model.value.hour, props.ranges) }, (_, i) => i + 1))
 
-// 換日期後原本的開始時間可能已經過了；換開始時間後時數可能超過關門時間
-watch(() => model.value.date, () => {
+// 換日期後原本的開始時間可能已經過了；開著篩選面板時場地的開放時間變了（後端重新查詢回來）：開始時間夾回還能選的
+watch([() => model.value.date, () => props.ranges], () => {
   if (!hourOptions.value.includes(model.value.hour) && hourOptions.value[0] !== undefined) model.value.hour = hourOptions.value[0]
-})
-watch(() => model.value.hour, () => {
-  model.value.hours = Math.min(model.value.hours, maxHours(model.value.hour, props.ranges))
-})
+}, { deep: true })
 
 const id = useId()
 const isRow = computed(() => props.layout === 'row')
 </script>
 
 <template>
-  <div :class="isRow ? 'grid grid-cols-[repeat(5,1fr)_auto] gap-2.5' : 'grid grid-cols-2 gap-2.5'">
+  <div :class="isRow ? 'grid grid-cols-[repeat(4,1fr)_auto] gap-2.5' : 'grid grid-cols-2 gap-2.5'">
     <div class="field">
       <label :for="`${id}-d`">{{ isRow ? '日期' : '日期（30 天內）' }}</label>
       <select :id="`${id}-d`" v-model="model.date">
@@ -46,12 +42,6 @@ const isRow = computed(() => props.layout === 'row')
       <label :for="`${id}-t`">開始時間</label>
       <select :id="`${id}-t`" v-model.number="model.hour">
         <option v-for="h in hourOptions" :key="h" :value="h">{{ formatHour(h) }}</option>
-      </select>
-    </div>
-    <div class="field">
-      <label :for="`${id}-h`">{{ isRow ? '時數' : '時數（1～3 小時）' }}</label>
-      <select :id="`${id}-h`" v-model.number="model.hours">
-        <option v-for="n in hoursOptions" :key="n" :value="n">{{ n }} 小時</option>
       </select>
     </div>
     <div class="field">

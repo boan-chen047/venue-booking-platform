@@ -21,10 +21,10 @@ const ranges = computed(() => data.value?.ranges ?? [DEFAULT_RANGE])
 // 選擇器的條件，從後端回的時段開始
 const toFilters = (q: VenueQuery = {}): Filters => {
   const slot = data.value?.slot ?? defaultSlot(new Date(), ranges.value)
-  return { date: slot.date, hour: slot.hour, hours: slot.hours, type: q.type ?? '', capacity: q.capacity ?? 0, availableOnly: q.available_only ?? false }
+  return { date: slot.date, hour: slot.hour, type: q.type ?? '', capacity: q.capacity ?? 0, availableOnly: q.available_only ?? false }
 }
 const toQuery = (f: Filters): VenueQuery => ({
-  date: f.date, hour: f.hour, hours: f.hours,
+  date: f.date, hour: f.hour,
   ...(f.type && { type: f.type }), ...(f.capacity && { capacity: f.capacity }), ...(f.availableOnly && { available_only: true }),
 })
 const filters = ref<Filters>(toFilters())
@@ -42,27 +42,20 @@ watch(filters, (f) => {
   applied.value = toQuery(f)
 }, { deep: true })
 
-// 11/30 起也比對時數：場地縮短開放時間後，後端可能只改時數（例如 19:00 開始只剩 1 小時能訂）。
 // 一開始沒帶條件、或定時重新查詢時後端換了預設時段，也要跟著同步（不顯示提示）
 watch(() => data.value?.slot, (slot) => {
   if (!slot) return
   const f = filters.value
-  if (slot.date === f.date && slot.hour === f.hour && slot.hours === f.hours) return
+  if (slot.date === f.date && slot.hour === f.hour) return
   const asked = applied.value
   if (asked.date !== undefined && asked.hour !== undefined) {
-    const askedHours = Number(asked.hours ?? 1)
-    if (slot.date === asked.date && slot.hour === Number(asked.hour)) {
-      slotNotice.value = `${formatHour(slot.hour)} 起沒有場地能連續訂 ${askedHours} 小時，改成 ${slot.hours} 小時。`
-    }
-    else {
-      const sameDay = slot.date === asked.date
-      const from = sameDay ? formatHour(Number(asked.hour)) : `${formatSlotDate(asked.date)} ${formatHour(Number(asked.hour))}`
-      const to = sameDay ? formatHour(slot.hour) : `${formatSlotDate(slot.date)} ${formatHour(slot.hour)}`
-      slotNotice.value = `${from} 已經不能預約（過了預約截止時間，或不在場地的開放時間內），改顯示 ${to}。`
-    }
+    const sameDay = slot.date === asked.date
+    const from = sameDay ? formatHour(Number(asked.hour)) : `${formatSlotDate(asked.date)} ${formatHour(Number(asked.hour))}`
+    const to = sameDay ? formatHour(slot.hour) : `${formatSlotDate(slot.date)} ${formatHour(slot.hour)}`
+    slotNotice.value = `${from} 已經不能預約（過了預約截止時間，或不在場地的開放時間內），改顯示 ${to}。`
   }
   syncingFromServer = true
-  filters.value = { ...f, date: slot.date, hour: slot.hour, hours: slot.hours }
+  filters.value = { ...f, date: slot.date, hour: slot.hour }
 })
 
 // 手機、平板：收在「篩選」按鈕，面板裡改完按「套用」才查（一次改好幾個欄位時卡片不會一直跳）
@@ -75,13 +68,13 @@ function applySheet() {
 }
 function clearSheet() {
   const s = defaultSlot(new Date(), ranges.value)
-  draft.value = { date: s.date, hour: s.hour, hours: s.hours, type: '', capacity: 0, availableOnly: false }
+  draft.value = { date: s.date, hour: s.hour, type: '', capacity: 0, availableOnly: false }
 }
 
 const summary = computed(() => {
   const f = filters.value
   return {
-    when: `${formatSlotDate(f.date)} ${formatHour(f.hour)}・${f.hours} 小時`,
+    when: `${formatSlotDate(f.date)} ${formatHour(f.hour)}`,
     what: `${f.type || '全部類型'}・${f.capacity ? `${f.capacity} 人以上` : '人數不限'}${f.availableOnly ? '・只看空閒' : ''}`,
   }
 })

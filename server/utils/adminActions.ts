@@ -88,6 +88,21 @@ export function intField(body: Record<string, unknown>, key: string): number | u
   return n
 }
 
+/**
+ * 場地數字欄位的範圍：API 先擋，不然像人數 50000 會在資料庫檢查前就超出 smallint 變成 500。
+ * 資料庫函式還會再檢查一次（規則只是同一組數字）
+ */
+const VENUE_RANGES: Record<string, [number, number, string]> = {
+  capacity: [1, 999, 'capacity'],
+  price_per_hour: [1, 100000, 'price_per_hour'],
+  open_hour: [0, 23, 'hours'],
+  close_hour: [1, 24, 'hours'],
+}
+export function checkVenueRange(key: string, value: number | undefined): void {
+  const r = VENUE_RANGES[key]
+  if (r && value !== undefined && (value < r[0] || value > r[1])) adminFail('VALIDATION_FAILED', { field: r[2] })
+}
+
 /** 真的存在的日期（YYYY-MM-DD）：2026-02-30 這種 Date.parse 會自動進位成 3 月的，也要擋 */
 export function isCalendarDate(value: string): boolean {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false
@@ -98,10 +113,10 @@ export function isCalendarDate(value: string): boolean {
   return !Number.isNaN(t) && new Date(t).toISOString().slice(0, 10) === value
 }
 
-/** 請求內容裡的文字欄位：沒帶回 undefined；帶了但不是文字就回 400 */
+/** 請求內容裡的文字欄位：沒帶回 undefined；帶了但不是文字（包括 null）就回 400 */
 export function textField(body: Record<string, unknown>, key: string, max = 2000): string | undefined {
   const v = body[key]
-  if (v === undefined || v === null) return undefined
+  if (v === undefined) return undefined
   if (typeof v !== 'string' || v.length > max) adminFail('VALIDATION_FAILED', { field: key })
   return v
 }

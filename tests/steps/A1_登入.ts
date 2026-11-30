@@ -2,7 +2,7 @@
 import { expect, type Page } from '@playwright/test'
 import { Given, Then, When } from './fixtures'
 import { D, H, P } from './共用'
-import { PEOPLE, check, db, type PersonName } from './support/db'
+import { PEOPLE, check, db, displayName, type PersonName } from './support/db'
 import { realDate } from './support/dates'
 import { card, chooseSlot, open, slotButton, visibleAction } from './support/ui'
 
@@ -11,7 +11,7 @@ const loginButton = (page: Page) => page.getByRole('banner').getByRole('button',
 const privacy = (page: Page) => page.getByRole('region', { name: '隱私權說明內容' })
 
 async function devLogin(page: Page, who: string, redirect = '/') {
-  await open(page, `/api/auth/dev-login?line_user_id=${PEOPLE[who as PersonName].lineUserId}&name=${encodeURIComponent(who)}&redirect=${encodeURIComponent(redirect)}`)
+  await open(page, `/api/auth/dev-login?line_user_id=${PEOPLE[who as PersonName].lineUserId}&name=${encodeURIComponent(displayName(who as PersonName))}&redirect=${encodeURIComponent(redirect)}`)
 }
 
 /** 第一次登入的人：同意隱私權說明，到第 2 步 */
@@ -138,17 +138,17 @@ Then(re(`${P}不會看到隱私權說明和填資料的畫面`), async ({ world 
   const page = (await world.actor(who)).page
   await expect(page).toHaveURL(/\/$/)
   // 頁首顯示名字（11/30 起名字不是按鈕，選單直接排在頂端列）
-  await expect(page.getByRole('banner').getByLabel(new RegExp(`已登入：.*${who}`))).toBeVisible()
+  await expect(page.getByRole('banner').getByLabel(new RegExp(`已登入：.*${displayName(who as PersonName)}`))).toBeVisible()
   await expect(privacy(page)).toHaveCount(0)
 })
 
 // ── 規則 3：登入後直接接著原本的動作 ──
 
-Given(re(`${P}還沒登入，正在看首頁 ${D} ${H} 共 (\\d) 小時的場地卡片`), async ({ world }, who: string, date: string, hour: string, hours: string) => {
+Given(re(`${P}還沒登入，正在看首頁 ${D} ${H} 的場地卡片`), async ({ world }, who: string, date: string, hour: string) => {
   const page = await world.use(who)
   await open(page, '/')
   const day = realDate(date, world.anchor)
-  await chooseSlot(page, { date: day, hour: Number(hour), hours: Number(hours) })
+  await chooseSlot(page, { date: day, hour: Number(hour) })
   // 選完後卡片要等後端回應才會換成新的時段；等「預約」的連結帶著剛選的日期和時間再往下，
   // 不然下一步會按到還帶著舊時段的連結
   await expect(page.locator(`article a[href*="date=${day}&hour=${Number(hour)}&"]`).first()).toBeVisible()

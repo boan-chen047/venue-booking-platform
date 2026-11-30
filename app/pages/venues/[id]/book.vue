@@ -19,10 +19,11 @@ if (error.value || !venue.value) throw createError({ statusCode: 404, statusMess
 useHead({ title: `選時段｜${venue.value.name}` })
 
 // 開放時間用這個場地自己的（各場地可以不同，後台 D1 可以改）
-const open = venueRange(venue.value)
-const dates = dateOptions(new Date(), open)
+// 送出失敗時會重新讀場地（管理者可能剛改了價格、開放時間），所以這兩個跟著場地資料算
+const open = computed(() => venueRange(venue.value!))
+const dates = computed(() => dateOptions(new Date(), open.value))
 const qDate = String(route.query.date ?? '')
-const date = ref(dates.includes(qDate) ? qDate : defaultSlot(new Date(), open).date)
+const date = ref(dates.value.includes(qDate) ? qDate : defaultSlot(new Date(), open.value).date)
 const { data: day, refresh } = await useFetch<DaySlots>(`/api/venues/${id}/slots`, { query: { date } })
 // 後端回的日期可能跟問的不一樣（那天已經沒有能訂的時段，例如場地剛縮短開放時間）：畫面跟著後端的日期，
 // 不然會把別天的時段畫在這天，點了也選不起來
@@ -41,7 +42,7 @@ function initialRange(): HourRange | null {
   if (replacedFrom) return null
   const h = Number(route.query.hour)
   if (!free.value.includes(h)) return null
-  const n = Math.min(Math.max(Number(route.query.hours) || 1, 1), maxHours(h, open))
+  const n = Math.min(Math.max(Number(route.query.hours) || 1, 1), maxHours(h, open.value))
   for (let i = 0; i < n; i++) if (!free.value.includes(h + i)) return { start: h, end: h }
   return { start: h, end: h + n - 1 }
 }
@@ -143,6 +144,10 @@ async function submit() {
         // 登入過期了（例如在別的裝置申請過刪除帳號）
         problem.value = '登入已經過期，請重新登入再送出。'
         break
+      case 'NOT_FOUND':
+        // 開著這頁時場地被停用了
+        problem.value = '這個場地已經停用，不能預約了。請回首頁改選其他場地。'
+        break
       case 'ONBOARDING_REQUIRED':
         problem.value = '請先完成註冊（同意隱私權說明、填姓名電話）再預約。'
         break
@@ -152,7 +157,12 @@ async function submit() {
     // 時段狀態可能已經變了：清掉選取、重新載入
     range.value = null
     warning.value = null
-    await refresh()
+    // 場地也重新讀（管理者可能剛改了價格、開放時間）；讀不到（場地剛停用、網路斷了）就留著原本的資料，
+    // 不然 useFetch 的 refresh 失敗會把場地清空，整頁連錯誤說明都不見
+    await Promise.all([
+      refresh(),
+      $fetch<VenueDetail>(`/api/venues/${id}`).then((v) => { venue.value = v }).catch(() => {}),
+    ])
   }
   finally {
     // 正在跳去綠界時按鈕維持「送出中」，不讓人再按一次

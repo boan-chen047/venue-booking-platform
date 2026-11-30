@@ -9,11 +9,11 @@ import { card, chooseSlot, open } from './support/ui'
 
 const re = (s: string) => new RegExp(`^${s}$`)
 
-When(re(`${P}打開首頁，選 ${D} ${H} 共 (\\d) 小時(?:、場地類型「(.+)」)?(?:、可容納 (\\d+) 人以上)?(、只看空閒)?`), async ({ world }, who: string, date: string, hour: string, hours: string, type?: string, capacity?: number, availableOnly?: string) => {
+When(re(`${P}打開首頁，選 ${D} ${H}(?:、場地類型「(.+)」)?(?:、可容納 (\\d+) 人以上)?(、只看空閒)?`), async ({ world }, who: string, date: string, hour: string, type?: string, capacity?: number, availableOnly?: string) => {
   const page = await world.use(who)
   await open(page, '/')
   await chooseSlot(page, {
-    date: realDate(date, world.anchor), hour: Number(hour), hours: Number(hours),
+    date: realDate(date, world.anchor), hour: Number(hour),
     type, capacity: capacity ? Number(capacity) : 0, availableOnly: !!availableOnly,
   })
 })

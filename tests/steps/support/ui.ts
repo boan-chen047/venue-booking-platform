@@ -4,7 +4,6 @@ import { expect, type Locator, type Page } from '@playwright/test'
 export interface SlotChoice {
   date: string // 真的日期 YYYY-MM-DD
   hour: number
-  hours: number
   type?: string
   capacity?: number
   availableOnly?: boolean
@@ -25,10 +24,9 @@ export async function chooseSlot(page: Page, c: SlotChoice): Promise<void> {
   else {
     scope = page.locator('[aria-label="篩選場地"]')
   }
-  // 日期 → 開始時間 → 時數：換日期可能改掉開始時間、換開始時間可能改掉時數（FilterFields.vue）
+  // 先日期再開始時間：換日期可能改掉開始時間（FilterFields.vue）
   await scope.getByLabel(/^日期/).selectOption(c.date)
   await scope.getByLabel('開始時間').selectOption(String(c.hour))
-  await scope.getByLabel(/^時數/).selectOption(String(c.hours))
   await scope.getByLabel('場地類型').selectOption(c.type ?? '')
   await scope.getByLabel('可容納人數').selectOption(String(c.capacity ?? 0))
   await scope.getByLabel('只看空閒').setChecked(c.availableOnly ?? false)

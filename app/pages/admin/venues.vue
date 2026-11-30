@@ -171,19 +171,23 @@ watch(() => current.value?.id, () => { closureMessage.value = null })
 const closureSaving = ref(false)
 async function addClosure() {
   if (!current.value || closureSaving.value) return
+  // 送出時是哪個場地：完成前切到別的場地的話，不要把提示顯示在新場地、也不要清掉新場地正在填的原因
+  const venueId = current.value.id
   closureSaving.value = true
   closureMessage.value = null
   try {
-    await $fetch(`/api/admin/venues/${current.value.id}/closures`, {
+    await $fetch(`/api/admin/venues/${venueId}/closures`, {
       method: 'POST',
       body: { date: closureForm.date, start_hour: closureForm.start_hour, end_hour: closureForm.end_hour, reason: closureForm.reason.trim() },
     })
     await refresh()
-    closureForm.reason = ''
-    closureMessage.value = { tone: 'info', text: '已設定暫停開放。', conflicts: [] }
+    if (current.value?.id === venueId) {
+      closureForm.reason = ''
+      closureMessage.value = { tone: 'info', text: '已設定暫停開放。', conflicts: [] }
+    }
   }
   catch (e) {
-    closureMessage.value = { tone: 'error', ...explain(e, '這段時間已經有人訂了，不能暫停開放。請先處理這些預約：') }
+    if (current.value?.id === venueId) closureMessage.value = { tone: 'error', ...explain(e, '這段時間已經有人訂了，不能暫停開放。請先處理這些預約：') }
   }
   finally {
     closureSaving.value = false
@@ -192,7 +196,7 @@ async function addClosure() {
 
 /** 還沒開始的才能取消（Q5）；畫面上的判斷只決定要不要放按鈕，後端會再檢查一次 */
 // 頁面開著跨過開始時間，「取消」按鈕要跟著消失：每 30 秒更新一次現在時間
-const now = ref(Date.now())
+const now = useState('admin-venues-now', () => Date.now())
 let timer: ReturnType<typeof setInterval> | undefined
 onMounted(() => {
   now.value = Date.now()
@@ -203,15 +207,16 @@ const notStarted = (c: { date: string, start_hour: number }) => Date.parse(`${c.
 const cancelling = ref<number | null>(null)
 async function cancelClosure(id: number) {
   if (cancelling.value !== null) return
+  const venueId = current.value?.id
   cancelling.value = id
   closureMessage.value = null
   try {
     await $fetch(`/api/admin/closures/${id}`, { method: 'DELETE' })
     await refresh()
-    closureMessage.value = { tone: 'info', text: '已取消暫停開放，時段重新開放了。', conflicts: [] }
+    if (current.value?.id === venueId) closureMessage.value = { tone: 'info', text: '已取消暫停開放，時段重新開放了。', conflicts: [] }
   }
   catch (e) {
-    closureMessage.value = { tone: 'error', ...explain(e, '') }
+    if (current.value?.id === venueId) closureMessage.value = { tone: 'error', ...explain(e, '') }
   }
   finally {
     cancelling.value = null
@@ -351,7 +356,7 @@ async function cancelClosure(id: number) {
               <tbody>
                 <tr v-for="c in closures" :key="c.id">
                   <td>{{ formatSlotDate(c.date) }}</td>
-                  <td>{{ c.start_hour <= current.open_hour && c.end_hour >= current.close_hour ? '全天' : `${formatHour(c.start_hour)}–${formatHour(c.end_hour)}` }}</td>
+                  <td>{{ c.start_hour <= current.open_hour && c.end_hour >= current.close_hour ? '全天（' : '' }}{{ formatHour(c.start_hour) }}–{{ formatHour(c.end_hour) }}{{ c.start_hour <= current.open_hour && c.end_hour >= current.close_hour ? '）' : '' }}</td>
                   <td>{{ c.reason }}</td>
                   <td class="text-right">
                     <ActionButton v-if="notStarted(c)" kind="ghost" size="sm" class="w-[88px]" :disabled="cancelling !== null" @click="cancelClosure(c.id)">取消</ActionButton>

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 // 場地詳細頁（設計稿 docs/設計稿/場地詳細.html、02 場地詳細頁）。
-// 從首頁「預約」進來會帶 date、hour、hours，這裡先選好那個時段；在這頁只選開始時間，連續時段到下一頁選。
+// 從首頁「預約」進來會帶 date、hour，這裡先選好那個時段；在這頁可以換日期、選開始時間，連續時段到下一頁選。
+// 11/30 起預約卡上方可以直接換日期（原本要按「看更多日期」到選時段頁才能換）。
 import type { DaySlots, VenueDetail } from '#shared/types/venue'
 import { dateOptions, defaultSlot, formatHour, formatSlotDate, isBookable, todayTaipei, venueRange } from '#shared/utils/slot'
 import { CircleCheck, Info, Images } from '@lucide/vue'
@@ -18,22 +19,29 @@ useHead({ title: venue.value.name })
 const qDate = String(route.query.date ?? '')
 // 開放時間用這個場地自己的（各場地可以不同）
 const open = venueRange(venue.value)
-const askDate = dateOptions(new Date(), open).includes(qDate) ? qDate : defaultSlot(new Date(), open).date
-const { data: day } = await useFetch<DaySlots>(`/api/venues/${id}/slots`, { query: { date: askDate } })
-// 後端回的日期可能跟問的不一樣（那天已經沒有能訂的時段）：畫面跟著後端的日期
-const date = day.value?.date ?? askDate
-const today = date === todayTaipei()
+const dates = dateOptions(new Date(), open)
+const askDate = dates.includes(qDate) ? qDate : defaultSlot(new Date(), open).date
+// 日期選單選的那天；換了就重新查那天的時段
+const pickedDate = ref(askDate)
+const { data: day } = await useFetch<DaySlots>(`/api/venues/${id}/slots`, { query: { date: pickedDate } })
+// 後端回的日期可能跟問的不一樣（那天已經沒有能訂的時段）：畫面跟著後端的日期，日期選單也跟著改
+const date = computed(() => day.value?.date ?? pickedDate.value)
+watch(day, (d) => { if (d && d.date !== pickedDate.value) pickedDate.value = d.date })
+const today = computed(() => date.value === todayTaipei())
 
-const free = computed(() => (day.value?.slots ?? []).filter(s => s.status === 'free' && isBookable(date, s.hour)).map(s => s.hour))
+const free = computed(() => (day.value?.slots ?? []).filter(s => s.status === 'free' && isBookable(date.value, s.hour)).map(s => s.hour))
 const qHour = Number(route.query.hour)
-const hour = ref<number | null>(free.value.includes(qHour) ? qHour : (free.value[0] ?? null))
+// 日期被後端換成別天時，不預選網址帶來的那個時段（不然會選到別天的同一個時段）
+const hour = ref<number | null>(date.value === qDate && free.value.includes(qHour) ? qHour : (free.value[0] ?? null))
+// 換日期後：原本選的整點那天也空著就留著，不然改選那天第一個能訂的
+watch(free, (f) => { if (hour.value === null || !f.includes(hour.value)) hour.value = f[0] ?? null })
 const selected = computed(() => (hour.value === null ? null : { start: hour.value, end: hour.value }))
 function pick(h: number) { hour.value = hour.value === h ? null : h }
 
-const bookTo = computed(() => hour.value === null ? undefined : {
+const bookTo = computed(() => ({
   path: `/venues/${id}/book`,
-  query: { date, hour: hour.value, ...(route.query.hours && { hours: String(route.query.hours) }) },
-})
+  query: { date: date.value, ...(hour.value !== null && { hour: hour.value }) },
+}))
 </script>
 
 <template>
@@ -102,18 +110,21 @@ const bookTo = computed(() => hour.value === null ? undefined : {
       >
         <header class="hidden items-center justify-between gap-3 border-b border-border px-[22px] py-[18px] lg:flex">
           <h2 class="text-lg font-black">預約這個場地</h2>
-          <span class="text-sm text-muted-foreground">{{ formatSlotDate(date) }}</span>
+          <label class="date-select">
+            <select v-model="pickedDate" aria-label="日期">
+              <option v-for="d in dates" :key="d" :value="d">{{ formatSlotDate(d) }}</option>
+            </select>
+          </label>
         </header>
         <div class="flex flex-1 flex-col gap-4 bg-card px-4 pt-3 pb-4 lg:bg-soft lg:p-[22px]">
           <div class="hidden flex-col gap-4 lg:flex">
             <p class="text-sm font-bold text-muted-foreground">{{ today ? '今天還能預約的時段' : `${formatSlotDate(date)} 的時段` }}</p>
             <SlotPicker v-if="day" :day="day" :selected="selected" compact hide-started @pick="pick" />
-            <NuxtLink :to="{ path: `/venues/${id}/book`, query: { date } }" class="text-[14.5px] font-bold text-primary hover:text-[#0A5EB8]">看更多日期 ›</NuxtLink>
             <p class="text-sm text-muted-foreground">下一步可以選連續時段，最多 3 小時；送出後保留 15 分鐘讓你付款。</p>
           </div>
           <div class="mt-auto flex items-center justify-between gap-3 lg:border-t lg:border-dashed lg:border-border lg:pt-4">
             <PriceTag :amount="venue.price_per_hour" />
-            <ActionButton kind="book" :to="bookTo ?? { path: `/venues/${id}/book`, query: { date } }">預約</ActionButton>
+            <ActionButton kind="book" :to="bookTo">預約</ActionButton>
           </div>
         </div>
       </aside>
@@ -122,6 +133,17 @@ const bookTo = computed(() => hour.value === null ? undefined : {
 </template>
 
 <style scoped>
+/* 預約卡上方的日期選單：跟首頁篩選欄同一種淺藍底、右邊小箭頭 */
+.date-select { position: relative; display: block; border-radius: 10px; background: #EEF5FF; }
+.date-select:focus-within { box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-ring) 35%, transparent); }
+.date-select select {
+  appearance: none; border: 0; background: transparent; min-height: 40px; padding: 0 34px 0 12px;
+  font-weight: 700; font-size: 15px; color: var(--color-foreground); cursor: pointer; outline: none;
+}
+.date-select::after {
+  content: ""; position: absolute; right: 13px; top: 50%; width: 7px; height: 7px; margin-top: -6px; pointer-events: none;
+  border-right: 2px solid var(--color-muted-foreground); border-bottom: 2px solid var(--color-muted-foreground); transform: rotate(45deg);
+}
 /* 資訊列的值：三格（文字、數字＋單位、時間）共用，底線對齊、高度一樣 */
 .info-value {
   display: flex; align-items: baseline; margin-top: 4px;

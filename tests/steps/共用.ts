@@ -1,7 +1,7 @@
 // 很多功能都用到的步驟（docs/情境討論/README.md「共用步驟」）：今天、場地、誰登入了、準備預約資料、檢查結果。
 import { expect } from '@playwright/test'
 import { Given, Then, When, type World } from './fixtures'
-import { PEOPLE, check, db, type PersonName } from './support/db'
+import { PEOPLE, check, db, displayName, type PersonName } from './support/db'
 import { CLOCK_MARGIN_MS, realDate, taipeiTime } from './support/dates'
 import { notification } from './support/ecpay'
 import { open } from './support/ui'
@@ -66,7 +66,7 @@ Given(re(`${P}已經完成註冊`), async ({ world }, who: string) => {
 
 When(re(`${P}用 LINE 登入(?:成功)?`), async ({ world }, who: string) => {
   const page = await world.use(who)
-  await open(page, `/api/auth/dev-login?line_user_id=${PEOPLE[who as PersonName].lineUserId}&name=${encodeURIComponent(who)}&redirect=/`)
+  await open(page, `/api/auth/dev-login?line_user_id=${PEOPLE[who as PersonName].lineUserId}&name=${encodeURIComponent(displayName(who as PersonName))}&redirect=/`)
 })
 
 Then(re(`${P}被導向 LINE 登入頁`), async ({ world }, who: string) => {
