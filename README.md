@@ -45,7 +45,7 @@ pnpm dev               # http://localhost:3000
 - **登入與通知：** LINE Login、LINE Messaging API
 - **付款：** 綠界金流
 - **部署：** Vercel（後端在東京）
-- **測試：** Vitest（單元測試，184 條）、Playwright＋playwright-bdd（BDD 情境，400 個測試，全套約 32 分鐘；開發中只跑相關功能，全套每天凌晨 3 點自動跑一次）
+- **測試：** Vitest（單元測試 216 條；資料庫測試 40 條，在 GitHub Actions 臨時的 PostgreSQL 17 上跑）、Playwright＋playwright-bdd（BDD 情境，400 個測試，全套約 32 分鐘；開發中只跑相關功能，全套每天凌晨 3 點自動跑一次）
 - **自動檢查（GitHub Actions）：** 每次推送都跑程式碼檢查、型別檢查、單元測試、正式版建置；另外臨時開一個 PostgreSQL 17，從頭套一次 migration、跑資料庫測試（`tests/db`，11/30 加，用完就丟，不碰正式資料庫）
 
 ## 文件
