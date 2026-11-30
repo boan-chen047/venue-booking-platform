@@ -44,7 +44,12 @@ function show(key: string, value: unknown): string {
  *   刪除（修改後是空的）：「原因 地板保養」
  */
 export function auditChanges(before: Record<string, unknown> | null, after: Record<string, unknown> | null): string[] {
-  const keys = [...new Set([...Object.keys(before ?? {}), ...Object.keys(after ?? {})])].filter(k => !HIDDEN.has(k))
+  // 照上面 FIELD 的順序排（資料庫存的 jsonb 不保證欄位順序，不排的話會出現「日期、原因、結束、開始」）
+  const order = Object.keys(FIELD)
+  const rank = (k: string) => (order.includes(k) ? order.indexOf(k) : order.length)
+  const keys = [...new Set([...Object.keys(before ?? {}), ...Object.keys(after ?? {})])]
+    .filter(k => !HIDDEN.has(k))
+    .sort((a, b) => rank(a) - rank(b))
   return keys.map((k) => {
     const label = FIELD[k] ?? k
     if (before && after) return `${label} ${show(k, before[k])} → ${show(k, after[k])}`
