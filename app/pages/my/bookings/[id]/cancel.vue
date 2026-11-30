@@ -122,7 +122,7 @@ const refundNote = computed(() => (
       </NoticeBox>
 
       <!-- 要退款的三種（已付款、待退款、退款失敗）才顯示可退金額和退款帳戶；
-           原本寫 v-else，接在上面「第 5 次取消」的提醒後面，待付款也會顯示（11/29 AI 討論發現） -->
+           原本寫 v-else，接在上面「第 5 次取消」的提醒後面，待付款也會顯示 -->
       <template v-if="needsAccount">
         <NoticeBox v-if="mode === 'retry'" tone="error">
           上一次退款沒有成功（{{ refundFailureText(booking.refund?.failure_reason ?? null) }}）。錢還在場館，時段也還保留著，修改帳戶後會重新退款。

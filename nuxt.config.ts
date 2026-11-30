@@ -37,7 +37,7 @@ export default defineNuxtConfig({
           href: 'https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,600;0,700;1,700;1,800&display=swap',
         },
         // 品牌字：只下載 BRAND_TEXT 這幾個字的 Noto Sans TC 900（text= 是 Google Fonts 的「只切這些字」參數）。
-        // 原本整套 Noto 4 個粗細要下載 12 個檔、788 KB，還擋住畫面；11/30 改成這樣（第 4 次討論方案 A）。
+        // 原本整套 Noto 4 個粗細要下載 12 個檔、788 KB，還擋住畫面；11/30 改成這樣。
         // 要分開一條連結：text= 會套用到同一條連結的每個字型，跟 Barlow 寫在一起會把數字字型也切掉。
         {
           rel: 'stylesheet',

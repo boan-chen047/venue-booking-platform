@@ -8,7 +8,7 @@
 /* 配色與尺寸照 docs/設計稿/assets/base.css（晨跑橘）。
    名稱沿用 shadcn-vue 的慣例（primary、muted、border…），shadcn 元件拿來就是我們的顏色。 */
 @theme {
-  /* 內文用系統字型（11/30 決定，第 4 次討論方案 A）：不用下載，畫面馬上出來。
+  /* 內文用系統字型（11/30 決定）：不用下載，畫面馬上出來。
      iPhone／Mac 用蘋方、Windows 用微軟正黑體、Android 本來就是 Noto。
      代價：font-black（900）在 Windows 最粗只到 700、iOS 約 600，場地名會比較細，看過對照圖決定接受。 */
   --font-sans: system-ui, -apple-system, "PingFang TC", "Microsoft JhengHei", sans-serif;

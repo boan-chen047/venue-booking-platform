@@ -37,7 +37,7 @@ const view = computed(() => {
   if (b.status === 'payment_confirming') return timedOut.value ? 'late' : 'wait'
   // 待付款：剛從綠界回來的頭幾秒可能只是通知還沒到，先等一下；等不到就是沒付成功
   if (b.status === 'pending') return waited.value < 6000 ? 'wait' : 'unpaid'
-  // 預約先失效、才付完被導回：時段已經釋放，不能用「時段會幫你保留」的等待畫面（11/29 AI 討論）
+  // 預約先失效、才付完被導回：時段已經釋放，不能用「時段會幫你保留」的等待畫面
   if (b.late_payment_checking) return 'late_check'
   return 'closed' // 已失效、已取消
 })
