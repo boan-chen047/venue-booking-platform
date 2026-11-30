@@ -1,6 +1,10 @@
 // https://nuxt.com/docs/api/configuration/nuxt-config
 import tailwindcss from '@tailwindcss/vite'
 
+// 用品牌字（class font-brand）的固定文字：首頁主標（app/pages/index.vue）＋左上角站名（app/components/SiteHeader.vue）。
+// 改這兩處的文字時，新字要加進來，不然那幾個字會變回系統字型、跟旁邊的字不一樣粗。
+const BRAND_TEXT = '找個空場，今天就上場場地預約'
+
 export default defineNuxtConfig({
   compatibilityDate: '2025-07-15',
   devtools: { enabled: true },
@@ -27,9 +31,17 @@ export default defineNuxtConfig({
       link: [
         { rel: 'preconnect', href: 'https://fonts.googleapis.com' },
         { rel: 'preconnect', href: 'https://fonts.gstatic.com', crossorigin: '' },
+        // 數字字型（價格、時間）
         {
           rel: 'stylesheet',
-          href: 'https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,600;0,700;1,700;1,800&family=Noto+Sans+TC:wght@400;500;700;900&display=swap',
+          href: 'https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,600;0,700;1,700;1,800&display=swap',
+        },
+        // 品牌字：只下載 BRAND_TEXT 這幾個字的 Noto Sans TC 900（text= 是 Google Fonts 的「只切這些字」參數）。
+        // 原本整套 Noto 4 個粗細要下載 12 個檔、788 KB，還擋住畫面；11/30 改成這樣（第 4 次討論方案 A）。
+        // 要分開一條連結：text= 會套用到同一條連結的每個字型，跟 Barlow 寫在一起會把數字字型也切掉。
+        {
+          rel: 'stylesheet',
+          href: `https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@900&text=${encodeURIComponent(BRAND_TEXT)}&display=swap`,
         },
       ],
     },

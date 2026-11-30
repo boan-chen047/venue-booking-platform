@@ -21,7 +21,7 @@ async function onLogout() {
   <header class="sticky top-0 z-10 print:hidden border-b border-border bg-card/80 backdrop-blur-md">
     <div class="mx-auto flex h-[60px] w-[min(1200px,100%-32px)] items-center justify-between gap-4">
       <!-- 可點範圍至少 44px 高（手機觸控） -->
-      <NuxtLink to="/" class="flex h-11 items-center gap-2.5 text-[19px] font-black text-foreground no-underline">
+      <NuxtLink to="/" class="flex h-11 items-center gap-2.5 text-[19px] font-brand font-black text-foreground no-underline">
         <AppLogo />場地預約
       </NuxtLink>
 

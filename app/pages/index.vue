@@ -86,7 +86,7 @@ useIntervalFn(() => { if (visibility.value === 'visible') refresh() }, 3000)
     <section class="relative overflow-clip bg-gradient-to-br from-brand-deep to-[#1F6FC4] text-white">
       <HeroCourt />
       <div class="relative mx-auto w-[min(1200px,100%-32px)] pt-7 pb-5 md:pt-11 md:pb-7">
-        <h1 class="hero-title origin-left -skew-x-[8deg] text-[clamp(34px,6vw,60px)] leading-[1.15] font-black">找個空場，<br>今天就上場</h1>
+        <h1 class="hero-title origin-left -skew-x-[8deg] text-[clamp(34px,6vw,60px)] leading-[1.15] font-brand font-black">找個空場，<br>今天就上場</h1>
         <p class="mt-2.5 max-w-[30em] text-[15px] md:text-[17px]">選好日期和時段，馬上知道哪些場地還空著。</p>
 
         <!-- 電腦版：直接排一排 -->
