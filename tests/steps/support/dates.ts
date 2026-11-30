@@ -47,3 +47,19 @@ export function zhDate(date: string): string {
  * 本機慢一點點（11/28 實測慢約 1 秒），剛好 N 分鐘整就會被當成還不到。多留 3 秒等於「至少過了 N 分鐘」，跟情境的意思一樣。
  */
 export const CLOCK_MARGIN_MS = 3000
+
+const TAIPEI_MS = 8 * 3600e3 // 台灣固定 UTC+8，沒有日光節約
+
+/**
+ * 未付款禁約的到期日：台灣時間的「一個月後的同一天、同一時間」（migration 019）。
+ * 那個月沒有同一天就取最後一天（1/31 → 2/28），跟 PostgreSQL 的 interval '1 month' 一樣；
+ * 不用 Date 的 setMonth：它照電腦的時區算，而且 1/31 會跑到 3/3
+ */
+export function oneMonthLaterTaipei(at: Date): Date {
+  const t = new Date(at.getTime() + TAIPEI_MS) // 用 UTC 的欄位讀台灣的牆上時間
+  const year = t.getUTCFullYear()
+  const month = t.getUTCMonth() + 1
+  const lastDay = new Date(Date.UTC(year, month + 1, 0)).getUTCDate()
+  const day = Math.min(t.getUTCDate(), lastDay)
+  return new Date(Date.UTC(year, month, day, t.getUTCHours(), t.getUTCMinutes(), t.getUTCSeconds(), t.getUTCMilliseconds()) - TAIPEI_MS)
+}

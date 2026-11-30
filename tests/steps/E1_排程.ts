@@ -11,7 +11,7 @@ import { expect } from '@playwright/test'
 import { Given, Then, When, type World } from './fixtures'
 import { D, H, P, ensureMember, payLatest, startPayment, submitBooking, testDoubles } from './共用'
 import { check, db, type PersonName } from './support/db'
-import { CLOCK_MARGIN_MS } from './support/dates'
+import { CLOCK_MARGIN_MS, oneMonthLaterTaipei } from './support/dates'
 import { open } from './support/ui'
 import type { PaymentJobResult } from '../../server/utils/scheduled'
 import type { AdminPayments } from '../../shared/types/admin'
@@ -78,9 +78,8 @@ Then(re(`${P}被禁約到一個月後的同一天、同一時間`), async ({ wor
   const u = check(await db.from('users').select('banned_until').eq('id', world.userId(who)).single(), '查帳號')
   expect(u.banned_until).toBeTruthy()
   const until = new Date(u.banned_until!)
-  const expected = new Date()
-  expected.setMonth(expected.getMonth() + 1)
-  // 資料庫用 now() + 1 個月，跟這裡的時間差幾秒
+  // 台灣時間的一個月後（migration 019）；資料庫用的是交易開始的時間，跟這裡差幾秒
+  const expected = oneMonthLaterTaipei(new Date())
   expect(Math.abs(until.getTime() - expected.getTime())).toBeLessThan(2 * 60e3)
 })
 
