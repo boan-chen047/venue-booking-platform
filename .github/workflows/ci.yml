@@ -1,4 +1,5 @@
-# 每次推送和開 PR 都自動檢查：程式碼檢查 → 型別檢查 → 單元測試 → 正式版建置。
+# 每次推送和開 PR 都自動檢查：程式碼檢查 → 型別檢查 → 單元測試 → 正式版建置；
+# 另一段（database）在臨時的 PostgreSQL 17 上套 migration、跑資料庫測試（11/30 加）。
 # 任何一步失敗，GitHub 上那次 commit 會標紅色叉叉。
 # BDD 情境（pnpm test:bdd）不在這裡跑：它要連真的 Supabase 專案、建測試資料，金鑰沒有放進 GitHub；
 # 推送前在本機跑（做法見 tests/steps/README.md）。
@@ -44,3 +45,50 @@ jobs:
 
       - name: 正式版建置
         run: pnpm build
+
+  # 11/30：開一個真的 PostgreSQL 17（用完就丟，跟正式的 Supabase 無關），把 migration 從頭套一次，再跑資料庫測試。
+  # 為什麼：本機沒有 Docker，資料庫函式只能用 PGlite 驗證，但 PGlite 只有一個連線，
+  # 測不到「兩個人同時付款、同時失敗」這種要兩個連線同時操作的鎖。
+  # 012～014 是打開 Supabase 的排程（pg_cron、pg_net、Vault），一般的 PostgreSQL 沒有，跳過。
+  database:
+    name: 資料庫（PostgreSQL 17）
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: postgres # 只在這次 CI 裡用、跑完就丟的資料庫，不是真的密碼
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgres://postgres:postgres@localhost:5432/postgres
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: 套用 migration 與範例資料
+        run: |
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -q -f tests/db/setup.sql
+          for f in supabase/migrations/*.sql; do
+            case "$f" in
+              *enable_cron*) echo "跳過（Supabase 排程）$f" ;;
+              *) echo "套用 $f"; psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -q -f "$f" ;;
+            esac
+          done
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -q -f supabase/seed.sql
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+
+      - name: 資料庫測試（tests/db）
+        run: pnpm exec vitest run --config vitest.db.config.ts
