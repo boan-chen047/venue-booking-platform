@@ -9,7 +9,7 @@ import { PHOTO_MAX_BYTES, PHOTO_MAX_COUNT, PHOTO_TYPES, photoPath } from '#share
 
 export default defineEventHandler(async (event): Promise<{ path: string, url: string }> => {
   const admin = await requireAdmin(event)
-  // 停權的管理者：資料庫函式（admin_lock）本來就會擋，但檔案在那之前就傳上去了，所以發網址前先擋（第 1 輪審查）
+  // 停權的管理者：資料庫函式（admin_lock）本來就會擋，但檔案在那之前就傳上去了，所以發網址前先擋
   if (admin.suspended_at) adminFail('FORBIDDEN')
   const id = idParam(event)
   const body = ((await readBody(event)) ?? {}) as Record<string, unknown>

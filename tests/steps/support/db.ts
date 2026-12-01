@@ -102,7 +102,7 @@ async function createdTestVenues(users: { id: number, line_user_id: string }[]):
   const admins = users.filter(u => Object.values(PEOPLE).some(p => 'persistent' in p && p.persistent && p.lineUserId === u.line_user_id)).map(u => u.id)
   if (!admins.length) return []
   // 先找名稱對得上、還在的場地（通常 0～1 個），再到操作紀錄確認是 TEST 新增的。
-  // 反過來（先撈 TEST 全部的新增紀錄）會隨紀錄越積越多，超過 1000 筆就漏掉（第 1 輪審查）
+  // 反過來（先撈 TEST 全部的新增紀錄）會隨紀錄越積越多，超過 1000 筆就漏掉
   const candidates = check(await db.from('venues').select('id').in('name', [...CREATED_VENUES]), '查情境新增的場地').map(v => v.id)
   if (!candidates.length) return []
   const logs = check(await db.from('audit_logs').select('target_id').eq('action', 'venue.create').in('admin_id', admins).in('target_id', candidates), '查新增場地的紀錄')

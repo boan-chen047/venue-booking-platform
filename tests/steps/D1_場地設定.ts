@@ -72,7 +72,7 @@ Then(re('「(.+)」每小時 (\\d+) 元，開放 (\\d{2}):00 到 (\\d{2}):00'), 
 
 /**
  * 首頁上某個場地的卡片。「卡片照片是…」常接在場地詳細頁之後（「小明只看到照片…，而且卡片照片是…」），
- * 這時先回到首頁再看（第 1 輪審查：原本直接在詳細頁找卡片會找不到）
+ * 這時先回到首頁再看（原本直接在詳細頁找卡片會找不到）
  */
 async function homeCard(world: World, venue: string): Promise<Locator> {
   const page = world.page

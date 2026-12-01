@@ -71,7 +71,7 @@ describe('auditChanges 照片的操作紀錄', () => {
   })
 })
 
-describe('detectPhotoType 用檔案開頭認格式（第 1 輪審查）', () => {
+describe('detectPhotoType 用檔案開頭認格式', () => {
   const bytes = (...b: number[]) => new Uint8Array([...b, ...Array(12).fill(0)].slice(0, Math.max(12, b.length)))
   const ascii = (s: string) => [...s].map(c => c.charCodeAt(0))
 

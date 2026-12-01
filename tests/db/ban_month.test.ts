@@ -43,10 +43,12 @@ describe.skipIf(!connectionString)('未付款禁約照台灣時間加一個月�
     try {
       const { rows: [u] } = await db.query<{ id: string }>(`
         insert into public.users (line_user_id, line_display_name, name, phone, privacy_agreed_at, unpaid_count, unpaid_month)
-        values ($1, '資料庫測試', '資料庫測試', '0910000019', now(), 2, public.taipei_month(now()))
+        values ($1, '資料庫測試', '資料庫測試', '0910000019', now(), 2, public.taipei_month(now() - interval '5 minutes'))
         returning id
       `, [`dbtest-${randomUUID()}`])
       userId = u!.id
+      // 未付款次數照付款期限的台灣月份算：既有的 2 次要跟下面的付款期限（5 分鐘前）同一個月，
+      // 不然在台灣每月 1 日 00:00～00:05 跑，會被當成不同月份、不會禁約
       const { rows: [b] } = await db.query<{ id: string }>(`
         select (public.create_booking($1, (select id from public.venues where is_active order by id limit 1),
                 (now() at time zone 'Asia/Taipei')::date + 20, 20, 1))->>'id' as id

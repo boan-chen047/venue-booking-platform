@@ -28,7 +28,7 @@ export default defineEventHandler(async (event): Promise<AdminAuditLogs> => {
 
   // 操作人的姓名：現在是管理者的，加上這段期間出現過的（可能已經不是管理者）。管理者不遮罩，才分得出是哪一位（02 只遮罩顧客）
   // 篩選中的操作人：只有他真的有操作紀錄（不限這段期間）才一起查，選單才不會少了已卸任的他；
-  // 隨便帶一個顧客的編號不能拿到完整姓名（後台列表顧客姓名要遮罩，第 2 輪審查）
+  // 隨便帶一個顧客的編號不能拿到完整姓名（後台列表顧客姓名要遮罩）
   let extra: number[] = []
   if (byAdmin) {
     const { data: hit, error: hitError } = await db.from('audit_logs').select('admin_id').eq('admin_id', adminId).limit(1)

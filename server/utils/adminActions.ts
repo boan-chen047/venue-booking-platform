@@ -82,7 +82,7 @@ async function describeConflicts(raw: RawConflict[]): Promise<AdminBookingConfli
 /**
  * 請求內容裡的整數欄位：沒帶（undefined）回 undefined；帶了就一定要是整數（數字，或只有數字的文字），
  * null、空字串、布林、陣列、小數、超出資料庫 int 範圍的都回 400。
- * 明確帶了錯的值不能當成「沒帶」：不然填錯的價格會被默默忽略、套用預設值（第 1 輪審查）
+ * 明確帶了錯的值不能當成「沒帶」：不然填錯的價格會被默默忽略、套用預設值
  */
 export function intField(body: Record<string, unknown>, key: string): number | undefined {
   const v = body[key]
@@ -111,7 +111,7 @@ export function checkVenueRange(key: string, value: number | undefined): void {
 /** 真的存在的日期（YYYY-MM-DD）：2026-02-30 這種 Date.parse 會自動進位成 3 月的，也要擋 */
 export function isCalendarDate(value: string): boolean {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false
-  // 年份限在 2000～2999：0000 年資料庫不收、9999-12-31 的隔天算不出來（第 2 輪審查）
+  // 年份限在 2000～2999：0000 年資料庫不收、9999-12-31 的隔天算不出來
   const year = Number(value.slice(0, 4))
   if (year < 2000 || year > 2999) return false
   const t = Date.parse(`${value}T00:00:00Z`)

@@ -75,7 +75,7 @@ watch(() => current.value?.id, () => { message.value = null })
 
 /**
  * 只送改了的欄位（PATCH）。數字欄位送填的文字（去掉前後空白），由後端檢查：
- * 在這裡先 Number() 的話，填錯的「abc」會變成 NaN、送出去變 null，被當成沒改（第 1 輪審查）
+ * 在這裡先 Number() 的話，填錯的「abc」會變成 NaN、送出去變 null，被當成沒改
  */
 const changes = computed(() => {
   const v = current.value
@@ -95,7 +95,7 @@ const dirty = computed(() => Object.keys(changes.value).length > 0)
 
 async function patch(body: Record<string, unknown>, done: string, conflictLead: string) {
   if (!current.value) return
-  // 送出時是哪個場地：完成前管理者可能已經切到別的場地、開始填了，那時不要重設表單、也不顯示提示（第 2 輪審查）
+  // 送出時是哪個場地：完成前管理者可能已經切到別的場地、開始填了，那時不要重設表單、也不顯示提示
   const venueId = current.value.id
   saving.value = true
   message.value = null
@@ -127,7 +127,7 @@ const createForm = reactive({ name: '', type: '', capacity: '', price_per_hour: 
 const createMessage = ref<string | null>(null)
 const createBusy = ref(false)
 async function createVenue() {
-  // 送出期間不能再按，不然連按兩次會建兩個場地（第 1 輪審查）
+  // 送出期間不能再按，不然連按兩次會建兩個場地
   if (createBusy.value) return
   createBusy.value = true
   createMessage.value = null
