@@ -8,8 +8,11 @@
 
 /** Storage 的儲存空間名稱（migration 018 建的） */
 export const PHOTO_BUCKET = 'venue-photos'
-/** 每張最大 5MB（D1-Q2）：5 × 1024 × 1024 位元組，跟儲存空間的 file_size_limit 一樣 */
-export const PHOTO_MAX_BYTES = 5 * 1024 * 1024
+/**
+ * 每張最大 4.5MB：4.5 × 1024 × 1024 = 4718592 位元組，跟儲存空間的 file_size_limit 一樣（migration 020）。
+ * D1-Q2 原本是 5MB，12/01 你決定改成 4.5MB，跟 Vercel 一次請求的上限一樣
+ */
+export const PHOTO_MAX_BYTES = 4.5 * 1024 * 1024
 /** 每個場地最多幾張（D1-Q2，資料表的 check 也是 5） */
 export const PHOTO_MAX_COUNT = 5
 /** 收的格式（11/30 補 WebP）→ 副檔名 */
@@ -18,7 +21,7 @@ export const PHOTO_TYPES: Record<string, string> = { 'image/jpeg': 'jpg', 'image
 /** 管理者看到的錯誤訊息（D1 情境的文字），前端先擋、後端再擋都用這幾句 */
 export const PHOTO_MESSAGES = {
   type: '只能上傳 JPG、PNG 或 WebP',
-  size: '每張照片要在 5MB 以內',
+  size: '每張照片要在 4.5MB 以內',
   limit: '每個場地最多 5 張照片',
 } as const
 

@@ -25,6 +25,7 @@
 | `20261130000017_admin_venues.sql` | 後台場地設定與操作紀錄（D1、E3）：`admin_lock`（確認操作人是管理者）、`admin_audit`（寫操作紀錄）、`venue_booking_conflicts`（已經有預約的清單）、`admin_create_venue`、`admin_update_venue`、`admin_create_closure`、`admin_cancel_closure`；每支在同一個交易檢查、寫入、記紀錄，被擋下的不記；另外 `mark_paid`、`mark_payment_returned` 改成先鎖場地、用實際時間判斷期限，`expire_booking` 改成用實際時間判斷逾時。PGlite 驗證 38 項；瀏覽器用 TEST 帳號實測、相關 BDD 153 個通過 | ✅ 11/30 |
 | `20261201000018_venue_photos.sql` | 場地照片（D1 規則 5）：建 Storage 的公開儲存空間 `venue-photos`（只收 JPG、PNG、WebP、每個 5MB 以內，沒有給訪客和登入者寫入的權限）；`admin_add_venue_photo`、`admin_delete_venue_photo`、`admin_move_venue_photo`，同一個交易確認管理者、鎖場地、改 `photo_urls`、記操作紀錄。PGlite 驗證 18 項 | ✅ 12/01 |
 | `20261201000019_ban_month_taipei.sql` | 未付款禁約「一個月後的同一天」照台灣時間算：`expire_booking` 只改禁約到期日那一行（原本照 UTC 日曆加，台灣時間 00:00～08:00 被禁約的（UTC 還是前一天），遇到月底換算時到期日可能提早或延後：例如 12/01 01:20 → 12/31（少 1 天）、3/01 07:59 → 3/29（少 3 天）、1/31 01:20 → 3/01（多 1 天））。PGlite 驗證 5 項 | ✅ 12/01 |
+| `20261201000020_photo_size_4_5mb.sql` | 場地照片每張上限從 5MB 改成 4.5MB（12/01 你決定）：只改儲存空間 `venue-photos` 的 `file_size_limit` 為 4718592 | ✅ 12/02 |
 | `seed.sql` | 範例資料：10 個場地（12/01 從 6 個補到 10 個）、2 個開發用帳號、3 則公告。只在資料庫還沒有場地時才新增；正式資料庫的 4 個新場地 12/01 用 SQL 另外補了（見正式資料快照） | ✅ |
 
 三批原本打算每批在公開網站驗證過再開下一批（11/28），11/29 第 8 週收尾時決定一起打開：第 1 批的請求已確認回 200，三批都跳過 `test-` 測試帳號，套用前也確認過正式資料庫沒有逾期的待付款，打開時不會一次把別人的預約改成已失效。草稿資料夾 `待套用/` 已刪除。

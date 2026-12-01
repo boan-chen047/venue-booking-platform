@@ -191,7 +191,7 @@ async function photoAction(run: (venueId: number) => Promise<unknown>, done: str
 
 /**
  * 上傳：先跟後端拿一次性的上傳網址，瀏覽器直接把檔案傳到 Storage，再請後端加進場地。
- * 照片不經過我們的伺服器：Vercel 的函式收的請求最大 4.5MB，5MB 的照片傳不進來（04 照片 API）。
+ * 照片不經過我們的伺服器：Vercel 的函式收的請求最大 4.5MB（整個請求），上限 4.5MB 的照片經過伺服器傳不進來（04 照片 API）。
  * 格式、大小、張數前端先擋一次（D1-Q2），後端和儲存空間都會再擋
  */
 function uploadPhoto(event: Event) {
@@ -392,7 +392,7 @@ async function cancelClosure(id: number) {
 
           <section class="mt-5 grid gap-3 border-t border-border pt-5" aria-label="照片">
             <div class="flex flex-wrap items-center justify-between gap-2.5">
-              <p class="text-sm font-bold text-muted-foreground">照片（JPG、PNG、WebP，每張 5MB 以內，最多 5 張；第一張是卡片照片）</p>
+              <p class="text-sm font-bold text-muted-foreground">照片（JPG、PNG、WebP，每張 4.5MB 以內，最多 5 張；第一張是卡片照片）</p>
               <!-- 檔案選擇框藏起來，用跟按鈕一樣大小的 label 點開（固定尺寸，04 第六章） -->
               <label
                 :class="['inline-flex h-10 w-[112px] shrink-0 items-center justify-center rounded-md text-[15px] font-black text-white has-[:focus-visible]:outline-3 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ring', photoBusy ? 'pointer-events-none bg-[#C3CCD8]' : 'cursor-pointer bg-primary shadow-[inset_0_-3px_0_rgb(0_0_0/.18)] hover:bg-[#0A5EB8]']"

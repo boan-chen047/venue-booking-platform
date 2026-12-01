@@ -4,7 +4,7 @@
 // 11/30 起預約卡上方可以直接換日期（原本要按「看更多日期」到選時段頁才能換）。
 import type { DaySlots, VenueDetail } from '#shared/types/venue'
 import { dateOptions, defaultSlot, formatHour, formatSlotDate, isBookable, todayTaipei, venueRange } from '#shared/utils/slot'
-import { CircleCheck, Info, Images } from '@lucide/vue'
+import { CircleCheck, Info } from '@lucide/vue'
 
 // 手機、平板有固定在底部的預約列，版面會在頁尾底下留空間
 definePageMeta({ bottomBar: true })
@@ -15,9 +15,6 @@ const id = Number(route.params.id)
 const { data: venue, error } = await useFetch<VenueDetail>(`/api/venues/${id}`)
 if (error.value || !venue.value) throw createError({ statusCode: 404, statusMessage: '找不到這個場地', fatal: true })
 useHead({ title: venue.value.name })
-
-// 超過一張照片時，按「N 張照片」在大照片下面展開全部（12/01：照片可以上傳了，原本這個按鈕還沒有作用）
-const showPhotos = ref(false)
 
 const qDate = String(route.query.date ?? '')
 // 開放時間用這個場地自己的（各場地可以不同）
@@ -51,37 +48,27 @@ const bookTo = computed(() => ({
 
 <template>
   <div v-if="venue">
-    <section class="relative h-[clamp(300px,46vh,460px)] overflow-clip text-white">
-      <VenueArt :photo-url="venue.photo_urls[0]" :type="venue.type" :alt="venue.name" fill />
-      <div class="absolute inset-0 bg-[linear-gradient(180deg,transparent_35%,rgb(10_30_60/.65))]" />
-      <div class="relative z-[1] mx-auto flex h-full w-[min(1200px,100%-32px)] flex-col justify-end pb-[34px]">
-        <nav class="text-sm text-white/85" aria-label="麵包屑">
+    <!-- 高度至少 clamp(300px,46vh,460px)；名稱很長、畫面又矮（例如橫拿手機）時跟著標題長高，標題不會被切掉 -->
+    <section class="relative flex min-h-[clamp(300px,46vh,460px)] flex-col overflow-clip text-white">
+      <!-- 兩張以上照片是自動輪播的幻燈片（12/01 你決定），一張以下照原本顯示一張 -->
+      <VenuePhotoCarousel :photo-urls="venue.photo_urls" :type="venue.type" :name="venue.name" />
+      <!-- 漸層和標題蓋在照片上，但不能擋住滑動照片：這兩層不接收點擊，只有麵包屑的連結可以按。
+           手機版標題下面多留一點（52px），幻燈片的圓點放在這裡 -->
+      <div class="pointer-events-none absolute inset-0 bg-[linear-gradient(180deg,transparent_35%,rgb(10_30_60/.65))]" />
+      <div class="pointer-events-none relative z-[1] mx-auto flex w-[min(1200px,100%-32px)] flex-1 flex-col justify-end pt-16 pb-[52px] md:pb-[34px]">
+        <nav class="pointer-events-auto self-start text-sm text-white/85" aria-label="麵包屑">
           <NuxtLink to="/" class="-my-1.5 inline-block py-1.5 hover:text-white">首頁</NuxtLink><span class="px-2">/</span>{{ venue.type }}
         </nav>
-        <h1 class="mt-1.5 origin-left -skew-x-[8deg] text-[clamp(36px,6vw,64px)] leading-[1.1] font-black">{{ venue.name }}</h1>
-        <button
-          v-if="venue.photo_urls.length > 1"
-          type="button"
-          class="absolute top-4 right-0 flex h-10 cursor-pointer items-center gap-2 rounded-full bg-white/20 px-3.5 font-bold backdrop-blur md:top-auto md:bottom-[34px]"
-          :aria-expanded="showPhotos"
-          aria-controls="venue-photos"
-          @click="showPhotos = !showPhotos"
+        <!-- 電腦版幻燈片的圓點在右下角，跟標題同一高度：兩張以上照片時標題右邊讓出圓點的寬度（每顆 44px）再多 16px，長名稱會先換行、不會被蓋住 -->
+        <h1
+          class="mt-1.5 origin-left -skew-x-[8deg] text-[clamp(36px,6vw,64px)] leading-[1.1] font-black [overflow-wrap:anywhere]"
+          :class="venue.photo_urls.length > 1 && 'md:pr-[var(--dots-room)]'"
+          :style="venue.photo_urls.length > 1 ? { '--dots-room': `${venue.photo_urls.length * 44 + 16}px` } : undefined"
         >
-          <Images class="size-[18px]" />{{ venue.photo_urls.length }} 張照片
-        </button>
+          {{ venue.name }}
+        </h1>
       </div>
     </section>
-
-    <ul
-      v-if="showPhotos && venue.photo_urls.length > 1"
-      id="venue-photos"
-      class="mx-auto mt-5 grid w-[min(1200px,100%-32px)] grid-cols-2 gap-3 md:grid-cols-5"
-      aria-label="場地照片"
-    >
-      <li v-for="(url, i) in venue.photo_urls" :key="url" class="relative aspect-[4/3] overflow-hidden rounded-md">
-        <img :src="url" :alt="`${venue.name}照片 ${i + 1}`" class="size-full object-cover" loading="lazy">
-      </li>
-    </ul>
 
     <main class="mx-auto grid w-[min(1200px,100%-32px)] items-stretch gap-7 pb-[72px] lg:grid-cols-[1fr_380px]">
       <div>

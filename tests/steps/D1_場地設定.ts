@@ -187,7 +187,7 @@ const MIME: Record<string, string> = { jpg: 'image/jpeg', png: 'image/png', webp
 function photoFile(name: string, bytes?: number) {
   const ext = name.split('.').at(-1)!.toLowerCase()
   const img = Buffer.from(TINY[ext]!, 'base64')
-  return { name, mimeType: MIME[ext]!, buffer: bytes ? Buffer.concat([img, Buffer.alloc(bytes - img.length)]) : img }
+  return { name, mimeType: MIME[ext]!, buffer: bytes ? Buffer.concat([img, Buffer.alloc(Math.round(bytes) - img.length)]) : img }
 }
 
 /** 在後台選一個檔案上傳，等提示框出現（前端先擋的不會打 API，直接顯示提示） */
@@ -196,7 +196,7 @@ async function choosePhoto(page: Page, file: ReturnType<typeof photoFile>): Prom
   const before = await region.getByRole('alert').or(region.getByRole('status')).count()
   expect(before).toBe(0)
   await region.getByLabel('上傳照片').setInputFiles(file)
-  // 5MB 的照片要真的傳到 Storage，多給一點時間
+  // 4.5MB 的照片要真的傳到 Storage，多給一點時間
   await expect(region.getByRole('alert').or(region.getByRole('status')).first()).toBeVisible({ timeout: 60_000 })
 }
 
@@ -212,7 +212,7 @@ When(re(`${P}替「(.+)」(?:依序)?上傳照片((?:「[^」]+」)+)`), async (
   }
 })
 
-When(re(`${P}替「(.+)」上傳一張 (JPG|PNG|WebP|GIF)、(\\d+)MB 的照片`), async ({ world }, _who: string, venue: string, format: string, size: string) => {
+When(re(`${P}替「(.+)」上傳一張 (JPG|PNG|WebP|GIF)、(\\d+(?:\\.\\d+)?)MB 的照片`), async ({ world }, _who: string, venue: string, format: string, size: string) => {
   const page = await adminPage(world, venue)
   await choosePhoto(page, photoFile(`測試.${format.toLowerCase()}`, Number(size) * MB))
 })
@@ -303,11 +303,85 @@ When(re(`${P}刪除「(.+)」的照片「(.+)」`), async ({ world }, _who: stri
 
 Then(re(`${P}只看到照片「(.+)」`), async ({ world }, who: string, name: string) => {
   const page = (await world.actor(who)).page
-  // 場地詳細頁上方的大照片；只剩一張時沒有「N 張照片」按鈕
+  // 場地詳細頁上方的大照片；只剩一張時不輪播，沒有「下一張照片」按鈕
   const hero = page.locator('section').filter({ has: page.getByRole('heading', { level: 1 }) }).locator('img')
   await expect(hero).toHaveCount(1)
   expect(photoName(await hero.getAttribute('src') ?? '')).toBe(name)
-  await expect(page.getByRole('button', { name: /張照片$/ })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: '下一張照片' })).toHaveCount(0)
+})
+
+/** 場地詳細頁的幻燈片區、目前那張是第幾張（看哪個圓點是 aria-current，只能有一個） */
+async function currentIndex(world: World, who: string) {
+  const region = (await world.actor(who)).page.getByRole('region', { name: '場地照片' })
+  const marks = await region.getByRole('button', { name: /^看第 \d+ 張照片$/ }).evaluateAll(els => els.map(e => e.getAttribute('aria-current') === 'true'))
+  expect(marks.filter(Boolean)).toHaveLength(1)
+  return { region, i: marks.indexOf(true) }
+}
+
+/**
+ * 幻燈片現在顯示哪一張：讀目前那張投影片上照片的網址。
+ * 直接讀畫面，不查資料庫：輪播有時間性，每次查遠端資料庫會拖慢，也順便確認畫面上的照片是對的
+ */
+async function currentPhoto(world: World, who: string): Promise<string> {
+  const { region, i } = await currentIndex(world, who)
+  return photoName(await region.locator('[data-slot="carousel-item"] img').nth(i).getAttribute('src') ?? '')
+}
+
+Then(re(`${P}看到大照片是「(.+)」，下面有 (\\d+) 個圓點`), async ({ world }, who: string, name: string, n: string) => {
+  const page = (await world.actor(who)).page
+  await expect(page.getByRole('region', { name: '場地照片' }).getByRole('button', { name: /^看第 \d+ 張照片$/ })).toHaveCount(Number(n))
+  expect(await currentPhoto(world, who)).toBe(name)
+})
+
+Then(re(`過 (\\d+) 秒，${P}看到大照片自動換成「(.+)」`), async ({ world }, sec: string, who: string, name: string) => {
+  // 每 4 秒換一張：最多等到秒數再加 3 秒（換張的動畫、機器慢）
+  await expect.poll(() => currentPhoto(world, who), { timeout: (Number(sec) + 3) * 1000, intervals: [250] }).toBe(name)
+})
+
+When(re(`${P}按照片的「(上一張照片|下一張照片)」`), async ({ world }, who: string, label: string) => {
+  await (await world.actor(who)).page.getByRole('button', { name: label }).click()
+})
+
+Then(re(`${P}看到大照片是「(.+)」`), async ({ world }, who: string, name: string) => {
+  await expect.poll(() => currentPhoto(world, who), { timeout: 3000 }).toBe(name)
+})
+
+/** 程式出錯（例如只有一張照片時關大圖叫了沒初始化的自動播放）會印在瀏覽器主控台，「大圖關掉了」時檢查 */
+const scriptErrors = new WeakMap<Page, string[]>()
+
+// 點目前那張照片（手機用手指點，電腦用滑鼠）；只有一張照片時沒有輪播，點那一張
+When(re(`${P}點一下照片`), async ({ world }, who: string) => {
+  const page = (await world.actor(who)).page
+  if (!scriptErrors.has(page)) {
+    const errors: string[] = []
+    scriptErrors.set(page, errors)
+    page.on('console', (m) => { if (m.type() === 'error' && /TypeError|ReferenceError/.test(m.text())) errors.push(m.text()) })
+    page.on('pageerror', e => errors.push(e.message))
+  }
+  const region = page.getByRole('region', { name: '場地照片' })
+  const photo = await region.count()
+    ? region.locator('[data-slot="carousel-item"]').nth((await currentIndex(world, who)).i).getByRole('button')
+    : page.getByRole('button', { name: /^放大看.+的照片$/ })
+  if (await page.evaluate(() => navigator.maxTouchPoints > 0)) await photo.tap()
+  else await photo.click()
+})
+
+Then(re(`${P}看到「(.+)」的大圖`), async ({ world }, who: string, name: string) => {
+  const dialog = (await world.actor(who)).page.getByRole('dialog')
+  await expect(dialog).toBeVisible()
+  expect(photoName(await dialog.getByRole('img').getAttribute('src') ?? '')).toBe(name)
+})
+
+When(re(`${P}按「關閉大圖」`), async ({ world }, who: string) => {
+  await (await world.actor(who)).page.getByRole('button', { name: '關閉大圖' }).click()
+})
+
+Then(re(`${P}看到大圖關掉了`), async ({ world }, who: string) => {
+  const page = (await world.actor(who)).page
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  // 關掉之後程式沒有出錯
+  await page.waitForTimeout(300)
+  expect(scriptErrors.get(page) ?? []).toEqual([])
 })
 
 // ─────────────── 規則 6：暫停開放 ───────────────

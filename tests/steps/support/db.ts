@@ -7,7 +7,7 @@
 //   * 例外：情境裡的管理者「王經理」用一個長久保留的測試帳號 TEST（test-TEST，11/30 使用者要求）。
 //     後台動作會寫操作紀錄，操作紀錄刪不掉、又用外鍵連著操作人，帳號也就刪不掉；
 //     所以這個帳號不刪、每次沿用，操作紀錄上的操作人一律是「TEST」，一看就知道是測試留下的
-//   * 情境在後台新增的場地（D1、E3 的「C 籃球場」）排序值不在 900 以上，清的時候用「TEST 新增的、名稱是情境裡的」找出來
+//   * 情境在後台新增的場地（D1、E3 的「測試用籃球場」）排序值不在 900 以上，清的時候用「TEST 新增的、名稱是情境裡的」找出來
 //   * 測試場地的照片（Storage 的 venues/{場地編號}/）跟場地一起刪
 import { createClient } from '@supabase/supabase-js'
 import type { Database } from '../../../shared/types/database'
@@ -55,7 +55,7 @@ export const VENUES = {
 export type VenueName = keyof typeof VENUES
 const TEST_SORT_ORDER = 900
 /** 情境裡由王經理在後台新增的場地名稱（D1、E3）。只清 TEST 帳號新增、名稱在這裡面的，不會動到正式場地 */
-export const CREATED_VENUES = ['C 籃球場'] as const
+export const CREATED_VENUES = ['測試用籃球場'] as const
 
 function check<T>(r: { data: T, error: { message: string } | null }, what: string): T {
   if (r.error) throw new Error(`${what}：${r.error.message}`)
