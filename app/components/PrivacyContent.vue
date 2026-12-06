@@ -22,9 +22,9 @@ const SECTIONS = [
 </script>
 
 <template>
-  <div class="grid gap-2.5 text-[15px]">
+  <div class="grid gap-2.5 text-[14px]">
     <template v-for="s in SECTIONS" :key="s.title">
-      <h3 class="text-[15px] font-black">{{ s.title }}</h3>
+      <h3 class="text-[14px] font-bold">{{ s.title }}</h3>
       <p>{{ s.body }}</p>
     </template>
   </div>

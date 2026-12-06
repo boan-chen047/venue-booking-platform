@@ -59,6 +59,17 @@ export interface Announcement {
   text: string
 }
 
+/** GET /api/stats/today：首頁大標旁的「今日場況」（12/06 改版，都是資料庫算出來的真實數字） */
+export interface TodayStats {
+  date: string
+  /** 今天還能預約的「場地 × 整點」數 */
+  open_slots: number
+  /** 今天已成立的預約筆數（已付款、付款確認中、已完成） */
+  booked_count: number
+  /** 近 30 天已付款預約最集中的連續 3 小時；沒有預約是 null */
+  peak: { start: number, end: number } | null
+}
+
 /** GET /api/venues 的查詢參數；都不帶就是「下一個還能預約的時段、全部類型」 */
 export interface VenueQuery {
   date?: string

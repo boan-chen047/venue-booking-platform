@@ -1,5 +1,5 @@
 // 讀一筆預約明細（GET /api/bookings/{id}），預約明細頁和付款結果頁共用。
-import type { BookingDetail } from '#shared/types/booking'
+import type { BookingDetail, RefundInfo } from '#shared/types/booking'
 import { formatHour, formatSlotDate } from '#shared/utils/slot'
 
 /**
@@ -53,4 +53,21 @@ export function lateReasonText(reason: 'cancelled' | 'started' | 'taken' | null)
 /** 「2026/11/13 15:02」台北時間 */
 export function dateTimeText(iso: string): string {
   return new Date(iso).toLocaleString('zh-TW', { timeZone: 'Asia/Taipei', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false })
+}
+
+/**
+ * 退款失敗後的下一句：錢在哪、時段在不在（12/07 審查）。
+ * 只有「顧客取消已付款的預約」退款成功前時段還保留著；晚到付款、預約沒成立的本來就沒有時段，不提時段
+ */
+export function refundFailureNext(reason: RefundInfo['reason'] | undefined): string {
+  return reason === 'customer_cancel'
+    ? '錢還在場館，時段也還保留著，修改帳戶後會重新退款。'
+    : '錢還在場館，修改帳戶後會重新退款。'
+}
+
+/** 取消中（退款還沒成功）的說明：顧客取消的，退款成功後才釋放時段；晚到付款的沒有時段，只說退款處理中 */
+export function cancellingText(reason: RefundInfo['reason'] | undefined): string {
+  return reason === 'customer_cancel' || reason === undefined
+    ? '取消處理中，退款成功後時段才會釋放。'
+    : '退款處理中，退款成功後會產生退款收據。'
 }

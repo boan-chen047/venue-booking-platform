@@ -1,4 +1,6 @@
 // 我的預約：一筆預約要顯示成什麼狀態、放在「正在進行」還是「已完成」（B3）。
+// 12/07 使用者改：我的預約只放成立的預約，正在進行＝已付款、場次還沒結束；已完成＝已付款、沒有退款、場次結束了。
+// 待付款、付款確認中、取消、退款都改到「付／退款」（shared/utils/billing.ts）；沒付款就結束的（自己取消、逾時失效）哪裡都不列。
 // 兩區不是資料庫裡的狀態，是用場次時間和現在時間比出來的（04 第一章 bookings），所以寫成前後端共用的函式、有單元測試。
 import type { BookingStatus } from '../types/status'
 
@@ -34,18 +36,15 @@ export function displayStatus(b: SectionInput, now: Date = new Date()): BookingS
 }
 
 /**
- * 放哪一區（傳入的是 displayStatus 算出來的狀態）：
- * - 已完成、已取消、已失效 → 已完成
- * - 其他都在正在進行。取消中、待退款就算場次時間過了也留著：退款還沒成功，顧客可能要修改帳戶（B3 規則 5）
+ * 放哪一區（傳入的是 displayStatus 算出來的狀態）；null 是不放進我的預約：
+ * - 已付款（場次還沒結束）→ 正在進行
+ * - 已完成（已付款、場次結束；取消了的狀態會是取消中或已取消，不會是已完成）→ 已完成
+ * - 其他（待付款、付款確認中、取消中、待退款、已取消、已失效）→ 不放，錢的事在付／退款處理
  */
-export function sectionOf(status: BookingStatus): BookingSection {
-  return status === 'done' || status === 'cancelled' || status === 'expired' ? 'done' : 'active'
-}
-
-/** 每一區可以篩選的狀態（下拉選單的選項，也是後端接受的值） */
-export const SECTION_STATUSES: Record<BookingSection, BookingStatus[]> = {
-  active: ['pending', 'payment_confirming', 'paid', 'cancelling', 'refund_pending'],
-  done: ['done', 'cancelled', 'expired'],
+export function sectionOf(status: BookingStatus): BookingSection | null {
+  if (status === 'paid') return 'active'
+  if (status === 'done') return 'done'
+  return null
 }
 
 /** 場次開始時間的毫秒數，排序用 */

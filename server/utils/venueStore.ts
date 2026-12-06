@@ -69,6 +69,28 @@ export function venueRangeState(hours: Map<number, OccupiedSlot> | undefined, st
   return rangeState(Array.from({ length: count }, (_, i) => slotState(hours?.get(start + i), meId, now)))
 }
 
+/** 算「已成立」的預約狀態：已付款、付款確認中（錢已付、等通知）。資料庫裡打完的場次還是 paid，沒有 done（done 只是畫面上的顯示） */
+const ESTABLISHED = ['paid', 'payment_confirming']
+
+/** 某一天已成立的預約有幾筆（首頁「今日已預約」） */
+export async function countEstablishedBookings(date: string): Promise<number> {
+  const { count, error } = await useDb().from('bookings').select('id', { count: 'exact', head: true })
+    .eq('date', date).in('status', ESTABLISHED)
+  if (error) dbError('countEstablishedBookings', error)
+  return count ?? 0
+}
+
+/** 一段日期裡已成立的預約占了哪些整點（每個場地的每個整點各算一次；首頁「熱門時段」） */
+export async function establishedHours(from: string, to: string): Promise<number[]> {
+  // bookings!inner：只留有對應預約、而且預約狀態符合的列（暫停開放的列沒有預約，會被拿掉）
+  const { data, error } = await useDb().from('booking_slots')
+    .select('hour, booking:bookings!inner(status)')
+    .gte('date', from).lte('date', to)
+    .in('booking.status', ESTABLISHED)
+  if (error) dbError('establishedHours', error)
+  return data.map(r => r.hour)
+}
+
 /** 顯示期間內的公告，由新到舊最多 3 則（D5）。跑馬燈只放標題 */
 export async function activeAnnouncements(now: Date = new Date()): Promise<Announcement[]> {
   const iso = now.toISOString()

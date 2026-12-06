@@ -11,9 +11,9 @@ provide(fieldDescKey, descId)
 
 <template>
   <div class="grid min-w-0 content-start gap-1.5">
-    <label :for="$props.for" class="text-sm font-bold">{{ label }}</label>
+    <label :for="$props.for" class="text-[13px] font-semibold text-muted-foreground">{{ label }}</label>
     <slot />
-    <p v-if="error" :id="descId" class="text-[13.5px] font-bold text-[#B3261E]" role="alert">{{ error }}</p>
-    <p v-else-if="hint" :id="descId" class="text-[13.5px] text-muted-foreground">{{ hint }}</p>
+    <p v-if="error" :id="descId" class="text-[12.5px] font-semibold text-destructive" role="alert">{{ error }}</p>
+    <p v-else-if="hint" :id="descId" class="text-[12.5px] text-muted-foreground">{{ hint }}</p>
   </div>
 </template>

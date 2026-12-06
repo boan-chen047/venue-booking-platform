@@ -71,6 +71,8 @@ function revert() {
 
 const saving = ref(false)
 const message = ref<{ tone: 'info' | 'error', text: string, conflicts: AdminBookingConflict[] } | null>(null)
+// 提示顯示在哪個按鈕旁邊：儲存的在表單下面；停用／重新啟用的在「設定暫停開放」旁邊（12/06 按鈕搬到那裡）
+const messageAt = ref<'form' | 'active'>('form')
 watch(() => current.value?.id, () => { message.value = null })
 
 /**
@@ -93,12 +95,15 @@ const changes = computed(() => {
 })
 const dirty = computed(() => Object.keys(changes.value).length > 0)
 
-async function patch(body: Record<string, unknown>, done: string, conflictLead: string) {
+async function patch(body: Record<string, unknown>, done: string, conflictLead: string, at: 'form' | 'active' = 'form') {
   if (!current.value) return
   // 送出時是哪個場地：完成前管理者可能已經切到別的場地、開始填了，那時不要重設表單、也不顯示提示
   const venueId = current.value.id
   saving.value = true
   message.value = null
+  // 停用和暫停開放的提示框在同一個表單裡：按停用時，清掉暫停開放上一次的提示，兩個不會同時出現（12/07 審查）
+  if (at === 'active') closureMessage.value = null
+  messageAt.value = at
   try {
     await $fetch(`/api/admin/venues/${venueId}`, { method: 'PATCH', body })
     await refresh()
@@ -119,6 +124,7 @@ const toggleActive = () => current.value && patch(
   { is_active: !current.value.is_active },
   current.value.is_active ? '已停用，首頁看不到這個場地了。' : '已重新啟用，首頁又看得到這個場地了。',
   '還有預約，不能停用。請先處理這些預約：',
+  'active',
 )
 
 // ── 新增場地 ──
@@ -250,11 +256,12 @@ const closureMessage = ref<{ tone: 'info' | 'error', text: string, conflicts: Ad
 watch(() => current.value?.id, () => { closureMessage.value = null })
 const closureSaving = ref(false)
 async function addClosure() {
-  if (!current.value || closureSaving.value) return
+  if (!current.value || closureSaving.value || saving.value) return // 停用還在送出時不能同時設定暫停開放（按 Enter 送出也擋）
   // 送出時是哪個場地：完成前切到別的場地的話，不要把提示顯示在新場地、也不要清掉新場地正在填的原因
   const venueId = current.value.id
   closureSaving.value = true
   closureMessage.value = null
+  if (messageAt.value === 'active') message.value = null // 同上：清掉停用上一次的提示
   try {
     await $fetch(`/api/admin/venues/${venueId}/closures`, {
       method: 'POST',
@@ -290,6 +297,7 @@ async function cancelClosure(id: number) {
   const venueId = current.value?.id
   cancelling.value = id
   closureMessage.value = null
+  if (messageAt.value === 'active') message.value = null
   try {
     await $fetch(`/api/admin/closures/${id}`, { method: 'DELETE' })
     await refresh()
@@ -302,6 +310,21 @@ async function cancelClosure(id: number) {
     cancelling.value = null
   }
 }
+
+// 電腦版左右兩欄各自上下捲動（12/06 使用者要求：整頁不會那麼長）。
+// 換場地時右邊捲回最上面，不然會停在上一個場地捲到的位置；一打開頁面，左邊捲到選中的場地
+const listPane = ref<HTMLElement>()
+const formPane = ref<HTMLElement>()
+watch(() => current.value?.id, () => { formPane.value?.scrollTo({ top: 0 }) })
+// 打開時把選中的場地捲進左欄看得到的地方。只在電腦版兩欄各自捲動時做（條件跟 main.css 的 desk 一樣），而且只捲左欄自己：
+// 手機、平板左欄沒有自己的捲動區，用 scrollIntoView 會把整頁拉下去、跳過頁首（12/07 審查）
+onMounted(() => {
+  const pane = listPane.value
+  const item = pane?.querySelector<HTMLElement>('[aria-current="true"]')
+  if (!pane || !item || !window.matchMedia('(min-width: 1024px) and (pointer: fine)').matches) return
+  const top = item.getBoundingClientRect().top - pane.getBoundingClientRect().top
+  if (top < 0 || top + item.offsetHeight > pane.clientHeight) pane.scrollTop += top - 8
+})
 </script>
 
 <template>
@@ -329,7 +352,9 @@ async function cancelClosure(id: number) {
       </form>
     </AppPanel>
 
-    <div v-if="data" class="grid items-start gap-6 lg:grid-cols-[340px_1fr]">
+    <!-- 電腦版：左右兩欄固定在畫面高度內、各自捲動（捲過標題後整塊停住）；手機、平板照原本上下排、整頁捲動 -->
+    <div v-if="data" class="grid items-start gap-6 lg:grid-cols-[340px_1fr] desk:sticky desk:top-4 desk:h-[calc(100dvh-32px)] desk:items-stretch">
+      <div ref="listPane" class="min-h-0 desk:overflow-y-auto desk:overscroll-contain desk:pb-1">
       <AppPanel>
         <p v-if="!data.venues.length" class="text-muted-foreground">還沒有場地。</p>
         <ul class="grid gap-2" aria-label="場地列表">
@@ -337,26 +362,22 @@ async function cancelClosure(id: number) {
             <NuxtLink
               :to="{ query: { id: v.id } }"
               :aria-current="v.id === current?.id ? 'true' : undefined"
-              :class="['grid grid-cols-[64px_1fr_auto] items-center gap-3.5 rounded-[14px] border-[1.5px] border-transparent p-2.5 hover:bg-card aria-[current=true]:border-primary aria-[current=true]:bg-card', !v.is_active && 'opacity-60']"
+              :class="['grid grid-cols-[64px_1fr_auto] items-center gap-3.5 rounded-lg border-[1.5px] border-transparent p-2.5 hover:bg-card aria-[current=true]:border-primary aria-[current=true]:bg-card', !v.is_active && 'opacity-60']"
             >
-              <span class="relative block h-11 w-16 overflow-hidden rounded-[10px]"><VenueArt :type="v.type" :photo-url="v.photo_urls[0]" fill /></span>
+              <span class="relative block h-11 w-16 overflow-hidden rounded-md"><VenueArt :type="v.type" :photo-url="v.photo_urls[0]" fill /></span>
               <span class="min-w-0">
                 <b class="block truncate">{{ v.name }}</b>
                 <small class="text-muted-foreground">{{ v.is_active ? `${money(v.price_per_hour)}／小時・${v.capacity} 人` : '已停用' }}</small>
               </span>
-              <span :class="['rounded-full px-2.5 py-0.5 text-[13px] font-bold', v.is_active ? 'bg-free-bg text-free-fg' : 'bg-off-bg text-off-fg']">{{ v.is_active ? '啟用' : '停用' }}</span>
+              <span :class="['rounded-full px-2.5 py-0.5 text-[12px] font-bold', v.is_active ? 'bg-free-bg text-free-fg' : 'bg-off-bg text-off-fg']">{{ v.is_active ? '啟用' : '停用' }}</span>
             </NuxtLink>
           </li>
         </ul>
       </AppPanel>
+      </div>
 
-      <div v-if="current" class="grid gap-5">
+      <div v-if="current" ref="formPane" class="grid min-h-0 auto-rows-max content-start gap-5 desk:overflow-y-auto desk:overscroll-contain desk:pr-1 desk:pb-1">
         <AppPanel :title="current.name">
-          <template #actions>
-            <ActionButton :kind="current.is_active ? 'danger' : 'primary'" size="sm" class="w-[112px]" :disabled="saving" @click="toggleActive">
-              {{ current.is_active ? '停用場地' : '重新啟用' }}
-            </ActionButton>
-          </template>
 
           <form class="grid gap-4" @submit.prevent="save">
             <div class="grid gap-4 sm:grid-cols-2">
@@ -378,7 +399,7 @@ async function cancelClosure(id: number) {
               <textarea id="v-notes" v-model="form.notes" rows="3" class="tool-input min-h-24 py-2.5" />
             </FormField>
 
-            <NoticeBox v-if="message" :tone="message.tone">
+            <NoticeBox v-if="message && messageAt === 'form'" :tone="message.tone">
               {{ message.text }}
               <ul v-if="message.conflicts.length" class="mt-1.5 list-disc pl-5">
                 <li v-for="c in message.conflicts" :key="c.booking_id">{{ conflictText(c) }}</li>
@@ -392,10 +413,10 @@ async function cancelClosure(id: number) {
 
           <section class="mt-5 grid gap-3 border-t border-border pt-5" aria-label="照片">
             <div class="flex flex-wrap items-center justify-between gap-2.5">
-              <p class="text-sm font-bold text-muted-foreground">照片（JPG、PNG、WebP，每張 4.5MB 以內，最多 5 張；第一張是卡片照片）</p>
+              <p class="text-[13px] font-bold text-muted-foreground">照片（JPG、PNG、WebP，每張 4.5MB 以內，最多 5 張；第一張是卡片照片）</p>
               <!-- 檔案選擇框藏起來，用跟按鈕一樣大小的 label 點開（固定尺寸，04 第六章） -->
               <label
-                :class="['inline-flex h-10 w-[112px] shrink-0 items-center justify-center rounded-md text-[15px] font-black text-white has-[:focus-visible]:outline-3 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ring', photoBusy ? 'pointer-events-none bg-[#C3CCD8]' : 'cursor-pointer bg-primary shadow-[inset_0_-3px_0_rgb(0_0_0/.18)] hover:bg-[#0A5EB8]']"
+                :class="['inline-flex h-10 w-[112px] shrink-0 items-center justify-center rounded-md text-[14px] font-bold text-white has-[:focus-visible]:outline-3 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ring', photoBusy ? 'pointer-events-none bg-surface-high text-muted-foreground' :'cursor-pointer bg-primary shadow-soft hover:bg-primary-hover']"
               >
                 {{ photoBusy ? '處理中…' : '上傳照片' }}
                 <input type="file" accept="image/jpeg,image/png,image/webp" class="sr-only" aria-label="上傳照片" :disabled="photoBusy" @change="uploadPhoto">
@@ -405,9 +426,9 @@ async function cancelClosure(id: number) {
               <li v-for="(url, i) in current.photo_urls" :key="url" class="grid gap-1.5" :aria-label="photoName(url)">
                 <div class="relative aspect-[2/1] overflow-hidden rounded-md bg-muted">
                   <img :src="url" :alt="photoName(url)" class="size-full object-cover" loading="lazy">
-                  <span v-if="i === 0" class="absolute top-1.5 left-1.5 rounded-[5px] bg-black/50 px-1.5 text-[11.5px] font-bold text-white">卡片照片</span>
+                  <span v-if="i === 0" class="absolute top-1.5 left-1.5 rounded-[5px] bg-black/50 px-1.5 text-[11px] font-bold text-white">卡片照片</span>
                 </div>
-                <p class="truncate text-sm" :title="photoName(url)">{{ photoName(url) }}</p>
+                <p class="truncate text-[13px]" :title="photoName(url)">{{ photoName(url) }}</p>
                 <!-- 第一張沒有「往前」、最後一張沒有「往後」（Q7）；沒有的位置留空，按鈕不會跟著跳 -->
                 <div class="flex gap-1.5">
                   <ActionButton v-if="i > 0" kind="ghost" size="sm" class="w-16" :disabled="photoBusy" @click="movePhoto(url, 'forward')">往前</ActionButton>
@@ -421,10 +442,11 @@ async function cancelClosure(id: number) {
             <p v-else class="text-muted-foreground">還沒有照片，首頁卡片顯示預設的圖。</p>
             <NoticeBox v-if="photoMessage" :tone="photoMessage.tone">{{ photoMessage.text }}</NoticeBox>
           </section>
-        </AppPanel>
 
-        <AppPanel title="暫停開放" body="white" class="[&>div]:p-0">
-          <form class="grid gap-4 border-b border-border p-[22px]" aria-label="新增暫停開放" @submit.prevent="addClosure">
+          <!-- 暫停開放跟場地設定放在同一個面板、用分隔線隔開（12/06 使用者要求：不用另外一個區塊） -->
+          <section class="mt-5 grid gap-4 border-t border-border pt-5" aria-labelledby="closure-title">
+          <h3 id="closure-title" class="font-brand text-[17px] font-bold">暫停開放</h3>
+          <form class="grid gap-4" aria-label="新增暫停開放" @submit.prevent="addClosure">
             <div class="grid gap-4 sm:grid-cols-[1.3fr_1fr_1fr]">
               <FormField label="日期" for="c-date"><input id="c-date" v-model="closureForm.date" type="date" :min="todayTaipei()" class="tool-input h-12" required></FormField>
               <FormField label="開始" for="c-start">
@@ -447,10 +469,23 @@ async function cancelClosure(id: number) {
                 <li v-for="c in closureMessage.conflicts" :key="c.booking_id">{{ conflictText(c) }}</li>
               </ul>
             </NoticeBox>
-            <div class="flex justify-end"><ActionButton kind="primary" type="submit" class="w-[132px]" :disabled="closureSaving">設定暫停開放</ActionButton></div>
+            <!-- 停用／重新啟用整個場地放在「設定暫停開放」旁邊（12/06 使用者要求，原本在面板右上角） -->
+            <NoticeBox v-if="message && messageAt === 'active'" :tone="message.tone">
+              {{ message.text }}
+              <ul v-if="message.conflicts.length" class="mt-1.5 list-disc pl-5">
+                <li v-for="c in message.conflicts" :key="c.booking_id">{{ conflictText(c) }}</li>
+              </ul>
+            </NoticeBox>
+            <div class="flex flex-wrap justify-end gap-2.5">
+              <!-- 停用和暫停開放在同一個表單、共用提示框：一個還在送出時，另一個先不能按（12/07 審查） -->
+              <ActionButton :kind="current.is_active ? 'danger' : 'primary'" class="w-[132px]" :disabled="saving || closureSaving || cancelling !== null" @click="toggleActive">
+                {{ current.is_active ? '停用場地' : '重新啟用' }}
+              </ActionButton>
+              <ActionButton kind="primary" type="submit" class="w-[132px]" :disabled="closureSaving || saving">設定暫停開放</ActionButton>
+            </div>
           </form>
-          <p v-if="!closures.length" class="p-[22px] text-muted-foreground">今天以後沒有暫停開放的時段。</p>
-          <div v-else class="overflow-x-auto">
+          <p v-if="!closures.length" class="text-muted-foreground">今天以後沒有暫停開放的時段。</p>
+          <div v-else class="overflow-x-auto rounded-md border border-border bg-card">
             <table class="data-table">
               <thead><tr><th>日期</th><th>時段</th><th>原因</th><th /></tr></thead>
               <tbody>
@@ -459,12 +494,13 @@ async function cancelClosure(id: number) {
                   <td>{{ c.start_hour <= current.open_hour && c.end_hour >= current.close_hour ? '全天（' : '' }}{{ formatHour(c.start_hour) }}–{{ formatHour(c.end_hour) }}{{ c.start_hour <= current.open_hour && c.end_hour >= current.close_hour ? '）' : '' }}</td>
                   <td>{{ c.reason }}</td>
                   <td class="text-right">
-                    <ActionButton v-if="notStarted(c)" kind="ghost" size="sm" class="w-[88px]" :disabled="cancelling !== null" @click="cancelClosure(c.id)">取消</ActionButton>
+                    <ActionButton v-if="notStarted(c)" kind="ghost" size="sm" class="w-[88px]" :disabled="cancelling !== null || saving" @click="cancelClosure(c.id)">取消</ActionButton>
                   </td>
                 </tr>
               </tbody>
             </table>
           </div>
+          </section>
         </AppPanel>
       </div>
     </div>

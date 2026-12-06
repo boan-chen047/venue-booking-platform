@@ -31,7 +31,7 @@ const isRow = computed(() => props.layout === 'row')
 </script>
 
 <template>
-  <div :class="isRow ? 'grid grid-cols-[repeat(4,1fr)_auto] gap-2.5' : 'grid grid-cols-2 gap-2.5'">
+  <div :class="isRow ? 'grid grid-cols-[repeat(4,1fr)_auto] items-end gap-4' : 'grid grid-cols-2 gap-3'">
     <div class="field">
       <label :for="`${id}-d`">{{ isRow ? '日期' : '日期（30 天內）' }}</label>
       <select :id="`${id}-d`" v-model="model.date">
@@ -57,25 +57,24 @@ const isRow = computed(() => props.layout === 'row')
         <option v-for="c in CAPACITIES" :key="c" :value="c">{{ c ? `${c} 人以上` : '不限' }}</option>
       </select>
     </div>
-    <label class="flex min-h-11 cursor-pointer items-center gap-2 px-3.5 font-bold">
-      <input v-model="model.availableOnly" type="checkbox" class="size-[22px] accent-primary"> 只看空閒
+    <label class="flex min-h-11 cursor-pointer items-center gap-2 px-1 font-semibold">
+      <input v-model="model.availableOnly" type="checkbox" class="size-5 rounded-sm accent-primary"> 只看空閒
     </label>
   </div>
 </template>
 
 <style scoped>
-.field {
-  position: relative; display: grid; gap: 2px; padding: 6px 12px; border-radius: 10px; background: #EEF5FF;
-}
-.field:focus-within { box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-ring) 35%, transparent); }
-.field label { font-size: 12.5px; color: var(--color-muted-foreground); }
+/* 樣式照 Stitch 設計稿 12/06：標籤在上、下拉框加外框。底色跟卡片同色（12/07 使用者不要設計稿的灰底） */
+.field { position: relative; display: grid; gap: 4px; min-width: 0; }
+.field label { font-size: 13px; font-weight: 600; color: var(--color-muted-foreground); }
 .field select {
-  appearance: none; border: 0; background: transparent; padding: 0 18px 0 0; font-weight: 700; font-size: 16px;
-  color: var(--color-foreground); cursor: pointer; outline: none; min-width: 0;
+  appearance: none; height: 44px; padding: 0 36px 0 12px; border: 1px solid var(--color-border); border-radius: var(--radius-md);
+  background: var(--color-card); font-size: 16px; color: var(--color-foreground); cursor: pointer; min-width: 0;
 }
+.field select:focus-visible { outline: 3px solid var(--color-ring); outline-offset: 1px; }
 /* 下拉箭頭 */
 .field::after {
-  content: ""; position: absolute; right: 12px; bottom: 15px; width: 7px; height: 7px; pointer-events: none;
+  content: ""; position: absolute; right: 14px; bottom: 18px; width: 7px; height: 7px; pointer-events: none;
   border-right: 2px solid var(--color-muted-foreground); border-bottom: 2px solid var(--color-muted-foreground); transform: rotate(45deg);
 }
 </style>

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 // 按鈕：寬高固定，只換文字和種類（04 第六章：按鈕大小不跟著字數變）。
 // 傳 to 就是連結（NuxtLink），不傳就是 <button>。
+// 樣式照 Stitch 設計稿 12/06：圓角方塊、半粗字；預約是磚紅、一般動作是主色藍、次要動作是淺底加外框。
 import type { RouteLocationRaw } from 'vue-router'
 import { cn } from '@/lib/utils'
 
@@ -17,27 +18,27 @@ const props = withDefaults(defineProps<{
 }>(), { kind: 'primary', size: 'md', type: 'button' })
 
 const kinds: Record<Kind, string> = {
-  book: 'bg-destructive text-white hover:bg-[#AF3D36]',        // 預約：紅
-  primary: 'bg-primary text-white hover:bg-[#0A5EB8]',         // 繼續付款、儲存
-  danger: 'bg-destructive text-white hover:bg-[#AF3D36]',      // 取消並退款、刪除帳號
-  line: 'bg-[#07A04A] text-white hover:bg-[#068A40]',           // 加入好友（LINE 綠調暗一階）
-  ghost: 'bg-card text-foreground border-[1.5px] border-border hover:border-[#AFC0D6] shadow-[inset_0_-2px_0_rgb(16_40_80/.06)]',
+  book: 'bg-book text-white hover:bg-book-hover',                      // 預約、送出並前往付款
+  primary: 'bg-primary text-primary-foreground hover:bg-primary-hover', // 繼續付款、儲存
+  danger: 'bg-destructive text-white hover:bg-[#981414]',              // 取消並退款、刪除帳號
+  line: 'bg-[#07A04A] text-white hover:bg-[#068A40]',                   // 加入好友（LINE 綠調暗一階）
+  ghost: 'bg-field text-foreground border border-border hover:bg-muted',
 }
 const sizes: Record<Size, string> = {
-  md: 'w-[var(--btn-w)] h-[var(--btn-h)] text-base',
-  sm: 'w-24 h-10 text-[15px]',
-  lg: 'w-[220px] h-[52px] text-[17px]',
-  wide: 'w-full h-[var(--btn-h)] text-base',
+  md: 'w-[var(--btn-w)] h-[var(--btn-h)] text-[15px]',
+  sm: 'w-24 h-11 text-[14px]', // 小按鈕也至少 44px 高（手機觸控，12/07 審查）
+  lg: 'w-[220px] h-[52px] text-[16px]',
+  wide: 'w-full h-[var(--btn-h)] text-[15px]',
 }
 
 const classes = computed(() => cn(
-  'inline-flex shrink-0 items-center justify-center gap-2 rounded-md font-black whitespace-nowrap select-none',
-  'shadow-[inset_0_-3px_0_rgb(0_0_0/.18)] transition-[background-color,transform] active:translate-y-px',
+  'inline-flex shrink-0 items-center justify-center gap-2 rounded-md font-semibold whitespace-nowrap select-none no-underline',
+  'transition-[background-color,transform] duration-[120ms] ease-out active:translate-y-px',
   'focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-ring',
-  props.kind !== 'ghost' && 'border-0',
+  props.kind !== 'ghost' && 'border-0 shadow-soft',
   kinds[props.kind],
   sizes[props.size],
-  props.disabled && 'pointer-events-none bg-[#C3CCD8] text-white shadow-none',
+  props.disabled && 'pointer-events-none border-0 bg-surface-high text-muted-foreground shadow-none',
   props.class,
 ))
 </script>

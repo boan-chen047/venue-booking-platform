@@ -23,7 +23,7 @@ const phoneError = computed(() => normalizePhone(phone.value) ? '' : '請輸入�
 </script>
 
 <template>
-  <main class="mx-auto w-[min(1200px,100%-32px)] pb-20">
+  <main class="mx-auto w-[min(1280px,100%-32px)] pb-20">
     <PageHead
       title="共用元件"
       description="照 docs/設計稿 做的共用元件；改元件時先在這頁確認，再到各頁看。"
@@ -49,11 +49,11 @@ const phoneError = computed(() => normalizePhone(phone.value) ? '' : '請輸入�
       </AppPanel>
 
       <AppPanel title="StatusChip 狀態標籤（只傳狀態代碼）">
-        <p class="mb-2 text-sm font-bold text-muted-foreground">場地時段</p>
+        <p class="mb-2 text-[13px] font-bold text-muted-foreground">場地時段</p>
         <div class="flex flex-wrap gap-2.5"><StatusChip v-for="s in slotStatuses" :key="s" :status="s" /></div>
-        <p class="mt-5 mb-2 text-sm font-bold text-muted-foreground">預約（小尺寸）</p>
+        <p class="mt-5 mb-2 text-[13px] font-bold text-muted-foreground">預約（小尺寸）</p>
         <div class="flex flex-wrap gap-2"><StatusChip v-for="s in bookingStatuses" :key="s" :status="s" size="sm" /></div>
-        <p class="mt-5 mb-2 text-sm font-bold text-muted-foreground">退款（小尺寸）</p>
+        <p class="mt-5 mb-2 text-[13px] font-bold text-muted-foreground">退款（小尺寸）</p>
         <div class="flex flex-wrap gap-2"><StatusChip v-for="s in refundStatuses" :key="s" :status="s" size="sm" /></div>
       </AppPanel>
 

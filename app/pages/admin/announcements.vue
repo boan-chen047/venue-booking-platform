@@ -40,14 +40,14 @@ const preview = computed(() => [title.value.trim(), ...(data.value?.items ?? [])
           <li
             v-for="a in data.items"
             :key="a.id"
-            :class="['grid grid-cols-[1fr_auto] items-start gap-3 rounded-[14px] border border-border bg-card px-[18px] py-4', a.state === 'ended' && 'opacity-60']"
+            :class="['grid grid-cols-[1fr_auto] items-start gap-3 rounded-lg border border-border bg-card px-[18px] py-4', a.state === 'ended' && 'opacity-60']"
           >
             <div class="min-w-0">
-              <h3 class="text-[17px] font-black">{{ a.title }}</h3>
-              <p v-if="a.content" class="mt-0.5 text-[15px]">{{ a.content }}</p>
-              <p class="mt-0.5 text-sm text-muted-foreground">顯示期間 {{ day(a.starts_at) }}–{{ day(a.ends_at) }}</p>
+              <h3 class="text-[16px] font-bold">{{ a.title }}</h3>
+              <p v-if="a.content" class="mt-0.5 text-[14px]">{{ a.content }}</p>
+              <p class="mt-0.5 text-[13px] text-muted-foreground">顯示期間 {{ day(a.starts_at) }}–{{ day(a.ends_at) }}</p>
             </div>
-            <span :class="['inline-flex h-7 w-24 items-center justify-center rounded-full text-[13px] font-bold', STATE[a.state][1]]">{{ STATE[a.state][0] }}</span>
+            <span :class="['inline-flex h-7 w-24 items-center justify-center rounded-full text-[12px] font-bold', STATE[a.state][1]]">{{ STATE[a.state][0] }}</span>
           </li>
         </ul>
       </AppPanel>
@@ -63,9 +63,9 @@ const preview = computed(() => [title.value.trim(), ...(data.value?.items ?? [])
             <FormField label="結束日（必填）" for="ann-end"><input id="ann-end" v-model="endDate" class="tool-input w-full" type="date" :min="startDate"></FormField>
           </div>
           <div class="grid gap-1.5">
-            <p class="text-sm font-bold">首頁預覽</p>
-            <div class="flex h-11 items-center gap-3 overflow-hidden rounded-md bg-[#1C2B40] px-3 whitespace-nowrap text-white">
-              <span class="rounded-[6px] bg-spark px-2.5 py-0.5 text-sm font-bold text-[#3D1B00]">公告</span>
+            <p class="text-[13px] font-bold">首頁預覽</p>
+            <div class="flex h-11 items-center gap-3 overflow-hidden rounded-md bg-navy px-3 whitespace-nowrap text-white">
+              <span class="rounded-sm bg-volt px-2.5 py-0.5 text-[13px] font-semibold text-volt-foreground">場館快訊</span>
               <span class="truncate">{{ preview || '打了內容，這裡會顯示首頁看到的樣子' }}</span>
             </div>
           </div>

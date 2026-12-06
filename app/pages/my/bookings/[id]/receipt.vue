@@ -5,6 +5,8 @@ definePageMeta({ middleware: 'member' })
 
 const id = Number(useRoute().params.id)
 const { booking, error } = await useBooking(id)
+// 麵包屑：這筆預約所在的列表（取消、退款了的在付／退款，12/07）
+const listPage = useListPage(booking)
 if (error.value || !booking.value?.receipt) throw createError({ statusCode: 404, statusMessage: '找不到這張收據', fatal: true })
 useHead({ title: `付款收據 ${booking.value.receipt.receipt_no}` })
 
@@ -28,7 +30,7 @@ const print = () => window.print()
     <PageHead
       class="print:hidden"
       title="付款收據"
-      :crumbs="[{ label: '我的預約', to: '/my/bookings' }, { label: '預約明細', to: `/my/bookings/${booking.id}` }, { label: '付款收據' }]"
+      :crumbs="crumbsWith(listPage, { label: '預約明細', to: `/my/bookings/${booking.id}` }, { label: '付款收據' })"
     >
       <ActionButton kind="primary" @click="print">列印</ActionButton>
     </PageHead>

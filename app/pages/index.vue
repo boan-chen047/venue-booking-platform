@@ -1,16 +1,23 @@
 <script setup lang="ts">
-// 首頁（04 第六章（二）、設計稿 docs/設計稿/首頁設計稿.html）。
-// 內容都來自 GET /api/venues、GET /api/announcements，後端讀 Supabase。
+// 首頁（04 第六章（二）；12/06 起畫面照 Stitch 設計稿「顧客端首頁 — 場地探索與預約」）。
+// 內容都來自 GET /api/venues、GET /api/announcements、GET /api/stats/today，後端讀 Supabase。
 import type { Filters } from '~/components/FilterFields.vue'
-import type { Announcement, VenueQuery } from '#shared/types/venue'
+import type { Announcement, TodayStats, VenueQuery } from '#shared/types/venue'
 import { DEFAULT_RANGE, dateOptions, defaultSlot, formatHour, formatSlotDate } from '#shared/utils/slot'
 import { Sheet, SheetContent, SheetDescription, SheetTitle, SheetTrigger } from '@/components/ui/sheet'
-import { SlidersHorizontal } from '@lucide/vue'
+import { SlidersHorizontal, Zap } from '@lucide/vue'
 import { useDocumentVisibility, useIntervalFn, useMediaQuery } from '@vueuse/core'
 
 useHead({ title: '場地預約' })
 
 const { data: announcements } = await useFetch('/api/announcements', { default: () => [] })
+
+// 大標旁的「今日場況」（真實數字，12/06 使用者決定）。跟公告一樣每分鐘重讀；讀不到就不顯示，不影響找場地
+const { data: stats } = await useFetch<TodayStats>('/api/stats/today')
+async function reloadStats() {
+  try { stats.value = await $fetch<TodayStats>('/api/stats/today') }
+  catch { /* 讀不到就留著原本的 */ }
+}
 // 公告有顯示期間：停在首頁時每分鐘重讀一次（到期的拿掉、新開始的加上），切回這個分頁時也馬上重讀。
 // 自己用 $fetch 讀、成功才換掉：useFetch 的 refresh 失敗會把資料清空，網路一斷公告就整條不見
 // 每一次重讀都編號，只採用比上一次換上去的還新的結果：比較早發、比較晚回來的舊結果不能把已經到期的公告又加回去；
@@ -106,67 +113,117 @@ const summary = computed(() => {
 // 顧客自己改篩選條件時照樣馬上用新條件查（那是 useFetch 自己發的，不經過這裡）
 const visibility = useDocumentVisibility()
 useIntervalFn(() => { if (visibility.value === 'visible') refresh({ dedupe: 'defer' }) }, 3000)
-useIntervalFn(() => { if (visibility.value === 'visible') reloadAnnouncements() }, 60_000)
-watch(visibility, (v) => { if (v === 'visible') reloadAnnouncements() })
+useIntervalFn(() => { if (visibility.value === 'visible') { reloadAnnouncements(); reloadStats() } }, 60_000)
+watch(visibility, (v) => { if (v === 'visible') { reloadAnnouncements(); reloadStats() } })
+
+// 場地類型的快速切換（設計稿的類型小標籤）：跟篩選欄位的「場地類型」是同一個條件，點了馬上查
+const typeChips = computed(() => ['', ...(data.value?.types ?? [])])
+function pickType(t: string) {
+  if (filters.value.type !== t) filters.value = { ...filters.value, type: t }
+}
 </script>
 
 <template>
   <div>
     <AnnouncementTicker :items="announcements" />
 
-    <!-- overflow-clip 而不是 overflow-hidden：球場線比手機螢幕寬，hidden 的區塊還是會被焦點捲動帶歪，clip 不會 -->
-    <section class="relative overflow-clip bg-gradient-to-br from-brand-deep to-[#1F6FC4] text-white">
-      <HeroCourt />
-      <div class="relative mx-auto w-[min(1200px,100%-32px)] pt-7 pb-5 md:pt-11 md:pb-7">
-        <h1 class="hero-title origin-left -skew-x-[8deg] text-[clamp(34px,6vw,60px)] leading-[1.15] font-brand font-black">找個空場，<br>今天就上場</h1>
-        <p class="mt-2.5 max-w-[30em] text-[15px] md:text-[17px]">選好日期和時段，馬上知道哪些場地還空著。</p>
+    <!-- 主視覺：深藍底＋羽球照片（設計稿的圖，存在 public/images），左邊大標、右邊今日場況 -->
+    <section class="relative overflow-clip bg-navy text-navy-foreground">
+      <img src="/images/hero-badminton.jpg" alt="" class="absolute inset-0 size-full object-cover opacity-45" aria-hidden="true">
+      <div class="absolute inset-0 bg-navy/65" />
+      <div class="relative mx-auto flex w-[min(1280px,100%-32px)] flex-col justify-between gap-8 pt-10 pb-14 md:w-[min(1280px,100%-48px)] md:pt-12 md:pb-16 lg:flex-row lg:items-end">
+        <div class="grid max-w-2xl gap-4">
+          <p v-if="stats" class="inline-flex items-center gap-2 justify-self-start rounded-full bg-volt px-3 py-1 text-[13px] font-semibold text-volt-foreground tabular-nums">
+            <Zap class="size-4" aria-hidden="true" />{{ stats.open_slots ? `今日尚有 ${stats.open_slots} 個時段可預約` : '今天沒有可預約的時段了' }}
+          </p>
+          <h1 class="font-brand text-[30px] leading-[38px] font-extrabold tracking-[-0.5px] text-balance md:text-[48px] md:leading-[60px] md:tracking-[-0.75px]">找個空場，今天就上場開打！</h1>
+          <p class="max-w-prose text-[17px] leading-7 opacity-90">免繁瑣申請，選好日期與時段即時鎖定場地。揪上球友，享受每一場揮汗對決的快感。</p>
+        </div>
+        <!-- 今日場況：都是資料庫算的真實數字（GET /api/stats/today）；近 30 天沒有預約就不顯示熱門時段 -->
+        <div v-if="stats" class="flex shrink-0 items-center gap-6 self-start rounded-lg bg-card p-6 text-foreground shadow-panel lg:self-auto">
+          <p class="grid">
+            <span class="text-[13px] font-semibold text-muted-foreground">今日已預約</span>
+            <span class="font-num text-[30px] leading-10 font-extrabold text-primary tabular-nums md:text-[36px] md:leading-[48px]">{{ stats.booked_count }} 場</span>
+          </p>
+          <template v-if="stats.peak">
+            <span class="h-10 w-px bg-border" aria-hidden="true" />
+            <p class="grid">
+              <span class="text-[13px] font-semibold text-muted-foreground">熱門時段（近 30 天）</span>
+              <span class="font-num text-[22px] leading-9 font-bold text-book tabular-nums md:text-[26px]">{{ formatHour(stats.peak.start) }}–{{ formatHour(stats.peak.end) }}</span>
+            </p>
+          </template>
+        </div>
+      </div>
+    </section>
 
+    <!-- 篩選：白色卡片往上疊在主視覺上（設計稿 -mt-6） -->
+    <section class="relative z-[1] mx-auto -mt-6 w-[min(1280px,100%-32px)] md:w-[min(1280px,100%-48px)]">
+      <div class="grid gap-4 rounded-lg border border-border bg-card p-4 shadow-panel md:p-6">
         <!-- 電腦版：直接排一排 -->
-        <div class="mt-6 hidden rounded-[16px] bg-card p-3 text-foreground shadow-[0_18px_40px_-18px_rgb(8_40_90/.45)] lg:block">
+        <div class="hidden lg:block">
           <FilterFields v-model="filters" :types="data?.types ?? []" :dates="dates" :ranges="ranges" aria-label="篩選場地" />
         </div>
 
         <!-- 手機、平板：目前條件＋「篩選」按鈕。
              按鈕用 SheetTrigger 包起來：面板關掉（按 Esc、按套用）時，焦點會回到這個按鈕，用鍵盤的人不用重新找 -->
         <Sheet v-model:open="sheetOpen">
-          <div class="mt-5 flex gap-2.5 lg:hidden">
-            <div class="min-w-0 flex-1 rounded-[14px] bg-card px-3.5 py-2 text-foreground">
-              <b class="block truncate">{{ summary.when }}</b>
-              <span class="block truncate text-[13px] text-muted-foreground">{{ summary.what }}</span>
+          <div class="flex gap-2.5 lg:hidden">
+            <div class="min-w-0 flex-1 rounded-md border border-border bg-field px-3.5 py-2">
+              <b class="block truncate font-semibold">{{ summary.when }}</b>
+              <span class="block truncate text-[12px] text-muted-foreground">{{ summary.what }}</span>
             </div>
             <SheetTrigger as-child>
               <button
                 type="button"
-                class="flex min-w-[92px] flex-none cursor-pointer items-center justify-center gap-1.5 rounded-[14px] border-2 border-white bg-white/15 font-black"
+                class="flex min-w-[92px] flex-none cursor-pointer items-center justify-center gap-1.5 rounded-md bg-primary font-semibold text-primary-foreground hover:bg-primary-hover"
               >
-                <SlidersHorizontal class="size-[18px]" :stroke-width="2.4" />篩選
+                <SlidersHorizontal class="size-[18px]" />篩選
               </button>
             </SheetTrigger>
           </div>
 
           <!-- 最高到畫面高度：手機橫拿、畫面放大時，標題和「套用」固定在上下，中間的欄位自己捲動，不會被切到畫面外 -->
-          <SheetContent side="bottom" class="max-h-[calc(100dvh-12px)] gap-0 rounded-t-[22px] border-0 bg-card px-4 pt-2.5 pb-[22px] lg:hidden">
+          <SheetContent side="bottom" class="max-h-[calc(100dvh-12px)] gap-0 rounded-t-xl border-0 bg-card px-4 pt-2.5 pb-[22px] lg:hidden">
             <div class="mx-auto mb-3 h-[5px] w-11 flex-none rounded-[3px] bg-border" />
             <div class="mb-3 flex flex-none items-center gap-3 pr-10">
-              <SheetTitle class="flex-1 text-[19px] font-black">篩選</SheetTitle>
-              <button type="button" class="min-h-11 cursor-pointer font-bold text-primary" @click="clearSheet">清除</button>
+              <SheetTitle class="flex-1 font-brand text-[20px] font-bold">篩選</SheetTitle>
+              <button type="button" class="min-h-11 cursor-pointer font-semibold text-primary" @click="clearSheet">清除</button>
             </div>
             <SheetDescription class="sr-only">選好條件後按套用</SheetDescription>
             <!-- -mx／px、-my／py：留出欄位外框的焦點光暈，捲動區不會把它切掉 -->
             <div class="-mx-1 -my-1 min-h-0 flex-1 overflow-y-auto px-1 py-1">
               <FilterFields v-model="draft" :types="data?.types ?? []" :dates="dates" :ranges="ranges" layout="sheet" />
             </div>
-            <button type="button" class="mt-4 h-[50px] w-full flex-none cursor-pointer rounded-[14px] bg-primary text-[17px] font-black text-white" @click="applySheet">套用</button>
+            <button type="button" class="mt-4 h-12 w-full flex-none cursor-pointer rounded-md bg-primary text-[16px] font-semibold text-primary-foreground" @click="applySheet">套用</button>
           </SheetContent>
         </Sheet>
 
-        <!-- 選的時段過了預約截止，改顯示下一個時段（審查報告 L7） -->
-        <NoticeBox v-if="slotNotice" tone="warn" class="mt-3 text-foreground">{{ slotNotice }}</NoticeBox>
+        <!-- 場地類型小標籤：點了直接換類型（跟上面的「場地類型」同一個條件）；手機一排放不下可以左右滑 -->
+        <div class="-mx-1 flex gap-2 overflow-x-auto border-t border-border px-1 pt-4 pb-0.5" role="group" aria-label="依場地類型快速篩選">
+          <button
+            v-for="t in typeChips"
+            :key="t"
+            type="button"
+            :aria-pressed="filters.type === t"
+            class="inline-flex h-11 shrink-0 cursor-pointer items-center rounded-full px-4 text-[13px] font-semibold whitespace-nowrap transition-colors"
+            :class="filters.type === t ? 'bg-primary text-primary-foreground' : 'border border-border bg-card text-foreground hover:border-primary'"
+            @click="pickType(t)"
+          >
+            {{ t || '全部場地' }}<template v-if="filters.type === t && data">（{{ data.venues.length }}）</template>
+          </button>
+        </div>
       </div>
+
+      <!-- 選的時段過了預約截止，改顯示下一個時段（審查報告 L7） -->
+      <NoticeBox v-if="slotNotice" tone="warn" class="mt-3">{{ slotNotice }}</NoticeBox>
     </section>
 
-    <main class="mx-auto w-[min(1200px,100%-32px)] pt-6 pb-16 md:pt-10 md:pb-24">
-      <div v-if="data?.venues.length" class="grid grid-cols-1 gap-[22px] md:grid-cols-2 lg:grid-cols-3">
+    <main class="mx-auto w-[min(1280px,100%-32px)] pt-10 pb-16 md:w-[min(1280px,100%-48px)] md:pt-12 md:pb-24">
+      <div class="mb-6 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+        <h2 class="font-brand text-[22px] leading-8 font-bold md:text-[26px] md:leading-9">{{ summary.when }} 即時場況</h2>
+        <p class="text-muted-foreground">每筆預約最多連續 3 小時・送出後保留 15 分鐘付款</p>
+      </div>
+      <div v-if="data?.venues.length" class="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
         <VenueCard v-for="v in data.venues" :key="v.id" :venue="v" :time-slot="data.slot" />
       </div>
       <!-- 場地 API 失敗（例如資料庫連不上）：不能一片空白（11/27 決定的文字） -->
@@ -180,7 +237,3 @@ watch(visibility, (v) => { if (v === 'visible') reloadAnnouncements() })
     </main>
   </div>
 </template>
-
-<style scoped>
-.hero-title { text-shadow: 0 2px 24px rgb(0 0 0 / .12); }
-</style>

@@ -15,7 +15,7 @@ export default defineEventHandler(async (event): Promise<BookingDetail> => {
   // venue:venues(...)、payments(...)：順著外鍵把場地和這筆預約的付款、退款一起帶回來
   const load = async () => {
     const { data, error } = await useDb().from('bookings')
-      .select('id, user_id, date, start_hour, hours, amount, status, created_at, expires_at, cancelled_at, paid_at, venue:venues(id, name, type), payments(status, receipt_no, paid_at, payment_type, receipt_customer_name, returned_at, query_count), refunds(id, status, amount, bank_code, account_masked, refund_receipt_no, succeeded_at, failure_reason, receipt_customer_name, created_at, confirming_since)')
+      .select('id, user_id, date, start_hour, hours, amount, status, created_at, expires_at, cancelled_at, paid_at, venue:venues(id, name, type), payments(status, receipt_no, paid_at, payment_type, receipt_customer_name, returned_at, query_count), refunds(id, status, amount, bank_code, account_masked, refund_receipt_no, succeeded_at, failure_reason, reason, receipt_customer_name, created_at, confirming_since)')
       .eq('id', id).maybeSingle()
     if (error) dbError('booking.get', error)
     if (!data || data.user_id !== user.id || !data.venue) throw notFound()
@@ -69,6 +69,7 @@ export default defineEventHandler(async (event): Promise<BookingDetail> => {
       receipt_no: latest.refund_receipt_no,
       succeeded_at: latest.succeeded_at ? new Date(latest.succeeded_at).toISOString() : null,
       failure_reason: latest.failure_reason,
+      reason: latest.reason as RefundInfo['reason'],
       customer_name: latest.receipt_customer_name ?? '',
       created_at: new Date(latest.created_at).toISOString(),
     }
@@ -86,6 +87,7 @@ export default defineEventHandler(async (event): Promise<BookingDetail> => {
     expires_at: new Date(expires).toISOString(),
     can_pay: status === 'pending' && now < created + PAY_WINDOW_MS,
     pay_before: new Date(created + PAY_WINDOW_MS).toISOString(),
+    server_time: new Date(now).toISOString(),
     receipt: paid
       ? { receipt_no: paid.receipt_no!, paid_at: new Date(paid.paid_at!).toISOString(), payment_type: paid.payment_type, customer_name: paid.receipt_customer_name ?? '' }
       : null,

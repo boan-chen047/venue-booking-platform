@@ -1,10 +1,6 @@
 // https://nuxt.com/docs/api/configuration/nuxt-config
 import tailwindcss from '@tailwindcss/vite'
 
-// 用品牌字（class font-brand）的固定文字：首頁主標（app/pages/index.vue）＋左上角站名（app/components/SiteHeader.vue）。
-// 改這兩處的文字時，新字要加進來，不然那幾個字會變回系統字型、跟旁邊的字不一樣粗。
-const BRAND_TEXT = '找個空場，今天就上場場地預約'
-
 export default defineNuxtConfig({
   compatibilityDate: '2025-07-15',
   devtools: { enabled: true },
@@ -31,17 +27,14 @@ export default defineNuxtConfig({
       link: [
         { rel: 'preconnect', href: 'https://fonts.googleapis.com' },
         { rel: 'preconnect', href: 'https://fonts.gstatic.com', crossorigin: '' },
-        // 數字字型（價格、時間）
+        // 字型照 Stitch 設計稿（12/06 改版，使用者決定「照那四張」）：
+        //   Mulish：標題、價格、大數字；Instrument Sans：內文、按鈕；Source Code Pro：時間、編號；
+        //   Noto Sans TC：中文（上面三種只有英數字，中文都落到這套）。
+        // 為什麼不再只切品牌字：設計稿整站中文都用 Noto Sans TC，使用者要跟設計稿一樣。
+        // Google Fonts 會把中文切成很多小檔、只下載畫面上用到的字；display=swap 先用系統字顯示、下載好再換，不會擋住畫面。
         {
           rel: 'stylesheet',
-          href: 'https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,600;0,700;1,700;1,800&display=swap',
-        },
-        // 品牌字：只下載 BRAND_TEXT 這幾個字的 Noto Sans TC 900（text= 是 Google Fonts 的「只切這些字」參數）。
-        // 原本整套 Noto 4 個粗細要下載 12 個檔、788 KB，還擋住畫面；11/30 改成這樣。
-        // 要分開一條連結：text= 會套用到同一條連結的每個字型，跟 Barlow 寫在一起會把數字字型也切掉。
-        {
-          rel: 'stylesheet',
-          href: `https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@900&text=${encodeURIComponent(BRAND_TEXT)}&display=swap`,
+          href: 'https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&family=Mulish:wght@700;800;900&family=Noto+Sans+TC:wght@400;500;700;900&family=Source+Code+Pro:wght@600&display=swap',
         },
       ],
     },

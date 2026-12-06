@@ -1,10 +1,11 @@
 <script setup lang="ts">
-// 選時段＋確認預約（設計稿 docs/設計稿/確認預約.html、功能清單 B2）。
+// 選時段＋確認預約（功能清單 B2；12/06 起畫面照 Stitch 設計稿「顧客端 — 選時段與確認預約」）。
 // 點開始的時段、再點結束的時段，中間自動連起來，最多 3 小時；右邊即時顯示時段和金額，送出後保留 15 分鐘等付款。
 import type { CreateBookingResult, DaySlots, VenueDetail } from '#shared/types/venue'
 import { dateOptions, defaultSlot, formatHour, formatSlotDate, isBookable, maxHours, todayTaipei, venueRange } from '#shared/utils/slot'
 import { pickRange, type HourRange } from '#shared/utils/slotRange'
 import { WELCOME_PATH } from '#shared/utils/paths'
+import { ChevronRight, Info, Zap } from '@lucide/vue'
 
 // 手機、平板有固定在底部的送出列，版面會在頁尾底下留空間
 definePageMeta({ bottomBar: true })
@@ -111,9 +112,10 @@ const hours = computed(() => (range.value ? range.value.end - range.value.start 
 // 金額只是試算，以後端送出時算的為準（B2）
 const amount = computed(() => hours.value * (venue.value?.price_per_hour ?? 0))
 const summary = computed(() => [
-  { label: '場地', value: venue.value!.name },
-  { label: '日期', value: formatSlotDate(date.value) },
-  { label: '時段', value: range.value ? `${formatHour(range.value.start)}–${formatHour(range.value.end + 1)}（${hours.value} 小時）` : '還沒選' },
+  { label: '場地', value: venue.value!.name, mono: false },
+  { label: '日期', value: formatSlotDate(date.value), mono: true },
+  { label: '時段', value: range.value ? `${formatHour(range.value.start)}–${formatHour(range.value.end + 1)}（${hours.value} 小時）` : '還沒選', mono: true, accent: !!range.value },
+  { label: '計費', value: range.value ? `$${venue.value!.price_per_hour.toLocaleString('en-US')} × ${hours.value} 小時` : '—', mono: true },
 ])
 
 // 日期列的文字：今天顯示「今天」，其他顯示月份
@@ -216,17 +218,34 @@ async function submit() {
 
 <template>
   <div v-if="venue">
-  <main class="mx-auto w-[min(1200px,100%-32px)] pb-16">
-    <PageHead
-      title="選時段"
-      description="點一下開始的時段，再點結束的時段，中間會自動連起來，最多連續 3 小時。"
-      :crumbs="[{ label: '首頁', to: '/' }, { label: venue.name, to: `/venues/${id}` }, { label: '選時段' }]"
-    />
+  <main class="mx-auto w-[min(1280px,100%-32px)] pb-16 md:w-[min(1280px,100%-48px)]">
+    <!-- 麵包屑＋場地橫幅（設計稿：小照片、場地名・選時段、說明，右邊每小時價格） -->
+    <nav class="flex flex-wrap items-center gap-1 pt-8 text-muted-foreground" aria-label="麵包屑">
+      <NuxtLink to="/" class="-my-1.5 inline-block py-1.5 hover:text-primary">首頁</NuxtLink>
+      <ChevronRight class="size-4" aria-hidden="true" />
+      <NuxtLink :to="`/venues/${id}`" class="-my-1.5 inline-block py-1.5 hover:text-primary">{{ venue.name }}</NuxtLink>
+      <ChevronRight class="size-4" aria-hidden="true" />
+      <span class="font-semibold text-foreground">選時段</span>
+    </nav>
+    <div class="mt-4 mb-6 flex flex-col justify-between gap-4 rounded-lg border border-border bg-card p-4 shadow-panel sm:flex-row sm:items-center">
+      <div class="flex items-center gap-4">
+        <!-- 手機上小照片會把標題擠成兩三行，藏起來 -->
+        <div class="relative hidden h-16 w-24 shrink-0 overflow-hidden rounded-md sm:block">
+          <VenueArt :photo-url="venue.photo_urls[0]" :type="venue.type" fill />
+        </div>
+        <div>
+          <h1 class="font-brand text-[22px] leading-8 font-bold md:text-[26px] md:leading-9">{{ venue.name }}・選時段</h1>
+          <p class="text-muted-foreground">點一下開始的時段，再點結束的時段，中間會自動連起來，最多連續 3 小時。</p>
+        </div>
+      </div>
+      <PriceTag :amount="venue.price_per_hour" class="shrink-0 text-primary sm:justify-end" />
+    </div>
 
-    <div class="grid items-stretch gap-6 lg:grid-cols-[1.6fr_1fr]">
-      <div class="grid min-w-0 content-start gap-5">
-        <AppPanel v-reveal title="日期" class="reveal">
-          <template #actions><span class="text-sm text-muted-foreground">今天起 30 天內</span></template>
+    <div class="grid items-stretch gap-6 lg:grid-cols-12">
+      <!-- 電腦版：第二塊（選時段）往下撐滿，底部跟右邊的確認預約卡片切齊（12/07 使用者要求） -->
+      <div class="grid min-w-0 content-start gap-6 lg:col-span-8 lg:grid-rows-[auto_1fr] lg:content-stretch">
+        <AppPanel v-reveal title="1. 選擇開打日期" body="white" class="reveal">
+          <template #actions><span class="text-[13px] font-semibold text-primary">開放今天起 30 天內預約</span></template>
           <div class="days -mx-1 flex gap-2 overflow-x-auto px-1 pb-1">
             <button
               v-for="d in dates"
@@ -243,9 +262,9 @@ async function submit() {
           </div>
         </AppPanel>
 
-        <AppPanel v-reveal title="時段" class="reveal">
+        <AppPanel v-reveal title="2. 選擇連打時段" body="white" class="reveal">
           <template #actions>
-            <div class="legend flex flex-wrap gap-3.5 text-[13.5px] text-muted-foreground">
+            <div class="legend flex flex-wrap gap-4 text-[13px] font-semibold text-muted-foreground">
               <span><i />空閒</span><span><i class="s" />你選的</span><span><i class="h" />保留中</span><span><i class="x" />不可預約</span>
             </div>
           </template>
@@ -255,27 +274,45 @@ async function submit() {
         </AppPanel>
       </div>
 
-      <AppPanel v-reveal title="確認預約" class="reveal flex flex-col [&>div]:flex [&>div]:flex-1 [&>div]:flex-col">
-        <InfoList :items="summary" />
-        <div class="mt-3.5 flex items-baseline justify-between border-t border-dashed border-border pt-3.5">
-          <span class="font-bold">金額</span>
-          <PriceTag :amount="amount" unit="" size="lg" />
+      <!-- 確認預約：設計稿的「計分板」卡片，深藍標題列放金額（螢光綠） -->
+      <aside v-reveal class="reveal flex flex-col overflow-hidden rounded-lg border border-border bg-card shadow-panel lg:col-span-4" aria-labelledby="confirm-title">
+        <!-- 標題列只放兩個資訊：確認預約、金額（12/07 使用者要求，拿掉「確認預約清單」小標）。
+             「金額」兩個字只給螢幕報讀軟體念，畫面上不顯示 -->
+        <div class="flex items-center justify-between gap-4 bg-navy px-6 py-5 text-navy-foreground">
+          <h2 id="confirm-title" class="font-brand text-[20px] leading-[30px] font-bold">確認預約</h2>
+          <div class="flex items-center">
+            <span class="sr-only">金額</span>
+            <PriceTag :amount="amount" unit="" size="lg" class="justify-end text-volt" />
+          </div>
         </div>
-        <p class="mt-2.5 mb-4 text-sm text-muted-foreground">送出後時段會保留 15 分鐘，請在時間內完成付款。金額以送出時的價格為準。</p>
-        <!-- 電腦版才在面板裡放按鈕；手機、平板改用底部固定列，選完時段不用往下捲找 -->
-        <ActionButton kind="book" size="wide" class="mt-auto hidden h-[52px] text-[17px] lg:inline-flex" :disabled="!range || sending || loading" @click="submit">
-          {{ buttonText() }}
-        </ActionButton>
-      </AppPanel>
+        <div class="flex flex-1 flex-col justify-between gap-6 p-6">
+          <dl class="grid">
+            <div v-for="s in summary" :key="s.label" class="flex items-center justify-between gap-4 border-b border-border py-2.5">
+              <dt class="text-muted-foreground">{{ s.label }}</dt>
+              <dd class="m-0 text-right" :class="[s.mono ? 'font-mono font-semibold tabular-nums' : 'font-semibold', s.accent && 'text-primary']">{{ s.value }}</dd>
+            </div>
+          </dl>
+          <div class="grid gap-4">
+            <div class="flex items-start gap-2 rounded-md bg-field p-4">
+              <Info class="mt-0.5 size-5 shrink-0 text-primary" aria-hidden="true" />
+              <p class="text-muted-foreground">送出後時段會保留 15 分鐘，請在時間內透過綠界完成付款。金額以送出時的價格為準。</p>
+            </div>
+            <!-- 電腦版才在卡片裡放按鈕；手機、平板改用底部固定列，選完時段不用往下捲找 -->
+            <ActionButton kind="book" size="wide" class="hidden h-[52px] text-[16px] lg:inline-flex" :disabled="!range || sending || loading" @click="submit">
+              <Zap v-if="range && !sending" class="size-5" aria-hidden="true" />{{ buttonText() }}
+            </ActionButton>
+          </div>
+        </div>
+      </aside>
     </div>
   </main>
 
   <!-- 手機、平板的底部固定列：時段＋金額＋送出（跟場地詳細頁的預約列同一種樣式） -->
   <div
-    class="fixed inset-x-0 bottom-0 z-20 flex items-center justify-between gap-3 rounded-t-[18px] border border-border bg-card px-4 pt-3 pb-4 shadow-panel lg:hidden"
+    class="fixed inset-x-0 bottom-0 z-20 flex items-center justify-between gap-3 rounded-t-xl border border-border bg-card px-4 pt-3 pb-4 shadow-panel lg:hidden"
   >
     <div class="min-w-0" aria-live="polite">
-      <p class="truncate text-sm font-bold" :class="range ? 'text-foreground' : 'text-muted-foreground'">{{ rangeText }}</p>
+      <p class="truncate font-mono text-[13px] font-semibold" :class="range ? 'text-foreground' : 'text-muted-foreground'">{{ rangeText }}</p>
       <PriceTag :amount="amount" unit="" />
     </div>
     <ActionButton kind="book" :disabled="!range || sending || loading" @click="submit">{{ buttonText(true) }}</ActionButton>
@@ -284,21 +321,24 @@ async function submit() {
 </template>
 
 <style scoped>
-.days { scrollbar-width: thin; scrollbar-color: #C3CCD8 transparent; }
+.days { scrollbar-width: thin; scrollbar-color: var(--color-border) transparent; }
+/* 日期格（設計稿：月份／日期／星期三行，選中的主色底白字） */
 .day {
-  flex: none; width: 72px; height: 72px; border-radius: 14px; border: 1.5px solid var(--color-border); background: var(--color-card);
-  cursor: pointer; display: grid; place-items: center; line-height: 1.2;
+  flex: none; width: 72px; height: 80px; border-radius: var(--radius-md); border: 1px solid var(--color-border); background: var(--color-field);
+  cursor: pointer; display: grid; place-items: center; align-content: center; gap: 2px; line-height: 1.2;
+  transition: border-color .12s ease-out;
 }
-.day b { font-family: var(--font-num); font-size: 26px; font-style: italic; }
-.day small { font-size: 12.5px; color: var(--color-muted-foreground); }
-.day[aria-pressed="true"] { background: var(--color-primary); border-color: var(--color-primary); color: #fff; }
-.day[aria-pressed="true"] small { color: #fff; } /* 淺藍字在主色上只有 3.6:1，改白字 */
+.day:hover:not([aria-pressed="true"]) { border-color: var(--color-primary); }
+.day b { font-family: var(--font-num); font-size: 20px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.day small { font-size: 12px; font-weight: 600; color: var(--color-muted-foreground); }
+.day[aria-pressed="true"] { background: var(--color-primary); border-color: var(--color-primary); color: #fff; box-shadow: 0 1px 2px rgb(11 22 51 / .12); }
+.day[aria-pressed="true"] small { color: #fff; }
 .day:focus-visible { outline: 3px solid var(--color-ring); outline-offset: 2px; }
 .legend i {
-  display: inline-block; width: 14px; height: 14px; border-radius: 4px; vertical-align: -2px; margin-right: 6px;
-  border: 1.5px solid var(--color-border); background: var(--color-card);
+  display: inline-block; width: 12px; height: 12px; border-radius: 3px; vertical-align: -1px; margin-right: 6px;
+  border: 1px solid var(--color-input); background: var(--color-card);
 }
-.legend i.s { background: var(--color-mine-bg); border-color: var(--color-mine-bd); }
-.legend i.h { background: #FFF3D6; border-color: #F5D58A; }
-.legend i.x { background: var(--color-muted); border-color: var(--color-muted); }
+.legend i.s { background: var(--color-primary); border-color: var(--color-primary); }
+.legend i.h { background: var(--color-amber); border-color: var(--color-amber); }
+.legend i.x { background: var(--color-surface-high); border-color: var(--color-surface-high); }
 </style>

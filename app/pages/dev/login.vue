@@ -30,17 +30,17 @@ const href = (p: { id: string, name: string }) =>
       <ul class="grid gap-3">
         <li v-for="p in PEOPLE" :key="p.id" class="flex flex-wrap items-center justify-between gap-3 rounded-md border border-border px-4 py-3">
           <div class="min-w-0">
-            <p class="font-black">{{ p.name }}</p>
-            <p class="text-sm text-muted-foreground">{{ p.note }}</p>
+            <p class="font-bold">{{ p.name }}</p>
+            <p class="text-[13px] text-muted-foreground">{{ p.note }}</p>
           </div>
           <!-- 用 a 不用 NuxtLink：這是後端的網址，要讓瀏覽器整頁跳過去 -->
           <a
             :href="href(p)"
-            class="inline-flex h-[46px] w-[112px] items-center justify-center rounded-md bg-primary font-black text-white hover:bg-[#0A5EB8]"
+            class="inline-flex h-[46px] w-[112px] items-center justify-center rounded-md bg-primary font-bold text-white hover:bg-primary-hover"
           >登入</a>
         </li>
       </ul>
-      <p class="mt-4 text-sm text-muted-foreground">登入後會回到：<code>{{ redirect }}</code></p>
+      <p class="mt-4 text-[13px] text-muted-foreground">登入後會回到：<code>{{ redirect }}</code></p>
     </AppPanel>
   </main>
 </template>

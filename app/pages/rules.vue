@@ -58,7 +58,7 @@ const SECTIONS = [
     title: '提醒',
     items: [
       '加入 LINE 官方帳號好友後，每天 21:00 會提醒你隔天的場次。',
-      '其他的狀態（付款結果、取消、退款進度）都在網站的「我的預約」查看。',
+      '其他的狀態（付款結果、取消、退款進度）都在網站的「付／退款」查看；成立的預約在「我的預約」。',
     ],
   },
 ]
@@ -74,13 +74,13 @@ const SECTIONS = [
 
     <div class="grid gap-5">
       <AppPanel v-for="s in SECTIONS" :key="s.title" v-reveal :title="s.title" class="reveal" body="white">
-        <ul class="grid list-disc gap-2 pl-5 text-[15.5px] marker:text-brand">
+        <ul class="grid list-disc gap-2 pl-5 text-[14.5px] marker:text-brand">
           <li v-for="item in s.items" :key="item">{{ item }}</li>
         </ul>
       </AppPanel>
 
-      <p class="text-[14.5px] text-muted-foreground">
-        個人資料怎麼保存、怎麼刪除，請看<NuxtLink to="/privacy" class="font-bold text-[#0A5EB8] hover:underline">隱私權說明</NuxtLink>。
+      <p class="text-[13.5px] text-muted-foreground">
+        個人資料怎麼保存、怎麼刪除，請看<NuxtLink to="/privacy" class="font-bold text-primary hover:underline">隱私權說明</NuxtLink>。
       </p>
     </div>
   </main>

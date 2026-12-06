@@ -4,56 +4,79 @@
 /* 深色模式只在 <html class="dark"> 時才套用，不跟著系統設定。
    設計稿目前只有淺色；不改的話，系統開深色模式時 shadcn 元件會變成深色樣式。 */
 @custom-variant dark (&:where(.dark, .dark *));
+/* desk：用滑鼠操作的電腦版（寬 1024px 以上、主要指標是滑鼠）。後台場地設定兩欄各自捲動只在這裡開，
+   平板（觸控）就算橫放也照 12/06 使用者的決定整頁捲動（12/07 審查） */
+@custom-variant desk (@media (min-width: 1024px) and (pointer: fine));
 
-/* 配色與尺寸照 docs/設計稿/assets/base.css（晨跑橘）。
-   名稱沿用 shadcn-vue 的慣例（primary、muted、border…），shadcn 元件拿來就是我們的顏色。 */
+/* 配色、字型、圓角照 Stitch 設計稿（12/06 改版，專案 Sports Venue Booking Platform 的四張畫面）。
+   為什麼整站一起換：使用者要「功能、流程保留，風格改成設計稿那樣」，所以顏色集中在這裡換，22 頁一起變。
+   名稱沿用 shadcn-vue 的慣例（primary、muted、border…），shadcn 元件拿來就是我們的顏色；
+   設計稿特有的顏色（navy 深藍外框、volt 螢光綠、amber 保留中）另外加名字。 */
 @theme {
-  /* 內文用系統字型（11/30 決定）：不用下載，畫面馬上出來。
-     iPhone／Mac 用蘋方、Windows 用微軟正黑體、Android 本來就是 Noto。
-     代價：font-black（900）在 Windows 最粗只到 700、iOS 約 600，場地名會比較細，看過對照圖決定接受。 */
-  --font-sans: system-ui, -apple-system, "PingFang TC", "Microsoft JhengHei", sans-serif;
-  /* 品牌字：只給首頁主標和左上角站名。nuxt.config.ts 只下載這幾個字的 Noto Sans TC 900（約 3 KiB）。
-     加這個 class 的地方，文字一定要在 nuxt.config.ts 的 BRAND_TEXT 裡，不然那幾個字會變回系統字型。 */
-  --font-brand: "Noto Sans TC", system-ui, -apple-system, "PingFang TC", "Microsoft JhengHei", sans-serif;
-  --font-num: "Barlow Condensed", sans-serif;      /* 價格、時間等數字 */
+  /* 字型（nuxt.config.ts 下載）：英數字先用設計稿的字，中文落到 Noto Sans TC，再不行用系統字 */
+  --font-sans: "Instrument Sans", "Noto Sans TC", system-ui, -apple-system, "PingFang TC", "Microsoft JhengHei", sans-serif;
+  /* 標題、站名、價格、大數字 */
+  --font-brand: "Mulish", "Noto Sans TC", system-ui, -apple-system, "PingFang TC", "Microsoft JhengHei", sans-serif;
+  --font-num: "Mulish", "Noto Sans TC", system-ui, sans-serif;
+  /* 時間、日期、編號（等寬，數字對齊） */
+  --font-mono: "Source Code Pro", "Noto Sans TC", ui-monospace, monospace;
 
-  --color-background: #D9E4F1;                    /* 頁面底色：霧藍 */
-  --color-foreground: #12253F;
-  --color-card: #FFFFFF;
-  --color-card-foreground: #12253F;
-  --color-popover: #FFFFFF;
-  --color-popover-foreground: #12253F;
-  --color-soft: #F7F9FC;                          /* 面板內容區、卡片下半部 */
+  --color-background: #EEF2F7;                    /* 頁面底色：淺灰藍 */
+  --color-foreground: #191B24;
+  --color-card: #F9FAFC;
+  --color-card-foreground: #191B24;
+  --color-popover: #F9FAFC;
+  --color-popover-foreground: #191B24;
+  --color-soft: #F1F4F9;                          /* 面板內容區 */
+  --color-field: #E5EAF2;                         /* 輸入框、資訊小方塊的底 */
 
-  --color-primary: #0A6FD6;                       /* 主色 #2894FF 深一階：白字 4.9:1（原本 #0E78E6 只有 4.33:1，不到 4.5） */
+  --color-primary: #003CC1;                       /* 主色：白字 10:1 */
   --color-primary-foreground: #FFFFFF;
-  --color-brand: #2894FF;                         /* 主色本身，用在大面積、圖示 */
-  --color-brand-deep: #1D5FA8;
-  --color-spark: #FF8A3D;                         /* 晨跑橘的橘 */
+  --color-primary-hover: #1652F0;
+  --color-brand: #1652F0;                         /* 大面積、圖示 */
+  --color-brand-deep: #0B1633;
+  --color-spark: #B6F500;                         /* 重點亮色（舊名，等於 volt） */
 
-  --color-secondary: #FFFFFF;
-  --color-secondary-foreground: #12253F;
-  --color-muted: #E1E5EC;
-  --color-muted-foreground: #4F5D70;              /* 灰色說明字：在霧藍底上 5.3:1（原本 #5C6B80 只有 4.2:1） */
-  --color-accent: #E8F1FC;
-  --color-accent-foreground: #12253F;
-  --color-destructive: #C8473F;                   /* 「預約」按鈕、危險操作 */
+  /* 設計稿特有 */
+  --color-navy: #0B1633;                          /* 頁尾、公告列、後台側欄、計分板標題 */
+  --color-navy-foreground: #F4F6FF;
+  --color-volt: #B6F500;                          /* 螢光綠：只用在深藍底上的小標籤、重點數字 */
+  --color-volt-foreground: #111A00;
+  --color-amber: #FFB300;                         /* 保留中 */
+  --color-amber-foreground: #2E1A00;
+  --color-book: #B02F00;                          /* 「預約」「送出並前往付款」：白字 6.4:1 */
+  --color-book-hover: #8F2600;
+  --color-success: #005820;                       /* 空閒、已付款：白字 9:1 */
+  --color-success-foreground: #FFFFFF;
+
+  --color-secondary: #E5EAF2;
+  --color-secondary-foreground: #191B24;
+  --color-muted: #DCE3EE;
+  --color-muted-foreground: #434656;              /* 灰色說明字：在底色上 8.6:1 */
+  --color-accent: #E5EAF2;
+  --color-accent-foreground: #191B24;
+  --color-destructive: #BA1A1A;                   /* 危險操作、錯誤 */
   --color-destructive-foreground: #FFFFFF;
+  --color-error-container: #FFDAD6;
+  --color-error-foreground: #93000A;
 
-  --color-border: #D8E1EC;
-  --color-input: #7A8699;                         /* 輸入框外框：深灰 */
-  --color-ring: #2894FF;
+  --color-surface-high: #D4DCE8;
+  --color-surface-highest: #CBD4E2;
+  --color-border: #C3C5D8;
+  --color-input: #747687;                         /* 輸入框外框 */
+  --color-ring: #1652F0;
 
-  /* 狀態標籤（StatusChip）：同色系的淺底、中間色邊框、深色字 */
-  --color-free-bg: #B7E6CC;  --color-free-bd: #3FAE79;  --color-free-fg: #0B4F33;
-  --color-hold-bg: #FFE4A8;  --color-hold-bd: #EDB13A;  --color-hold-fg: #6B4100;
-  --color-mine-bg: #BDD8FF;  --color-mine-bd: #4F9DFF;  --color-mine-fg: #08468C;
-  --color-off-bg: #D3D9E2;   --color-off-bd: #9DA8B8;   --color-off-fg: #3D4857;
+  /* 狀態標籤（StatusChip）與時段格：設計稿是實心色塊、對比夠的字 */
+  --color-free-bg: #005820;  --color-free-bd: #005820;  --color-free-fg: #FFFFFF;
+  --color-hold-bg: #FFB300;  --color-hold-bd: #FFB300;  --color-hold-fg: #2E1A00;
+  --color-mine-bg: #003CC1;  --color-mine-bd: #003CC1;  --color-mine-fg: #FFFFFF;
+  --color-off-bg: #CBD4E2;   --color-off-bd: #CBD4E2;   --color-off-fg: #191B24;
+  --color-warn-bg: #FF5722;  --color-warn-bd: #FF5722;  --color-warn-fg: #2B0800;   /* 取消中、待退款 */
 
   --radius-sm: 8px;
   --radius-md: 12px;
-  --radius-lg: 18px;
-  --radius-xl: 22px;
+  --radius-lg: 16px;
+  --radius-xl: 24px;
 }
 
 @layer base {
@@ -61,9 +84,9 @@
     --radius: 12px;
     /* 固定尺寸元件：按鈕、狀態標籤只換文字，大小不跟著字數變 */
     --chip-w: 104px;
-    --chip-h: 36px;   /* 比按鈕（46px）矮、做成膠囊形，才不會被當成能點的按鈕 */
+    --chip-h: 32px;   /* 比按鈕（44px）矮、做成膠囊形，才不會被當成能點的按鈕 */
     --btn-w: 112px;
-    --btn-h: 46px;
+    --btn-h: 44px;
   }
   * {
     @apply border-border;
@@ -73,39 +96,24 @@
   }
   body {
     @apply bg-background text-foreground font-sans;
-    font-size: 16px;   /* 內文至少 16px；iOS 輸入框小於 16px 會自動放大畫面 */
+    font-size: 15px;   /* 12/07 使用者要求全站字小一號：內文 16px → 15px */
     line-height: 1.6;
+    min-height: 100vh;
   }
+  h1, h2, h3 { font-family: var(--font-brand); }
+  /* 輸入框、下拉框維持 16px：iOS 輸入框字級小於 16px，點下去會自動放大畫面（內文改 15px 也不跟著變） */
+  input, select, textarea { font-size: 16px; }
 }
 
-/* 頁面背景：霧藍底上慢慢飄的柔光（設計稿 base.css 的 body::before） */
-@layer base {
-  body { position: relative; min-height: 100vh; }
-  body::before {
-    content: ""; position: fixed; inset: -25%; z-index: -1; pointer-events: none;
-    background:
-      radial-gradient(40% 35% at 30% 30%, color-mix(in srgb, var(--color-brand) 22%, transparent), transparent 70%),
-      radial-gradient(35% 30% at 75% 70%, color-mix(in srgb, var(--color-spark) 16%, transparent), transparent 70%),
-      radial-gradient(30% 30% at 80% 20%, color-mix(in srgb, var(--color-brand) 12%, transparent), transparent 70%);
-    filter: blur(30px);
-    animation: drift 40s ease-in-out infinite alternate;
-  }
-}
-@keyframes drift {
-  0% { transform: translate(0, 0) scale(1); }
-  50% { transform: translate(4%, -3%) scale(1.06); }
-  100% { transform: translate(-4%, 3%) scale(1); }
-}
-
-/* 三層陰影：卡片、面板浮在霧藍底上 */
+/* 卡片、面板的陰影：設計稿是很淡的一層，靠外框分出區塊 */
 @utility shadow-panel {
-  box-shadow: 0 2px 4px rgb(16 40 80 / .10), 0 10px 20px -6px rgb(16 40 80 / .22), 0 24px 44px -16px rgb(16 40 80 / .38);
+  box-shadow: 0 1px 2px rgb(11 22 51 / .06), 0 4px 14px -6px rgb(11 22 51 / .12);
 }
 @utility shadow-soft {
-  box-shadow: 0 1px 2px rgb(16 40 80 / .08), 0 6px 14px -8px rgb(16 40 80 / .25);
+  box-shadow: 0 1px 2px rgb(11 22 51 / .06);
 }
 
-/* v-reveal（app/plugins/reveal.ts）：捲到才出現，1.4 秒浮起淡入 */
+/* v-reveal（app/plugins/reveal.ts）：捲到才出現，1.4 秒浮起淡入（04 第六章，12/06 改版沒動） */
 .reveal {
   opacity: 0; transform: translateY(48px) scale(.97);
   transition: opacity 1.4s cubic-bezier(.2,.7,.2,1), transform 1.4s cubic-bezier(.2,.7,.2,1);
@@ -122,22 +130,22 @@
   .reveal { opacity: 1; transform: none; }
 }
 
-/* 後台的表格（付款記錄、退款記錄、會員、操作紀錄）。設計稿 base.css 的 .table */
-.data-table { width: 100%; border-collapse: collapse; font-size: 15px; }
+/* 後台的表格（付款記錄、退款記錄、會員、操作紀錄） */
+.data-table { width: 100%; border-collapse: collapse; font-size: 14px; }
 .data-table th {
-  text-align: left; font-size: 13px; font-weight: 700; white-space: nowrap;
+  text-align: left; font-size: 13px; font-weight: 600; white-space: nowrap;
   color: var(--color-muted-foreground); background: var(--color-soft);
   padding: 12px 14px; border-bottom: 1px solid var(--color-border);
 }
 .data-table td { padding: 14px; border-bottom: 1px solid var(--color-border); vertical-align: middle; }
 .data-table tr:last-child td { border-bottom: 0; }
 /* 要管理者處理的列：整列淡紅、左邊一條紅線 */
-.data-table tr.alert td { background: #FDECEA; }
-.data-table tr.alert td:first-child { box-shadow: inset 4px 0 0 #D9645B; }
+.data-table tr.alert td { background: #FFEDEA; }
+.data-table tr.alert td:first-child { box-shadow: inset 4px 0 0 var(--color-destructive); }
 
 /* 後台工具列的日期、下拉、搜尋框：高度一樣，排在一起才整齊 */
 .tool-input {
-  height: 44px; min-width: 0; padding: 0 12px; font-size: 15px; font-weight: 700;
-  border: 1.5px solid var(--color-input); border-radius: var(--radius-md); background: var(--color-card);
+  height: 44px; min-width: 0; padding: 0 12px; font-size: 16px; font-weight: 600; /* 輸入框維持 16px，iOS 才不會自動放大 */
+  border: 1px solid var(--color-border); border-radius: var(--radius-md); background: var(--color-card);
 }
 .tool-input:focus-visible { outline: 3px solid var(--color-ring); outline-offset: 2px; }

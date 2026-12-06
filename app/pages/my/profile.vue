@@ -80,12 +80,12 @@ async function save() {
 
       <AppPanel v-reveal class="reveal" body="white">
         <div class="flex items-center gap-4">
-          <span class="grid size-16 shrink-0 place-items-center rounded-full bg-gradient-to-br from-brand to-[#0A5EB8] text-[26px] font-black text-white" aria-hidden="true">
+          <span class="grid size-16 shrink-0 place-items-center rounded-full bg-primary text-[24px] font-bold text-white" aria-hidden="true">
             {{ me.name.slice(0, 1) }}
           </span>
           <div class="min-w-0">
-            <p class="truncate text-xl font-black">{{ me.name }}</p>
-            <p class="text-sm text-muted-foreground">用 LINE 登入{{ me.role === 'admin' ? '・管理者' : '' }}</p>
+            <p class="truncate text-lg font-bold">{{ me.name }}</p>
+            <p class="text-[13px] text-muted-foreground">用 LINE 登入{{ me.role === 'admin' ? '・管理者' : '' }}</p>
           </div>
         </div>
       </AppPanel>
@@ -99,12 +99,12 @@ async function save() {
           <NoticeBox v-if="saved" class="mb-4">已經儲存。之後開的收據會用新的姓名，已經開的不會變。</NoticeBox>
           <dl class="grid gap-4 sm:grid-cols-2">
             <div>
-              <dt class="text-sm font-bold text-muted-foreground">姓名</dt>
-              <dd class="mt-0.5 text-xl font-black">{{ me.name }}</dd>
+              <dt class="text-[13px] font-bold text-muted-foreground">姓名</dt>
+              <dd class="mt-0.5 text-lg font-bold">{{ me.name }}</dd>
             </div>
             <div>
-              <dt class="text-sm font-bold text-muted-foreground">手機號碼</dt>
-              <dd class="mt-0.5 text-[22px] font-black italic">{{ phoneText }}</dd>
+              <dt class="text-[13px] font-bold text-muted-foreground">手機號碼</dt>
+              <dd class="mt-0.5 text-[20px] font-bold tabular-nums">{{ phoneText }}</dd>
             </div>
           </dl>
         </div>
@@ -130,14 +130,14 @@ async function save() {
         <div class="flex flex-wrap items-center justify-between gap-4">
           <div>
             <p class="font-bold">{{ me.is_line_friend ? '已經加入官方帳號' : '還沒加入官方帳號' }}</p>
-            <p class="text-[14.5px] text-muted-foreground">加入後，每天 21:00 會提醒你隔天的場次。</p>
+            <p class="text-[13.5px] text-muted-foreground">加入後，每天 21:00 會提醒你隔天的場次。</p>
           </div>
           <ActionButton v-if="!me.is_line_friend" kind="line" class="w-[150px]" disabled>加入好友</ActionButton>
         </div>
         <ComingSoon v-if="!me.is_line_friend" class="mt-4">LINE 官方帳號還沒接上，接好之後這裡可以直接加入好友。</ComingSoon>
       </AppPanel>
 
-      <AppPanel v-reveal title="刪除帳號" class="reveal !border-[#E9B3AE]" body="white">
+      <AppPanel v-reveal title="刪除帳號" class="reveal !border-[#F2B8B5]" body="white">
         <div class="grid gap-3.5">
           <p>刪除後會立刻登出所有裝置。<b>30 天內</b>再用 LINE 登入可以取消刪除；滿 30 天後姓名、電話會刪除，付款與退款收據依法保存 5 年。</p>
           <p class="text-muted-foreground">還有正在進行的預約，或退款還沒完成時不能刪除，要先處理完。</p>

@@ -54,8 +54,8 @@ const isOn = (h: number) => !!props.selected && h >= props.selected.start && h <
       :aria-label="`${formatHour(c.hour)} ${isOn(c.hour) ? '已選' : c.label}`"
       @click="emit('pick', c.hour)"
     >
-      <b :class="compact ? 'text-xl' : 'text-[22px]'">{{ formatHour(c.hour) }}</b>
-      <small :class="compact ? 'text-[11.5px]' : 'text-xs'">{{ c.label }}</small>
+      <b :class="compact ? 'text-[14px]' : 'text-[15px]'">{{ formatHour(c.hour) }}</b>
+      <small :class="compact ? 'text-[11px]' : 'text-[12px]'">{{ isOn(c.hour) && !compact ? `已選取・${c.label}` : c.label }}</small>
     </button>
   </div>
   </div>
@@ -63,20 +63,24 @@ const isOn = (h: number) => !!props.selected && h >= props.selected.start && h <
 </template>
 
 <style scoped>
+/* 樣式照 Stitch 設計稿 12/06：空閒白底、價格綠字；選中主色底加螢光綠外圈；保留中琥珀色；不能選的灰底 */
 .slot {
-  display: grid; place-items: center; line-height: 1.2; border-radius: 12px; cursor: pointer; font-weight: 700;
-  border: 1.5px solid var(--color-border); background: var(--color-card);
-  transition: background-color .2s, border-color .2s, transform .1s;
+  display: grid; place-items: center; align-content: center; gap: 2px; line-height: 1.2; border-radius: var(--radius-md); cursor: pointer;
+  border: 1px solid var(--color-border); background: var(--color-card); color: var(--color-foreground);
+  transition: background-color .12s ease-out, border-color .12s ease-out, transform .1s;
 }
-.slot b { font-family: var(--font-num); font-style: italic; }
-.slot small { color: var(--color-muted-foreground); font-weight: 500; }
-.slot:hover:not([disabled]) { border-color: var(--color-brand); }
+.slot b { font-family: var(--font-mono); font-weight: 600; font-variant-numeric: tabular-nums; }
+.slot small { color: var(--color-success); font-weight: 600; font-variant-numeric: tabular-nums; }
+.slot:hover:not([disabled]) { border-color: var(--color-primary); }
 .slot:active:not([disabled]) { transform: translateY(1px); }
 .slot:focus-visible { outline: 3px solid var(--color-ring); outline-offset: 2px; }
-.slot[aria-pressed="true"] { background: var(--color-mine-bg); border-color: var(--color-mine-bd); color: var(--color-mine-fg); }
-.slot[aria-pressed="true"] small { color: var(--color-mine-fg); }
-.slot[disabled] { cursor: not-allowed; background: var(--color-muted); border-color: var(--color-muted); color: #8A96A8; }
-.slot[disabled] small { color: #8A96A8; }
-.slot.hold[disabled] { background: #FFF3D6; border-color: #F5D58A; color: #8A5600; }
-.slot.hold[disabled] small { color: #8A5600; }
+.slot[aria-pressed="true"] {
+  background: var(--color-primary); border-color: var(--color-primary); color: #fff;
+  box-shadow: 0 0 0 2px var(--color-volt), 0 1px 2px rgb(11 22 51 / .12);
+}
+.slot[aria-pressed="true"] small { color: var(--color-volt); }
+.slot[disabled] { cursor: not-allowed; background: var(--color-surface-high); border-color: var(--color-surface-high); color: var(--color-muted-foreground); }
+.slot[disabled] small { color: var(--color-muted-foreground); }
+.slot.hold[disabled] { background: var(--color-amber); border-color: var(--color-amber); color: var(--color-amber-foreground); }
+.slot.hold[disabled] small { color: var(--color-amber-foreground); }
 </style>

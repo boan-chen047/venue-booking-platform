@@ -18,6 +18,8 @@ export interface BookingDetail {
   can_pay: boolean
   /** 最晚幾點前要按「前往付款」（送出後 13 分鐘） */
   pay_before: string
+  /** 伺服器回應時的時間；畫面用它校正裝置時鐘，停在明細上跨過第 13 分鐘按鈕才會換（12/07 審查） */
+  server_time: string
   /** 付款收據；還沒付款成功是 null */
   receipt: { receipt_no: string, paid_at: string, payment_type: string | null, customer_name: string } | null
   /** 現在能不能取消：待付款隨時可以；已付款要在開場前 15 分鐘以前 */
@@ -56,6 +58,12 @@ export interface RefundInfo {
   succeeded_at: string | null
   /** invalid_account 帳號有誤、not_transferred 沒轉出去、retry_limit 重轉 3 次都失敗 */
   failure_reason: string | null
+  /**
+   * 為什麼退款（refunds.reason）：customer_cancel 顧客取消已付款的預約（退款成功前時段還保留給顧客）；
+   * late_payment 晚到的付款、預約沒成立（本來就沒有保留時段）；venue_cancel 場館取消（刪除場地，還沒做）。
+   * 退款失敗時的說明靠它分「時段還保留著」和不提時段（12/07 審查）
+   */
+  reason: 'customer_cancel' | 'late_payment' | 'venue_cancel'
   customer_name: string
   created_at: string
 }
@@ -76,7 +84,7 @@ export interface Bank {
   account_lengths: number[]
 }
 
-/** 我的預約列表的一筆（GET /api/bookings） */
+/** 我的預約、付／退款列表的一筆（GET /api/bookings、GET /api/bookings/billing） */
 export interface BookingListItem {
   id: number
   venue: { id: number, name: string, type: string }
@@ -90,10 +98,21 @@ export interface BookingListItem {
   expires_at: string
   /** 還能不能進綠界付款：待付款，而且送出未滿 13 分鐘 */
   can_pay: boolean
+  /** 最晚幾點前要按「前往付款」（送出後 13 分鐘）。頁面開著跨過這一刻要自己換按鈕（12/07 審查） */
+  pay_before: string
   /** 取消中、最新一筆退款失敗時的原因（invalid_account、retry_limit），列表上提醒顧客修改帳戶；其他是 null */
   refund_failure: string | null
   /** 跟預約明細的 late_payment_checking 一樣：已失效、付款結果還在向綠界確認，列表上提醒顧客 */
   late_payment_checking: boolean
+  /**
+   * 要退（或已退）多少錢（12/07 付／退款的退款區要顯示）：取消中、已取消且有退款的是最新一筆退款的金額；
+   * 待退款還沒建退款記錄，會全額退，是預約金額；沒有退款的是 null
+   */
+  refund_amount: number | null
+  /** 最新一筆退款已經成功（錢退完了）；已取消的預約靠這個分「退款完成」和「沒付款就取消」 */
+  refund_done: boolean
+  /** 退款成功的時間；退款區的紀錄照它由新到舊排（12/07 審查：原本照場次時間排） */
+  refunded_at: string | null
 }
 
 /** GET /api/bookings：我的預約。section 分「正在進行」「已完成」，一頁 20 筆 */
@@ -110,6 +129,16 @@ export interface BookingList {
   venues: { id: number, name: string }[]
   /** 這一區裡有預約的月份（YYYY-MM，由新到舊），月份篩選的選項 */
   months: string[]
+}
+
+/** GET /api/bookings/billing：付／退款頁（B4）。付款中、退款中和已經退完的紀錄，筆數很少，不分頁 */
+export interface BillingList {
+  /** 伺服器回應時的時間；畫面用它校正裝置時鐘，付款入口截止才跟後端一致（12/07 審查） */
+  server_time: string
+  /** 待付款、付款確認中、已失效但付款結果確認中 */
+  pay: BookingListItem[]
+  /** 待退款、取消中、已取消且退款成功（退完的紀錄，12/07） */
+  refund: BookingListItem[]
 }
 
 /** POST /api/bookings/{id}/payments：要送去綠界的表單。前端建一個隱藏的表單自動送出 */

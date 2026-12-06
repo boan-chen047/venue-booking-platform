@@ -13,8 +13,8 @@ const descId = inject(fieldDescKey, undefined)
     v-model="model"
     :aria-invalid="invalid || undefined"
     :aria-describedby="descId"
-    class="h-12 min-w-0 rounded-md border-[1.5px] border-input bg-card px-3.5 text-base md:text-base shadow-none
-           focus-visible:border-ring focus-visible:ring-4 focus-visible:ring-ring/20
-           aria-invalid:border-[#D9645B] aria-invalid:ring-4 aria-invalid:ring-[#D9645B]/15"
+    class="h-11 min-w-0 rounded-md border border-border bg-field px-3.5 text-base md:text-base shadow-none
+           focus-visible:border-ring focus-visible:bg-card focus-visible:ring-4 focus-visible:ring-ring/20
+           aria-invalid:border-destructive aria-invalid:ring-4 aria-invalid:ring-destructive/15"
   />
 </template>

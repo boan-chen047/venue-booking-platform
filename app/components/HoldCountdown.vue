@@ -7,21 +7,23 @@
 // 時間到了發出 expired，讓卡片先變回空閒，不用等下一次查詢。
 import { usePreferredReducedMotion } from '@vueuse/core'
 
-const props = withDefaults(defineProps<{ expiresAt: string, tone?: 'held' | 'mine' }>(), { tone: 'held' })
+// clock：現在幾點（毫秒）。預設用這台裝置的時間；預約明細傳照伺服器時間走的時鐘（useServerNow），
+// 手機時鐘快或慢都會在伺服器的第 15 分鐘才歸零、重新讀（12/07 審查）
+const props = withDefaults(defineProps<{ expiresAt: string, tone?: 'held' | 'mine', clock?: () => number }>(), { tone: 'held', clock: () => Date.now() })
 const emit = defineEmits<{ expired: [] }>()
 
 const HOLD = 15 * 60e3
 const URGENT = 3 * 60e3
 
 const bar = ref<HTMLElement>()
-const left = ref(Math.max(0, Date.parse(props.expiresAt) - Date.now()))
+const left = ref(Math.max(0, Date.parse(props.expiresAt) - props.clock()))
 const mins = computed(() => Math.ceil(left.value / 60e3))
 const urgent = computed(() => left.value <= URGENT)
 const reduce = usePreferredReducedMotion()
 
 let raf = 0
 function frame() {
-  left.value = Math.max(0, Date.parse(props.expiresAt) - Date.now())
+  left.value = Math.max(0, Date.parse(props.expiresAt) - props.clock())
   const ratio = reduce.value === 'reduce' ? (mins.value * 60e3) / HOLD : left.value / HOLD
   if (bar.value) bar.value.style.transform = `scaleX(${Math.min(1, ratio)})`
   if (left.value === 0) return emit('expired')
@@ -33,8 +35,8 @@ onBeforeUnmount(() => cancelAnimationFrame(raf))
 
 <template>
   <p
-    class="flex items-center gap-1.5 text-sm font-bold transition-colors duration-600"
-    :class="[urgent ? 'urgent text-[#C9302C]' : tone === 'mine' ? 'text-primary' : 'text-[#8A5600]']"
+    class="flex items-center gap-1.5 text-[13px] font-semibold tabular-nums transition-colors duration-600"
+    :class="[urgent ? 'urgent text-destructive' : tone === 'mine' ? 'text-primary' : 'text-[#7A4D00]']"
   >
     <span class="h-1.5 w-[90px] flex-none overflow-hidden rounded-[3px] bg-current/20">
       <i ref="bar" class="breathe block h-full w-full origin-left rounded-[3px] bg-current will-change-transform" />

@@ -21,28 +21,49 @@ async function onLogout() {
 
 <template>
   <div class="grid min-h-screen lg:grid-cols-[240px_1fr]">
-    <aside class="flex gap-1.5 overflow-x-auto bg-[#1C2B40] p-2.5 text-[#C9D6E8] lg:sticky lg:top-0 lg:block lg:h-screen lg:overflow-y-auto lg:px-3.5 lg:py-[18px]">
-      <NuxtLink to="/admin" class="hidden h-11 items-center gap-2.5 px-2 text-[18px] font-black text-white lg:flex"><AppLogo />場地預約後台</NuxtLink>
+    <!-- 樣式照 Stitch 設計稿 12/06：240px 深藍側欄、螢光綠站標、目前所在頁主色底；名字和「回顧客網站｜登出」放在側欄最下面 -->
+    <aside class="flex gap-1.5 overflow-x-auto bg-navy p-2.5 text-navy-foreground lg:sticky lg:top-0 lg:flex lg:h-screen lg:flex-col lg:justify-between lg:overflow-y-auto lg:p-0">
+      <div class="contents lg:block lg:p-6">
+        <NuxtLink to="/admin" class="hidden items-center gap-2 border-b border-white/15 pb-4 no-underline lg:flex">
+          <AppLogo tone="volt" />
+          <span>
+            <span class="block font-brand text-[17px] leading-6 font-bold text-navy-foreground">場地預約後台</span>
+            <span class="block text-[13px] font-semibold text-volt">場館營運中心</span>
+          </span>
+        </NuxtLink>
 
-      <nav class="flex gap-1.5 lg:mt-3 lg:grid lg:gap-0.5" aria-label="後台選單">
-        <template v-for="g in GROUPS" :key="g.name">
-          <p class="hidden px-3 pt-3.5 pb-1.5 text-[12.5px] text-[#93A5BE] lg:block">{{ g.name }}</p>
-          <NuxtLink
-            v-for="item in g.items"
-            :key="item.to"
-            :to="item.to"
-            :aria-current="route.path === item.to ? 'page' : undefined"
-            class="flex h-11 shrink-0 items-center gap-2.5 whitespace-nowrap rounded-[10px] px-3 font-medium hover:bg-white/5 hover:text-white
-                   aria-[current=page]:bg-[#1877E0] aria-[current=page]:font-bold aria-[current=page]:text-white"
-          >
-            <component :is="item.icon" class="size-[18px] shrink-0 opacity-90" aria-hidden="true" />{{ item.label }}
-          </NuxtLink>
-        </template>
+        <nav class="flex gap-1.5 lg:mt-6 lg:grid lg:gap-0.5" aria-label="後台選單">
+          <template v-for="g in GROUPS" :key="g.name">
+            <p class="hidden px-2 pt-4 pb-1 text-[13px] font-semibold opacity-60 first:pt-0 lg:block">{{ g.name }}</p>
+            <NuxtLink
+              v-for="item in g.items"
+              :key="item.to"
+              :to="item.to"
+              :aria-current="route.path === item.to ? 'page' : undefined"
+              class="flex h-11 shrink-0 items-center gap-2 whitespace-nowrap rounded-md px-3 no-underline opacity-85 transition-colors hover:bg-white/5 hover:opacity-100
+                     aria-[current=page]:bg-primary aria-[current=page]:font-semibold aria-[current=page]:text-primary-foreground aria-[current=page]:opacity-100"
+            >
+              <component :is="item.icon" class="size-5 shrink-0" aria-hidden="true" />{{ item.label }}
+            </NuxtLink>
+          </template>
 
-        <p class="hidden px-3 pt-3.5 pb-1.5 text-[12.5px] text-[#93A5BE] lg:block">{{ me?.name }}</p>
-        <NuxtLink to="/" class="flex h-11 shrink-0 items-center whitespace-nowrap rounded-[10px] px-3 font-medium hover:bg-white/5 hover:text-white">回顧客網站</NuxtLink>
-        <button type="button" class="flex h-11 shrink-0 cursor-pointer items-center whitespace-nowrap rounded-[10px] px-3 text-left font-medium hover:bg-white/5 hover:text-white" @click="onLogout">登出</button>
-      </nav>
+          <!-- 手機、平板：側欄變成頂端一排，回顧客網站和登出接在選單後面 -->
+          <NuxtLink to="/" class="flex h-11 shrink-0 items-center whitespace-nowrap rounded-md px-3 no-underline opacity-85 hover:bg-white/5 lg:hidden">回顧客網站</NuxtLink>
+          <button type="button" class="flex h-11 shrink-0 cursor-pointer items-center whitespace-nowrap rounded-md px-3 opacity-85 hover:bg-white/5 lg:hidden" @click="onLogout">登出</button>
+        </nav>
+      </div>
+
+      <div class="hidden border-t border-white/15 p-6 lg:grid lg:gap-2">
+        <p class="flex items-center gap-2 font-semibold">
+          <span class="grid size-8 shrink-0 place-items-center rounded-full bg-primary text-[13px] text-primary-foreground" aria-hidden="true">{{ me?.name.slice(0, 1) }}</span>
+          <span class="truncate">{{ me?.name }}</span>
+        </p>
+        <p class="flex items-center gap-1 text-[13px] font-semibold opacity-80">
+          <NuxtLink to="/" class="inline-flex min-h-11 items-center hover:underline">回顧客網站</NuxtLink>
+          <span aria-hidden="true">｜</span>
+          <button type="button" class="inline-flex min-h-11 cursor-pointer items-center hover:underline" @click="onLogout">登出</button>
+        </p>
+      </div>
     </aside>
 
     <main class="min-w-0 px-4 pb-10 lg:px-8 lg:pb-16">

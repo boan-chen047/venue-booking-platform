@@ -16,7 +16,7 @@ describe('sessionEnd：場次結束的那一刻', () => {
   })
 })
 
-describe('displayStatus＋sectionOf：放哪一區（B3 規則 1、5）', () => {
+describe('displayStatus＋sectionOf：放哪一區（B3；12/07 起只放成立的預約，其他是 null＝不放）', () => {
   const where = (over: Partial<SectionInput>, now = NOW) => {
     const status = displayStatus(b(over), now)
     return [status, sectionOf(status)]
@@ -38,26 +38,26 @@ describe('displayStatus＋sectionOf：放哪一區（B3 規則 1、5）', () => 
     expect(where({ date: '2026-11-06', start_hour: 19 }, new Date('2026-11-06T20:00:00+08:00'))).toEqual(['done', 'done'])
   })
 
-  it('待付款、還在期限內 → 正在進行', () => {
-    expect(where({ status: 'pending' })).toEqual(['pending', 'active'])
+  it('待付款（還在期限內）→ 不放，在付／退款', () => {
+    expect(where({ status: 'pending' })).toEqual(['pending', null])
   })
 
-  it('待付款過了期限、排程還沒處理 → 以時間為準，已失效、放已完成', () => {
-    expect(where({ status: 'pending', expires_at: '2026-11-06T19:30:00+08:00' })).toEqual(['expired', 'done'])
+  it('待付款過了期限、排程還沒處理 → 以時間為準算已失效，不放', () => {
+    expect(where({ status: 'pending', expires_at: '2026-11-06T19:30:00+08:00' })).toEqual(['expired', null])
   })
 
-  it('已失效、已取消 → 已完成', () => {
-    expect(where({ status: 'expired' })).toEqual(['expired', 'done'])
-    expect(where({ status: 'cancelled' })).toEqual(['cancelled', 'done'])
+  it('已失效、已取消 → 不放（有退款的在付／退款，沒付款的哪裡都不列）', () => {
+    expect(where({ status: 'expired' })).toEqual(['expired', null])
+    expect(where({ status: 'cancelled' })).toEqual(['cancelled', null])
   })
 
-  it('付款確認中不看 15 分鐘的期限 → 正在進行', () => {
-    expect(where({ status: 'payment_confirming', expires_at: '2026-11-06T19:00:00+08:00' })).toEqual(['payment_confirming', 'active'])
+  it('付款確認中不看 15 分鐘的期限，也不放（在付／退款）', () => {
+    expect(where({ status: 'payment_confirming', expires_at: '2026-11-06T19:00:00+08:00' })).toEqual(['payment_confirming', null])
   })
 
-  it('取消中、待退款：場次時間過了也留在正在進行，直到退款成功（規則 5）', () => {
-    expect(where({ status: 'cancelling', date: '2026-11-03' })).toEqual(['cancelling', 'active'])
-    expect(where({ status: 'refund_pending', date: '2026-11-03' })).toEqual(['refund_pending', 'active'])
+  it('取消中、待退款：場次時間過了也不會變成已完成，不放（在付／退款）', () => {
+    expect(where({ status: 'cancelling', date: '2026-11-03' })).toEqual(['cancelling', null])
+    expect(where({ status: 'refund_pending', date: '2026-11-03' })).toEqual(['refund_pending', null])
   })
 })
 

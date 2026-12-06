@@ -42,7 +42,7 @@ function onKeydown(e: KeyboardEvent, i: number) {
 </script>
 
 <template>
-  <div class="inline-flex gap-1 rounded-[14px] bg-[#E3ECF7] p-1" role="tablist" :aria-label="label" @focusout="onFocusout">
+  <div class="inline-flex gap-1 rounded-md border border-border bg-field p-1" role="tablist" :aria-label="label" @focusout="onFocusout">
     <button
       v-for="(t, i) in tabs"
       :id="tabId(panelId, t.key)"
@@ -52,9 +52,9 @@ function onKeydown(e: KeyboardEvent, i: number) {
       :aria-selected="active === t.key"
       :aria-controls="panelId"
       :tabindex="focusable(t.key, i) ? 0 : -1"
-      class="h-10 cursor-pointer rounded-[10px] font-bold whitespace-nowrap transition-colors
+      class="h-11 cursor-pointer rounded-sm font-semibold whitespace-nowrap transition-colors
              focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-ring"
-      :class="[tabClass, active === t.key ? 'bg-card text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground']"
+      :class="[tabClass, active === t.key ? 'bg-primary text-primary-foreground shadow-soft' : 'text-muted-foreground hover:text-foreground']"
       @click="roving = t.key; emit('select', t.key)"
       @keydown="onKeydown($event, i)"
     >

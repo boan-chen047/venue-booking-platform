@@ -53,10 +53,10 @@ const failureNote = (reason: string | null) => (reason === 'invalid_account' ? '
                 <td>{{ r.customer }}</td>
                 <td class="whitespace-nowrap">{{ r.payment_receipt_no ?? '—' }}</td>
                 <td>{{ r.bank }} {{ r.account_masked }}</td>
-                <td class="text-right text-lg font-bold">{{ money(r.amount) }}</td>
+                <td class="text-right text-[17px] font-bold">{{ money(r.amount) }}</td>
                 <td>
                   <StatusChip :status="r.status" size="sm" />
-                  <small v-if="r.stale" class="block text-[#B3261E]">已查 30 分鐘</small>
+                  <small v-if="r.stale" class="block text-destructive">已查 30 分鐘</small>
                   <small v-else-if="failureNote(r.failure_reason)" class="block text-muted-foreground">{{ failureNote(r.failure_reason) }}</small>
                 </td>
                 <td><ActionButton v-if="r.stale" kind="primary" size="sm" disabled>重新查詢</ActionButton></td>
@@ -65,7 +65,7 @@ const failureNote = (reason: string | null) => (reason === 'invalid_account' ? '
           </table>
         </div>
       </AppPanel>
-      <p class="text-sm text-muted-foreground">管理者看不到完整帳號，也不能代為退款；退款失敗請顧客在「我的預約」修改帳戶。</p>
+      <p class="text-[13px] text-muted-foreground">管理者看不到完整帳號，也不能代為退款；退款失敗請顧客在「付／退款」修改帳戶。</p>
     </div>
   </div>
 </template>

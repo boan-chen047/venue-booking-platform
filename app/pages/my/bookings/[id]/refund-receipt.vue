@@ -4,6 +4,8 @@ definePageMeta({ middleware: 'member' })
 
 const id = Number(useRoute().params.id)
 const { booking, error } = await useBooking(id)
+// 麵包屑：這筆預約所在的列表（退款成功的在付／退款的退款區，12/07）
+const listPage = useListPage(booking)
 const refund = computed(() => booking.value?.refund)
 if (error.value || !refund.value?.receipt_no || !refund.value.succeeded_at) {
   throw createError({ statusCode: 404, statusMessage: '找不到這張退款收據', fatal: true })
@@ -33,7 +35,7 @@ const print = () => window.print()
     <PageHead
       class="print:hidden"
       title="退款收據"
-      :crumbs="[{ label: '我的預約', to: '/my/bookings' }, { label: '預約明細', to: `/my/bookings/${booking.id}` }, { label: '退款收據' }]"
+      :crumbs="crumbsWith(listPage, { label: '預約明細', to: `/my/bookings/${booking.id}` }, { label: '退款收據' })"
     >
       <ActionButton kind="primary" @click="print">列印</ActionButton>
     </PageHead>

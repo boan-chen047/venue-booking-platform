@@ -4,10 +4,10 @@ defineProps<{ items: { label: string, value: string }[] }>()
 </script>
 
 <template>
-  <dl class="grid grid-cols-[7em_1fr] gap-x-4 gap-y-2.5 text-[15.5px]">
+  <dl class="grid grid-cols-[7em_1fr] gap-x-4 gap-y-2.5">
     <template v-for="item in items" :key="item.label">
       <dt class="text-muted-foreground">{{ item.label }}</dt>
-      <dd class="m-0 font-bold">{{ item.value }}</dd>
+      <dd class="m-0 font-semibold">{{ item.value }}</dd>
     </template>
   </dl>
 </template>

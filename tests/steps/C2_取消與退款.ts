@@ -206,7 +206,7 @@ Then(re(`${P}的退款記錄存了完整帳號「([0-9]+)」`), async ({ world }
   }
 })
 
-// B3：我的預約列表上，從某一筆一路取消
+// B4：付／退款列表上，從某一筆點進明細一路取消（12/07 前在我的預約）
 When(re(`${P}取消這筆待付款`), async ({ world }, who: string) => {
   const page = (await world.actor(who)).page
   const id = world.lastBooking(who as PersonName)
@@ -217,8 +217,8 @@ When(re(`${P}取消這筆待付款`), async ({ world }, who: string) => {
   await visibleAction(page, '確認取消').click()
   await expect(page.getByRole('heading', { level: 1, name: '預約明細' })).toBeVisible()
   await expect(page.getByRole('main').getByText('已取消').first()).toBeVisible()
-  // 回到我的預約，看列表
-  await open(page, '/my/bookings')
+  // 回到付／退款，看列表
+  await open(page, '/my/payments')
 })
 
 // ─────────────── C2 規則 7：一天裡自己取消待付款第 5 次，禁止預約 3 天（11/26 決定，11/27 寫步驟） ───────────────

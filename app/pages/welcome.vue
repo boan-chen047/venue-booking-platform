@@ -82,7 +82,7 @@ async function submit() {
         <li
           v-for="(label, i) in STEPS"
           :key="label"
-          class="grid gap-2 text-sm font-bold"
+          class="grid gap-2 text-[13px] font-bold"
           :class="i + 1 === step ? 'text-foreground' : 'text-muted-foreground'"
           :aria-current="i + 1 === step ? 'step' : undefined"
         >

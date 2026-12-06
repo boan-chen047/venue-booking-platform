@@ -24,9 +24,9 @@ const pick = (id: number) => navigateTo({ query: { ...route.query, id: String(id
 
 const STATE: Record<AdminUserState, [label: string, look: string]> = {
   normal: ['正常', 'bg-off-bg text-off-fg'],
-  suspended: ['停權中', 'bg-[#F8C9C5] text-[#7E1F1A]'],
+  suspended: ['停權中', 'bg-error-container text-error-foreground'],
   banned: ['禁約中', 'bg-hold-bg text-hold-fg'],
-  deleting: ['刪除申請中', 'bg-[#FFD7BE] text-[#7A3A12]'],
+  deleting: ['刪除申請中', 'bg-warn-bg text-warn-fg'],
   deleted: ['已刪除', 'bg-off-bg text-off-fg'],
 }
 const UNPAID_LIMIT = 3
@@ -62,22 +62,22 @@ const info = computed(() => {
           <table class="data-table">
             <thead><tr><th>姓名</th><th>電話</th><th>本月未付款</th><th>狀態</th><th /></tr></thead>
             <tbody>
-              <tr v-for="u in data.items" :key="u.id" :class="String(u.id) === selectedId && '[&>td]:bg-[#E8F1FC]'">
+              <tr v-for="u in data.items" :key="u.id" :class="String(u.id) === selectedId && '[&>td]:bg-field'">
                 <td>
                   <b v-if="u.name">{{ u.name }}</b>
                   <span v-else class="text-muted-foreground">已刪除帳號</span>
-                  <small v-if="u.role === 'admin'" class="ml-1.5 rounded-[6px] bg-[#E8F1FC] px-1.5 py-0.5 font-bold text-[#0A5EB8]">管理者</small>
+                  <small v-if="u.role === 'admin'" class="ml-1.5 rounded-[6px] bg-field px-1.5 py-0.5 font-bold text-primary">管理者</small>
                 </td>
                 <td class="whitespace-nowrap">{{ u.phone || '—' }}</td>
                 <td>
                   <!-- 三個點：紅的是這個月沒付款的次數 -->
                   <span v-if="u.state !== 'deleted'" class="inline-flex gap-1" :aria-label="`${u.unpaid_count} 次`">
-                    <i v-for="n in UNPAID_LIMIT" :key="n" :class="['size-3 rounded-full', n <= u.unpaid_count ? 'bg-[#D9645B]' : 'bg-[#D3D9E2]']" />
+                    <i v-for="n in UNPAID_LIMIT" :key="n" :class="['size-3 rounded-full', n <= u.unpaid_count ? 'bg-destructive' : 'bg-surface-highest']" />
                   </span>
                   <span v-else>—</span>
                 </td>
                 <td>
-                  <span :class="['inline-flex h-7 w-24 items-center justify-center rounded-full text-[13px] font-bold whitespace-nowrap', STATE[u.state][1]]">{{ STATE[u.state][0] }}</span>
+                  <span :class="['inline-flex h-7 w-24 items-center justify-center rounded-full text-[12px] font-bold whitespace-nowrap', STATE[u.state][1]]">{{ STATE[u.state][0] }}</span>
                   <small v-if="u.deletion_date" class="block text-muted-foreground">{{ dateText(u.deletion_date) }}{{ u.state === 'deleting' ? ' 刪除' : '' }}</small>
                 </td>
                 <td class="text-right"><ActionButton kind="ghost" size="sm" class="w-[72px]" @click="pick(u.id)">查看</ActionButton></td>
@@ -89,7 +89,7 @@ const info = computed(() => {
 
       <AppPanel v-if="detail" :title="detail.name || '已刪除帳號'">
         <template #actions>
-          <span :class="['inline-flex h-7 w-24 items-center justify-center rounded-full text-[13px] font-bold', STATE[detail.state][1]]">{{ STATE[detail.state][0] }}</span>
+          <span :class="['inline-flex h-7 w-24 items-center justify-center rounded-full text-[12px] font-bold', STATE[detail.state][1]]">{{ STATE[detail.state][0] }}</span>
         </template>
         <div class="grid gap-4">
           <InfoList :items="info" />

@@ -79,8 +79,16 @@ When(re(`${P}打開我的預約(?:的「${SECTION}」)?`), async ({ world }, who
   if (await mine.isVisible()) await waitHydrated(page)
 })
 
-// 頁首的會員選單：我的預約、個人資料；管理者多一個管理後台。11/30 起直接排在頂端列，不用先點名字展開
-When(re(`${P}從頁首的選單按「(我的預約|個人資料|管理後台)」`), async ({ world }, who: string, item: string) => {
+// 直接帶篩選條件打開（12/07 拿掉狀態篩選後，要做出「篩選後沒有符合的」只能用網址帶一個沒有預約的場地）
+When(re(`${P}打開我的預約，網址只看「(.+)」`), async ({ world }, who: string, venue: string) => {
+  const page = await world.use(who)
+  await open(page, `/my/bookings?venue_id=${world.venueId(venue)}`)
+  await expect(page.getByRole('heading', { level: 1, name: '我的預約' })).toBeVisible()
+  await waitHydrated(page)
+})
+
+// 頁首的會員選單：我的預約、付／退款（12/06）、個人資料；管理者多一個管理後台。11/30 起直接排在頂端列，不用先點名字展開
+When(re(`${P}從頁首的選單按「(我的預約|付／退款|個人資料|管理後台)」`), async ({ world }, who: string, item: string) => {
   const page = await world.use(who)
   await open(page, '/')
   await page.getByRole('banner').getByRole('navigation', { name: '會員選單' }).getByRole('link', { name: item }).click()
@@ -212,12 +220,6 @@ Then(re('這筆預約顯示「([^」]+)」'), async ({ world }, text: string) =>
   await expect(currentItem(world)).toContainText(text)
 })
 
-Then(re('這筆預約顯示「(.+)」，(有|沒有)「繼續付款」'), async ({ world }, text: string, has: string) => {
-  const item = currentItem(world)
-  await expect(item).toContainText(text)
-  await expect(item.getByText('繼續付款')).toHaveCount(has === '有' ? 1 : 0)
-})
-
 When(re(`${P}點這筆預約`), async ({ world }, who: string) => {
   const page = (await world.actor(who)).page
   // 「打開「已完成」再點」的寫法前面沒有指定哪一筆，就點第一筆
@@ -239,16 +241,17 @@ Then(re(`${P}在這筆預約的明細，沒有任何操作按鈕`), async ({ wor
   await expect(a.page.getByRole('main').getByRole('button')).toHaveCount(0)
 })
 
-// ─────────────── B1：首頁卡片的「繼續付款」連到這裡 ───────────────
+// ─────────────── B1：首頁卡片的「繼續付款」（12/07 起連到付／退款）───────────────
 
 When(re(`${P}按「(.+)」的「繼續付款」`), async ({ world }, who: string, venue: string) => {
   const page = (await world.actor(who)).page
   await page.locator('article').filter({ has: page.getByRole('heading', { name: venue, exact: true }) }).getByRole('link', { name: '繼續付款' }).click()
 })
 
+// 12/07 起待付款在付／退款的「付款」區，那裡直接有「前往付款」
 Then(re(`${P}看到這筆預約，可以前往付款`), async ({ world }, who: string) => {
   const page = (await world.actor(who)).page
-  await expect(page).toHaveURL(/\/my\/bookings(\?|$)/)
+  await expect(page).toHaveURL(/\/my\/payments(\?|$)/)
   await expect(items(page)).toHaveCount(1)
-  await expect(items(page).first()).toContainText('繼續付款')
+  await expect(items(page).first().getByRole('button', { name: '前往付款', exact: true })).toBeVisible()
 })

@@ -12,10 +12,11 @@ const art = computed<Art>(() => {
   return 'room'
 })
 const BG: Record<Art, string> = {
-  badminton: 'from-[#3F7BBF] to-[#64A3DD]',
-  tt: 'from-[#2A5285] to-[#4C7FBE]',
-  basket: 'from-[#B57A55] to-[#CFA273]',
-  room: 'from-[#6870AE] to-[#8B91C8]',
+  // 12/06 改版：配合 Stitch 設計稿的深藍、主色藍、磚紅
+  badminton: 'from-[#003CC1] to-[#1652F0]',
+  tt: 'from-[#0B1633] to-[#003CC1]',
+  basket: 'from-[#8F2600] to-[#C4541E]',
+  room: 'from-[#2E303A] to-[#5A5D70]',
 }
 </script>
 
@@ -51,7 +52,7 @@ const BG: Record<Art, string> = {
           </template>
         </g>
       </svg>
-      <span v-if="!fill" class="absolute bottom-2.5 left-3 rounded-[6px] bg-black/20 px-2 text-xs text-white/90">場地照片</span>
+      <span v-if="!fill" class="absolute bottom-2.5 left-3 rounded-[6px] bg-black/20 px-2 text-[11px] text-white/90">場地照片</span>
     </div>
   </div>
 </template>

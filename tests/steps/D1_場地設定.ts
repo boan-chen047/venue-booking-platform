@@ -118,7 +118,8 @@ When(re(`${P}(停用|重新啟用)「(.+)」`), async ({ world }, _who: string, 
     if (v.is_active) check(await db.from('venues').update({ is_active: false }).eq('id', world.venueId(venue)), '先停用場地')
   }
   const page = await adminPage(world, venue)
-  await act(page, venueForm(page), 'PATCH', /^\/api\/admin\/venues\/\d+$/, () =>
+  // 12/06 起停用／重新啟用的按鈕在「設定暫停開放」旁邊，結果的提示框也在暫停開放的表單裡
+  await act(page, closureForm(page), 'PATCH', /^\/api\/admin\/venues\/\d+$/, () =>
     page.getByRole('button', { name: action === '停用' ? '停用場地' : '重新啟用', exact: true }).click())
 })
 

@@ -49,10 +49,10 @@ function go(patch: Record<string, string>) {
             <tr v-for="l in data.items" :key="l.id">
               <td class="whitespace-nowrap">{{ shortDateTime(l.created_at) }}</td>
               <td class="whitespace-nowrap">{{ l.admin }}</td>
-              <td><span class="inline-flex h-7 items-center whitespace-nowrap rounded-[8px] bg-[#E8F1FC] px-2.5 text-[13.5px] font-bold text-[#0A5EB8]">{{ auditActionText(l.action) }}</span></td>
+              <td><span class="inline-flex h-7 items-center whitespace-nowrap rounded-[8px] bg-field px-2.5 text-[12.5px] font-bold text-primary">{{ auditActionText(l.action) }}</span></td>
               <td>{{ l.target }}</td>
               <td>
-                <ul class="grid gap-0.5 text-sm">
+                <ul class="grid gap-0.5 text-[13px]">
                   <li v-for="line in auditChanges(l.before, l.after)" :key="line" class="whitespace-pre-line">{{ line }}</li>
                 </ul>
               </td>
@@ -60,7 +60,7 @@ function go(patch: Record<string, string>) {
           </tbody>
         </table>
       </div>
-      <p v-if="data.items.length >= 500" class="border-t border-border px-[22px] py-3.5 text-sm text-muted-foreground">只顯示最新的 500 筆，請縮小日期範圍或加上篩選條件。</p>
+      <p v-if="data.items.length >= 500" class="border-t border-border px-[22px] py-3.5 text-[13px] text-muted-foreground">只顯示最新的 500 筆，請縮小日期範圍或加上篩選條件。</p>
     </AppPanel>
   </div>
 </template>

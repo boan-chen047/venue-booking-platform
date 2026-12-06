@@ -48,23 +48,23 @@ const rangeText = computed(() => (data.value ? (data.value.period === 'day' ? fo
         <AdminKpi label="已退款（轉帳成功）" :value="data.refunded ? `−${money(data.refunded)}` : '$0'" :alert="data.refunded > 0" />
         <AdminKpi label="實收淨額" :value="money(data.net)" />
       </div>
-      <p v-if="data.refunding" class="text-sm text-muted-foreground">另外有 {{ money(data.refunding) }} 的退款還在處理中，轉帳成功後才算進「已退款」。</p>
+      <p v-if="data.refunding" class="text-[13px] text-muted-foreground">另外有 {{ money(data.refunding) }} 的退款還在處理中，轉帳成功後才算進「已退款」。</p>
 
       <AppPanel title="各場地使用率" body="white">
-        <template #actions><p class="text-sm text-muted-foreground">已付款時數 ÷（開放時數 − 暫停開放時數）</p></template>
+        <template #actions><p class="text-[13px] text-muted-foreground">已付款時數 ÷（開放時數 − 暫停開放時數）</p></template>
         <p v-if="!data.venues.length" class="text-muted-foreground">還沒有啟用的場地。</p>
         <ul class="grid gap-4">
           <li v-for="v in data.venues" :key="v.id" class="grid grid-cols-[minmax(0,120px)_1fr_64px] items-center gap-3.5">
             <b class="truncate">{{ v.name }}</b>
-            <div class="h-[18px] overflow-hidden rounded-full bg-[#E3ECF7]" role="img" :aria-label="`${v.paid_hours} 小時，共 ${v.open_hours} 小時`">
-              <div class="h-full rounded-full bg-gradient-to-r from-brand-deep to-brand" :style="{ width: `${Math.min(v.usage_pct, 100)}%` }" />
+            <div class="h-[18px] overflow-hidden rounded-full bg-surface-high" role="img" :aria-label="`${v.paid_hours} 小時，共 ${v.open_hours} 小時`">
+              <div class="h-full rounded-full bg-primary" :style="{ width: `${Math.min(v.usage_pct, 100)}%` }" />
             </div>
-            <span class="text-right text-[22px] font-bold italic">{{ v.usage_pct }}%</span>
+            <span class="text-right text-[20px] font-bold tabular-nums">{{ v.usage_pct }}%</span>
           </li>
         </ul>
       </AppPanel>
 
-      <p class="text-sm text-muted-foreground">每月 1 日自動把月報表存到 Google Drive 的功能還沒做。</p>
+      <p class="text-[13px] text-muted-foreground">每月 1 日自動把月報表存到 Google Drive 的功能還沒做。</p>
     </div>
   </div>
 </template>

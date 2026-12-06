@@ -25,9 +25,9 @@ const STATUS: Record<AdminPaymentStatus, [label: string, look: string]> = {
   paid: ['已付款', 'bg-free-bg text-free-fg'],
   refunded: ['已全額退款', 'bg-off-bg text-off-fg'],
   pending: ['還沒付款', 'bg-hold-bg text-hold-fg'],
-  failed: ['付款失敗', 'bg-[#F8C9C5] text-[#7E1F1A]'],
-  anomaly: ['異常', 'bg-[#B3261E] text-white'],
-  confirm_timeout: ['付款確認逾時', 'bg-[#B3261E] text-white'],
+  failed: ['付款失敗', 'bg-error-container text-error-foreground'],
+  anomaly: ['異常', 'bg-destructive text-white'],
+  confirm_timeout: ['付款確認逾時', 'bg-destructive text-white'],
   // 預約先失效、才被導回的付款（11/29）：跟「還沒付款」同色、不算異常。標籤配合固定寬度，最多 6 個字
   late_checking: ['確認中', 'bg-hold-bg text-hold-fg'],
   late_unconfirmed: ['未查到付款', 'bg-hold-bg text-hold-fg'],
@@ -76,10 +76,10 @@ const months = recentMonths()
                 <td>{{ p.venue }}・{{ formatSlotDate(p.date) }} {{ formatHour(p.start_hour) }}–{{ formatHour(p.start_hour + p.hours) }}</td>
                 <td class="whitespace-nowrap">{{ p.merchant_trade_no }}</td>
                 <td class="text-right">
-                  <span class="text-lg font-bold">{{ money(p.amount) }}</span>
-                  <small v-if="p.expected_amount !== null" class="block text-[#B3261E]">資料庫是 {{ money(p.expected_amount) }}</small>
+                  <span class="text-[17px] font-bold">{{ money(p.amount) }}</span>
+                  <small v-if="p.expected_amount !== null" class="block text-destructive">資料庫是 {{ money(p.expected_amount) }}</small>
                 </td>
-                <td><span :class="['inline-flex h-7 w-24 items-center justify-center rounded-full text-[13px] font-bold whitespace-nowrap', STATUS[p.status][1]]">{{ STATUS[p.status][0] }}</span></td>
+                <td><span :class="['inline-flex h-7 w-24 items-center justify-center rounded-full text-[12px] font-bold whitespace-nowrap', STATUS[p.status][1]]">{{ STATUS[p.status][0] }}</span></td>
               </tr>
             </tbody>
           </table>

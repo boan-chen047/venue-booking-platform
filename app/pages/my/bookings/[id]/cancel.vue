@@ -37,6 +37,8 @@ const TEXT: Record<Mode, { title: string, submit: string }> = {
   retry: { title: '修改退款帳戶', submit: '重新申請退款' },
   none: { title: '取消預約', submit: '' },
 }
+// 麵包屑：這筆預約所在的列表（12/07，規則在 shared/utils/billing.ts 的 listPageOf）
+const listPage = useListPage(booking)
 const text = computed(() => (rebook.value ? { title: '取消並重新預約', submit: '確認取消並重新預約' } : TEXT[mode.value]))
 useHead({ title: () => text.value.title })
 
@@ -84,7 +86,7 @@ async function submit() {
 const blockedReason = computed(() => {
   const b = booking.value!
   if (b.status === 'paid') return '開場前 15 分鐘內不能取消，這筆預約會照常保留。'
-  if (b.status === 'cancelling') return '這筆預約正在退款中，退款成功後時段才會釋放，不用再操作。'
+  if (b.status === 'cancelling') return `${cancellingText(b.refund?.reason)}不用再操作。`
   if (b.status === 'payment_confirming') return '正在等綠界通知付款結果，確認之後才能取消。'
   if (b.late_payment_checking) return '這筆預約已逾時，付款結果還在確認，請回預約明細查看。'
   return '這筆預約已經結束或已經取消，不用再取消。'
@@ -100,7 +102,7 @@ const refundNote = computed(() => (
     <PageHead
       :title="text.title"
       :description="`${booking.venue.name}・${bookingSlotText(booking)}`"
-      :crumbs="[{ label: '我的預約', to: '/my/bookings' }, { label: '預約明細', to: `/my/bookings/${booking.id}` }, { label: text.title }]"
+      :crumbs="crumbsWith(listPage, { label: '預約明細', to: `/my/bookings/${booking.id}` }, { label: text.title })"
     />
 
     <div v-if="mode === 'none'" class="grid gap-5">
@@ -125,15 +127,15 @@ const refundNote = computed(() => (
            原本寫 v-else，接在上面「第 5 次取消」的提醒後面，待付款也會顯示 -->
       <template v-if="needsAccount">
         <NoticeBox v-if="mode === 'retry'" tone="error">
-          上一次退款沒有成功（{{ refundFailureText(booking.refund?.failure_reason ?? null) }}）。錢還在場館，時段也還保留著，修改帳戶後會重新退款。
+          上一次退款沒有成功（{{ refundFailureText(booking.refund?.failure_reason ?? null) }}）。{{ refundFailureNext(booking.refund?.reason) }}
         </NoticeBox>
 
         <div v-reveal class="reveal flex items-center justify-between gap-3 rounded-lg border-[1.5px] border-free-bd bg-free-bg/20 px-5 py-[18px]">
           <div>
             <p class="font-bold">可退金額</p>
-            <p class="text-sm text-muted-foreground">{{ refundNote }}</p>
+            <p class="text-[13px] text-muted-foreground">{{ refundNote }}</p>
           </div>
-          <p class="text-[44px] font-extrabold italic leading-none text-[#1B7A4F]">${{ booking.amount.toLocaleString('en-US') }}</p>
+          <p class="text-[40px] font-extrabold tabular-nums leading-none text-success">${{ booking.amount.toLocaleString('en-US') }}</p>
         </div>
 
         <AppPanel v-reveal title="退款帳戶" class="reveal">

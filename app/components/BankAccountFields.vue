@@ -126,10 +126,10 @@ watchEffect(() => {
             @mousemove="active = i"
             @click="pick(b)"
           >
-            <b class="w-10 text-[17px]">{{ b.code }}</b>{{ b.name }}
+            <b class="w-10 text-[16px]">{{ b.code }}</b>{{ b.name }}
           </li>
         </ul>
-        <p v-else-if="open && keyword.trim() && !bank" class="absolute inset-x-0 top-[calc(100%+6px)] z-[5] rounded-md border border-border bg-card px-4 py-3 text-sm text-muted-foreground shadow-panel">
+        <p v-else-if="open && keyword.trim() && !bank" class="absolute inset-x-0 top-[calc(100%+6px)] z-[5] rounded-md border border-border bg-card px-4 py-3 text-[13px] text-muted-foreground shadow-panel">
           找不到這家銀行，請確認代號或名稱。
         </p>
       </div>
