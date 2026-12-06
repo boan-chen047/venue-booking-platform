@@ -14,6 +14,8 @@ const index = ref(0)
 useIntervalFn(() => {
   if (!paused.value && reduce.value === 'reduce' && props.items.length > 1) index.value = (index.value + 1) % props.items.length
 }, 5000)
+// 首頁會重讀公告（到期的拿掉）：則數變少時，正在顯示的位置可能已經沒有公告了，回到第一則，不然會一片空白
+watch(() => props.items.length, (n) => { if (index.value >= n) index.value = 0 })
 </script>
 
 <template>

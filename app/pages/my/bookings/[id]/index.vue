@@ -2,6 +2,8 @@
 // 預約明細（設計稿 docs/設計稿/預約明細.html、功能清單 B3）。
 // 這一版有：狀態、場地與時段、付款期限與「前往付款」、付款收據、退款進度，以及連到收據、取消、退款帳戶各頁的入口。
 // 送出第 13 分鐘起不能再進綠界：改放「取消並重新預約」（功能清單第 14 題，審查報告 L8）。
+import { sessionEnd } from '#shared/utils/bookingSection'
+
 definePageMeta({ middleware: 'member' })
 
 const id = Number(useRoute().params.id)
@@ -9,7 +11,19 @@ const { booking, error, refresh } = await useBooking(id)
 if (error.value || !booking.value) throw createError({ statusCode: 404, statusMessage: '找不到這筆預約', fatal: true })
 useHead({ title: `預約明細｜${booking.value.venue.name}` })
 
-const { paying, payError, goPay } = usePayment()
+// 從綠界按「上一頁」回來：重新查一次，付款期限、狀態才是最新的。
+// 跟倒數到期一樣走 refresh()：同一時間只會有一個查詢，後發的會取消先發的，不會被比較舊的結果蓋掉
+const { paying, payError, goPay } = usePayment({ onRestore: () => refresh() })
+
+// 狀態標籤跟「我的預約」列表用同一個規則：已付款、場次結束了就顯示「已完成」。
+// 停在這頁跨過場次結束時間也會跟著變（現在時間每 30 秒更新）。
+// 只換標籤；下面的說明、按鈕照舊看原本的狀態（已付款），付款結果頁也照舊。
+// 其他狀態（例如待付款過期變已失效）後端算好了，照後端回的顯示
+const now = useClock()
+const shownStatus = computed(() => {
+  const b = booking.value!
+  return b.status === 'paid' && sessionEnd(b).getTime() <= now.value.getTime() ? 'done' : b.status
+})
 
 const info = computed(() => {
   const b = booking.value!
@@ -80,7 +94,7 @@ const action = computed(() => {
 <template>
   <main v-if="booking" class="mx-auto w-[min(760px,100%-32px)] pb-16">
     <PageHead title="預約明細" :crumbs="[{ label: '首頁', to: '/' }, { label: '我的預約', to: '/my/bookings' }, { label: '預約明細' }]">
-      <StatusChip :status="booking.status" />
+      <StatusChip :status="shownStatus" />
     </PageHead>
 
     <div class="grid gap-5">

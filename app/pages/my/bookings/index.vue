@@ -103,21 +103,9 @@ function note(b: BookingListItem): { text: string, tone: 'warn' | 'muted' } | nu
 
     <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
       <!-- 兩區的切換。數字是這一區全部有幾筆，不跟著篩選變 -->
-      <div class="inline-flex gap-1 rounded-[14px] bg-[#E3ECF7] p-1" role="tablist" aria-label="預約分區">
-        <button
-          v-for="t in TABS"
-          :key="t.key"
-          type="button"
-          role="tab"
-          :aria-selected="section === t.key"
-          class="h-10 w-[132px] cursor-pointer rounded-[10px] font-bold whitespace-nowrap transition-colors
-                 focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-ring"
-          :class="section === t.key ? 'bg-card text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground'"
-          @click="switchSection(t.key)"
-        >
-          {{ t.label }}（{{ data?.counts[t.key] ?? 0 }}）
-        </button>
-      </div>
+      <SegmentTabs :tabs="TABS" :active="section" label="預約分區" panel-id="booking-panel" @select="switchSection">
+        <template #default="{ tab }">{{ tab.label }}（{{ data?.counts[tab.key] ?? 0 }}）</template>
+      </SegmentTabs>
 
       <!-- 篩選：改了就查 -->
       <div class="filters flex flex-wrap gap-2" role="group" aria-label="篩選預約">
@@ -137,6 +125,12 @@ function note(b: BookingListItem): { text: string, tone: 'warn' | 'muted' } | nu
       </div>
     </div>
 
+    <!-- 分頁籤對應的內容區：列表、沒有資料的說明、頁碼。
+         tabindex="0"：內容區裡可能沒有能按的東西（例如「還沒有已完成的預約」），用 Tab 也要能進來讀 -->
+    <div
+      id="booking-panel" role="tabpanel" tabindex="0" :aria-labelledby="tabId('booking-panel', section)"
+      class="rounded-2xl focus-visible:outline-3 focus-visible:outline-offset-4 focus-visible:outline-ring"
+    >
     <ul v-if="data?.items.length" class="grid gap-3.5" :aria-label="section === 'active' ? '正在進行的預約' : '已完成的預約'">
       <li v-for="b in data.items" :key="b.id">
         <NuxtLink
@@ -202,6 +196,7 @@ function note(b: BookingListItem): { text: string, tone: 'warn' | 'muted' } | nu
         {{ p }}
       </button>
     </nav>
+    </div>
   </main>
 </template>
 

@@ -1,16 +1,19 @@
 <script setup lang="ts">
 // 時段格（04 第六章（三））：場地詳細頁（compact，一排 4 格）和選時段頁（一排盡量多）共用。
 // 後端只給狀態代碼；「已過」「已過截止」由這裡依現在時間判斷（後端不知道使用者看畫面的時間）。
+// 「現在」由頁面傳進來（useClock，每 30 秒更新），頁面自己判斷能不能選也用同一個時間，兩邊不會對不上。
 import type { DaySlots } from '#shared/types/venue'
 import type { HourRange } from '#shared/utils/slotRange'
 import { formatHour, hasStarted, isBookable } from '#shared/utils/slot'
 
 const props = withDefaults(defineProps<{
   day: DaySlots
+  now: Date
   selected?: HourRange | null
   compact?: boolean
   hideStarted?: boolean // 場地詳細頁只列還沒開始的時段
-}>(), { selected: null, compact: false, hideStarted: false })
+  disabled?: boolean // 換日期還在讀新的時段、或正在送出：整排先不能按，免得點到上一天的時段
+}>(), { selected: null, compact: false, hideStarted: false, disabled: false })
 const emit = defineEmits<{ pick: [hour: number] }>()
 
 type Cell = { hour: number, label: string, kind: 'free' | 'hold' | 'off', price: number }
@@ -18,7 +21,7 @@ type Cell = { hour: number, label: string, kind: 'free' | 'hold' | 'off', price:
 const LABEL = { held: '保留中', mine: '你的保留', booked: '已預約', closed: '暫停開放', outside: '非開放時段' } as const
 
 const cells = computed<Cell[]>(() => {
-  const now = new Date()
+  const now = props.now
   return props.day.slots
     .filter(s => !(props.hideStarted && hasStarted(props.day.date, s.hour, now)))
     .map((s) => {
@@ -33,7 +36,13 @@ const isOn = (h: number) => !!props.selected && h >= props.selected.start && h <
 </script>
 
 <template>
-  <div v-if="cells.length" class="grid gap-2" :class="compact ? 'grid-cols-4' : 'grid-cols-3 sm:grid-cols-[repeat(auto-fill,minmax(104px,1fr))] sm:gap-2.5'">
+  <!-- inert：不能按、也不能用 Tab 停在上面。aria-busy 放在外面一層：inert 裡面的東西螢幕報讀軟體讀不到 -->
+  <div v-if="cells.length" :aria-busy="disabled || undefined">
+  <div
+    class="grid gap-2 transition-opacity"
+    :class="[compact ? 'grid-cols-4' : 'grid-cols-3 sm:grid-cols-[repeat(auto-fill,minmax(104px,1fr))] sm:gap-2.5', disabled && 'opacity-50']"
+    :inert="disabled || undefined"
+  >
     <button
       v-for="c in cells"
       :key="c.hour"
@@ -48,6 +57,7 @@ const isOn = (h: number) => !!props.selected && h >= props.selected.start && h <
       <b :class="compact ? 'text-xl' : 'text-[22px]'">{{ formatHour(c.hour) }}</b>
       <small :class="compact ? 'text-[11.5px]' : 'text-xs'">{{ c.label }}</small>
     </button>
+  </div>
   </div>
   <p v-else class="text-muted-foreground">這天的時段都已經開始了。</p>
 </template>

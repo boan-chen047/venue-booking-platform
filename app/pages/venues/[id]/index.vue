@@ -17,28 +17,56 @@ if (error.value || !venue.value) throw createError({ statusCode: 404, statusMess
 useHead({ title: venue.value.name })
 
 const qDate = String(route.query.date ?? '')
+// 現在幾點（每 30 秒更新）：停在這頁跨過預約截止時間，時段會自己變成不能選
+const now = useClock()
 // 開放時間用這個場地自己的（各場地可以不同）
 const open = venueRange(venue.value)
-const dates = dateOptions(new Date(), open)
-const askDate = dates.includes(qDate) ? qDate : defaultSlot(new Date(), open).date
+// 日期選項用打開頁面時的時間算，不跟著時鐘走：停在頁面上過了今天最後一場的截止，
+// 「今天」也留在選單裡（時段會顯示已過截止），不然選中的日期從選單消失，選單會變空白
+const dates = dateOptions(now.value, open)
+const askDate = dates.includes(qDate) ? qDate : defaultSlot(now.value, open).date
 // 查時段用的日期（queryDate）跟日期選單（pickedDate）分開：後端換了日期時只改選單，不會再多查一次同一天
 const queryDate = ref(askDate)
-const { data: day } = await useFetch<DaySlots>(`/api/venues/${id}/slots`, { query: { date: queryDate } })
+const { data: day, status, refresh: refreshSlots } = await useFetch<DaySlots>(`/api/venues/${id}/slots`, { query: { date: queryDate } })
 // 後端回的日期可能跟問的不一樣（那天已經沒有能訂的時段）：畫面跟著後端的日期，日期選單也跟著改（一打開就同步）
 const date = computed(() => day.value?.date ?? queryDate.value)
 const pickedDate = ref(date.value)
-watch(pickedDate, (d) => { if (d !== date.value) queryDate.value = d })
-watch(day, (d) => { if (d && d.date !== pickedDate.value) pickedDate.value = d.date })
-const today = computed(() => date.value === todayTaipei())
+// 顧客換日期就照新的日期查；後端換了日期、由程式改選單的那一次不再查（已經是那天的資料了）。
+// 不能用「選單跟手上的資料同一天就不查」：A 換到 B、B 還沒回來又換回 A 時，手上的還是 A，會漏查，最後畫面停在 B
+let syncingFromServer = false
+// 查的日期本來就是這天（例如問今天、後端換成明天，顧客又選回今天）：查詢條件沒變不會自己重查，要手動再查一次，
+// 不然手上一直是明天的資料，時段和「預約」會一直停在讀取中
+watch(pickedDate, (d) => {
+  if (syncingFromServer) syncingFromServer = false
+  else if (queryDate.value === d) refreshSlots()
+  else queryDate.value = d
+})
+watch(day, (d) => {
+  if (d && d.date !== pickedDate.value) {
+    syncingFromServer = true
+    pickedDate.value = d.date
+  }
+})
+const today = computed(() => date.value === todayTaipei(now.value))
+// 日期選單換了、新的時段還沒讀回來：手上的還是上一天的資料，時段和「預約」先不能按，免得帶著上一天的日期過去。
+// 讀取失敗（沒有資料）不算在這裡，照原本的樣子處理
+const loading = computed(() => status.value === 'pending' || (!!day.value && day.value.date !== pickedDate.value))
 
-const free = computed(() => (day.value?.slots ?? []).filter(s => s.status === 'free' && isBookable(date.value, s.hour)).map(s => s.hour))
+const free = computed(() => (day.value?.slots ?? []).filter(s => s.status === 'free' && isBookable(date.value, s.hour, now.value)).map(s => s.hour))
 const qHour = Number(route.query.hour)
 // 日期被後端換成別天時，不預選網址帶來的那個時段（不然會選到別天的同一個時段）
 const hour = ref<number | null>(date.value === qDate && free.value.includes(qHour) ? qHour : (free.value[0] ?? null))
-// 換日期後：原本選的整點那天也空著就留著，不然改選那天第一個能訂的
-watch(free, (f) => { if (hour.value === null || !f.includes(hour.value)) hour.value = f[0] ?? null })
+// 換日期後：原本選的整點那天也空著就留著，不然改選那天第一個能訂的。
+// 同一天、能選的時段也沒變（例如時鐘走了但沒跨過截止）就不動：顧客自己取消的選取不會被選回來
+watch(() => `${date.value}:${free.value.join()}`, () => {
+  const f = free.value
+  if (hour.value === null || !f.includes(hour.value)) hour.value = f[0] ?? null
+})
 const selected = computed(() => (hour.value === null ? null : { start: hour.value, end: hour.value }))
-function pick(h: number) { hour.value = hour.value === h ? null : h }
+function pick(h: number) {
+  if (loading.value) return
+  hour.value = hour.value === h ? null : h
+}
 
 const bookTo = computed(() => ({
   path: `/venues/${id}/book`,
@@ -125,12 +153,12 @@ const bookTo = computed(() => ({
         <div class="flex flex-1 flex-col gap-4 bg-card px-4 pt-3 pb-4 lg:bg-soft lg:p-[22px]">
           <div class="hidden flex-col gap-4 lg:flex">
             <p class="text-sm font-bold text-muted-foreground">{{ today ? '今天還能預約的時段' : `${formatSlotDate(date)} 的時段` }}</p>
-            <SlotPicker v-if="day" :day="day" :selected="selected" compact hide-started @pick="pick" />
+            <SlotPicker v-if="day" :day="day" :now="now" :selected="selected" :disabled="loading" compact hide-started @pick="pick" />
             <p class="text-sm text-muted-foreground">下一步可以選連續時段，最多 3 小時；送出後保留 15 分鐘讓你付款。</p>
           </div>
           <div class="mt-auto flex items-center justify-between gap-3 lg:border-t lg:border-dashed lg:border-border lg:pt-4">
             <PriceTag :amount="venue.price_per_hour" />
-            <ActionButton kind="book" :to="bookTo">預約</ActionButton>
+            <ActionButton kind="book" :to="bookTo" :disabled="loading">預約</ActionButton>
           </div>
         </div>
       </aside>

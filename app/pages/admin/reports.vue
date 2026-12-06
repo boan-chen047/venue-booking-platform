@@ -13,6 +13,7 @@ const query = computed(() => ({ period: route.query.period, date: route.query.da
 const { data } = await useFetch<AdminReport>('/api/admin/reports', { query })
 
 const months = recentMonths()
+const PERIODS = [{ key: 'day', label: '某一天' }, { key: 'month', label: '某個月' }] as const
 const setPeriod = (period: 'day' | 'month') => navigateTo({ query: period === 'day' ? { period: 'day', date: todayTaipei() } : {} })
 
 const rangeText = computed(() => (data.value ? (data.value.period === 'day' ? formatSlotDate(data.value.value) : monthText(data.value.value)) : ''))
@@ -22,20 +23,7 @@ const rangeText = computed(() => (data.value ? (data.value.period === 'day' ? fo
   <div>
     <PageHead title="營收與使用率" :description="`${rangeText}的收款、退款和各場地使用率。`">
       <div class="flex flex-wrap items-end gap-2.5">
-        <div class="inline-flex gap-1 rounded-[14px] bg-[#E3ECF7] p-1" role="tablist" aria-label="期間">
-          <button
-            v-for="[key, label] in ([['day', '某一天'], ['month', '某個月']] as const)"
-            :key="key"
-            type="button"
-            role="tab"
-            :aria-selected="data?.period === key"
-            class="h-10 w-[88px] cursor-pointer rounded-[10px] font-bold whitespace-nowrap focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-ring"
-            :class="data?.period === key ? 'bg-card text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground'"
-            @click="setPeriod(key)"
-          >
-            {{ label }}
-          </button>
-        </div>
+        <SegmentTabs :tabs="PERIODS" :active="data?.period" label="期間" panel-id="report-panel" tab-class="w-[88px]" @select="setPeriod" />
         <input
           v-if="data?.period === 'day'"
           class="tool-input"
@@ -50,7 +38,11 @@ const rangeText = computed(() => (data.value ? (data.value.period === 'day' ? fo
       </div>
     </PageHead>
 
-    <div v-if="data" class="grid gap-5">
+    <!-- tabindex="0"：報表裡沒有能按的東西，用 Tab 也要能從分頁籤進到內容 -->
+    <div
+      v-if="data" id="report-panel" class="grid gap-5 rounded-2xl focus-visible:outline-3 focus-visible:outline-offset-4 focus-visible:outline-ring"
+      role="tabpanel" tabindex="0" :aria-labelledby="tabId('report-panel', data.period)"
+    >
       <div class="grid gap-[18px] md:grid-cols-3">
         <AdminKpi label="已收款" :value="money(data.received)" />
         <AdminKpi label="已退款（轉帳成功）" :value="data.refunded ? `−${money(data.refunded)}` : '$0'" :alert="data.refunded > 0" />

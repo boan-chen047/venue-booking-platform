@@ -29,6 +29,8 @@ const failed = ref(false)
 const sending = ref(false)
 
 const STEPS = ['隱私權說明', '基本資料']
+// 送出時有欄位填錯，焦點移到第一個填錯的欄位（用鍵盤、螢幕報讀軟體的人才知道要改哪裡）
+const formEl = useTemplateRef<HTMLFormElement>('formEl')
 
 async function decline() {
   // 不同意：清掉暫存的 LINE 身分，回首頁，還是訪客。資料庫沒有建立任何資料（A1）
@@ -44,7 +46,7 @@ async function submit() {
   if (!name.value.trim()) e.name = '請輸入姓名'
   if (!normalizePhone(phone.value)) e.phone = '請輸入正確的手機號碼'
   errors.value = e
-  if (e.name || e.phone) return
+  if (e.name || e.phone) return focusFirstInvalid(formEl.value)
 
   sending.value = true
   try {
@@ -56,7 +58,10 @@ async function submit() {
   }
   catch (err: unknown) {
     const info = (err as { data?: { data?: { code?: string, errors?: Record<string, string> } } }).data?.data
-    if (info?.code === 'VALIDATION_FAILED' && info.errors) errors.value = info.errors
+    if (info?.code === 'VALIDATION_FAILED' && info.errors) {
+      errors.value = info.errors
+      focusFirstInvalid(formEl.value)
+    }
     // 暫存身分過期了（超過 30 分鐘）：要重新用 LINE 登入
     else if (info?.code === 'UNAUTHENTICATED') await navigateTo('/')
     else failed.value = true
@@ -102,7 +107,7 @@ async function submit() {
       </div>
 
       <!-- 第 2 步：姓名、手機 -->
-      <form v-else class="grid gap-4" novalidate @submit.prevent="submit">
+      <form v-else ref="formEl" class="grid gap-4" novalidate @submit.prevent="submit">
         <FormField label="姓名" for="welcome-name" hint="會印在收據上，請填真實姓名。" :error="errors.name">
           <TextInput id="welcome-name" v-model="name" :invalid="!!errors.name" autocomplete="name" maxlength="50" />
         </FormField>

@@ -13,7 +13,9 @@ const id = Number(useRoute().params.id)
 const { booking, error, refresh } = await useBooking(id)
 if (error.value || !booking.value) throw createError({ statusCode: 404, statusMessage: '找不到這筆預約', fatal: true })
 
-const { paying, payError, goPay } = usePayment()
+// 「再付一次」去了綠界又按「上一頁」回來：重新查一次（輪詢可能已經停了），畫面才是最新的狀態。
+// 跟輪詢一樣走 refresh()：同一時間只會有一個查詢，後發的會取消先發的，不會被比較舊的結果蓋掉
+const { paying, payError, goPay } = usePayment({ onRestore: () => refresh() })
 
 const POLL_MS = 2000
 const MAX_WAIT_MS = 30_000
@@ -26,7 +28,8 @@ const timedOut = computed(() => waited.value >= MAX_WAIT_MS)
 const { pause } = useIntervalFn(async () => {
   if (!stillWaiting.value || timedOut.value) return pause()
   waited.value += POLL_MS
-  await refresh()
+  // 上一次還沒回來就等它，不要取消重發（從綠界返回時的那次查詢也不會被輪詢取消掉）
+  await refresh({ dedupe: 'defer' })
 }, POLL_MS)
 
 /** 畫面要顯示哪一種 */

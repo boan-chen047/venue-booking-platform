@@ -17,6 +17,8 @@ const errors = ref<{ name?: string, phone?: string }>({})
 const failed = ref(false)
 const saved = ref(false)
 const sending = ref(false)
+// 送出時有欄位填錯，焦點移到第一個填錯的欄位（用鍵盤、螢幕報讀軟體的人才知道要改哪裡）
+const formEl = useTemplateRef<HTMLFormElement>('formEl')
 
 /** 0912345678 → 0912-345-678 */
 const phoneText = computed(() => (me.value ? me.value.phone.replace(/^(\d{4})(\d{3})(\d{3})$/, '$1-$2-$3') : ''))
@@ -39,7 +41,7 @@ async function save() {
   if (!name.value.trim()) e.name = '請輸入姓名'
   if (!normalizePhone(phone.value)) e.phone = '請輸入正確的手機號碼'
   errors.value = e
-  if (e.name || e.phone) return
+  if (e.name || e.phone) return focusFirstInvalid(formEl.value)
 
   sending.value = true
   try {
@@ -50,7 +52,10 @@ async function save() {
   }
   catch (err: unknown) {
     const info = (err as { data?: { data?: { code?: string, errors?: Record<string, string> } } }).data?.data
-    if (info?.code === 'VALIDATION_FAILED' && info.errors) errors.value = info.errors
+    if (info?.code === 'VALIDATION_FAILED' && info.errors) {
+      errors.value = info.errors
+      focusFirstInvalid(formEl.value)
+    }
     else failed.value = true
   }
   finally {
@@ -104,7 +109,7 @@ async function save() {
           </dl>
         </div>
 
-        <form v-else class="grid gap-4" novalidate @submit.prevent="save">
+        <form v-else ref="formEl" class="grid gap-4" novalidate @submit.prevent="save">
           <div class="grid gap-4 sm:grid-cols-2">
             <FormField label="姓名" for="name" hint="之後開的收據會用新名字，已開的不會變。" :error="errors.name">
               <TextInput id="name" v-model="name" autocomplete="name" :invalid="!!errors.name" />
