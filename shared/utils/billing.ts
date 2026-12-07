@@ -16,7 +16,8 @@ type GroupInput = Pick<BookingListItem, 'status' | 'late_payment_checking' | 're
 /** 放哪一區；null 是不列（已付款、已完成、沒付款就取消或失效的） */
 export function billingGroupOf(b: GroupInput): BillingGroup | null {
   if (b.status === 'pending' || b.status === 'payment_confirming') return 'pay'
-  if (b.status === 'expired' && b.late_payment_checking) return 'pay'
+  // 已失效、或自己取消後才在綠界刷卡（12/07 ACID 檢查 F4），付款結果還在向綠界確認
+  if ((b.status === 'expired' || b.status === 'cancelled') && b.late_payment_checking) return 'pay'
   if (b.status === 'refund_pending' || b.status === 'cancelling') return 'refund'
   if (b.status === 'cancelled' && b.refund_done) return 'refund'
   return null
@@ -27,7 +28,7 @@ export type BillingAction =
   | { label: '前往付款', pay: true, urgent: true }
   | { label: string, to: string, urgent: boolean }
 
-type ActionInput = Pick<BookingListItem, 'id' | 'status' | 'can_pay' | 'refund_failure'>
+type ActionInput = Pick<BookingListItem, 'id' | 'status' | 'can_pay' | 'refund_failure' | 'late_payment_checking'>
 
 export function billingAction(b: ActionInput): BillingAction {
   const base = `/my/bookings/${b.id}`
@@ -40,21 +41,23 @@ export function billingAction(b: ActionInput): BillingAction {
     case 'cancelling': return b.refund_failure
       ? { label: '修改退款帳戶', to: `${base}/cancel`, urgent: true }
       : { label: '查看退款進度', to: `${base}/refund`, urgent: false }
-    // 已取消（會列出來的只有退款成功的）：看退款收據
-    case 'cancelled': return { label: '退款收據', to: `${base}/refund-receipt`, urgent: false }
+    // 已取消：退款成功的看退款收據；取消後才刷卡、付款結果還在確認的（F4）看明細
+    case 'cancelled': return b.late_payment_checking
+      ? { label: '查看明細', to: base, urgent: false }
+      : { label: '退款收據', to: `${base}/refund-receipt`, urgent: false }
     // 付款確認中、已失效但付款結果確認中：顧客沒有要做的事，看明細就好
     default: return { label: '查看明細', to: base, urgent: false }
   }
 }
 
 /** 狀態標籤：退完的顯示「退款成功」，比「已取消」清楚錢已經回來了 */
-export function billingChip(b: Pick<BookingListItem, 'status'>): StatusCode {
-  return b.status === 'cancelled' ? 'succeeded' : b.status
+export function billingChip(b: Pick<BookingListItem, 'status' | 'late_payment_checking'>): StatusCode {
+  return b.status === 'cancelled' && !b.late_payment_checking ? 'succeeded' : b.status
 }
 
 /** 排序的大類：0 要顧客動手、1 等系統處理、2 已經退完的紀錄 */
 function rank(b: ActionInput): number {
-  if (b.status === 'cancelled') return 2
+  if (b.status === 'cancelled' && !b.late_payment_checking) return 2
   return billingAction(b).urgent ? 0 : 1
 }
 

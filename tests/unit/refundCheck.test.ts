@@ -104,14 +104,21 @@ function createFakeDb(refundRow: RefundRow, ownerId = MEMBER_ID) {
             return { eq: () => ({ maybeSingle: async () => ({ data: { name: '台北富邦' }, error: null }) }) }
           }
           if (table === 'refunds') {
-            return {
-              in: async (column: string, values: readonly string[]) => ({
-                data: column === 'status' && values.includes(refundRow.status)
-                  ? [{ ...refundRow, booking: { user_id: ownerId } }]
-                  : [],
-                error: null,
-              }),
+            // 排程的查詢（12/07 起在資料庫就篩時間、排序、限筆數）：這裡只看狀態，時間門檻交給排程裡的 shouldConfirm 再確認
+            const result = async () => ({
+              data: refundRow.status === 'processing' || refundRow.status === 'confirming'
+                ? [{ ...refundRow, booking: { user_id: ownerId } }]
+                : [],
+              error: null,
+            })
+            const chain = {
+              or: () => chain,
+              not: () => chain,
+              in: () => chain,
+              order: () => chain,
+              limit: result,
             }
+            return chain
           }
           throw new Error(`unexpected table: ${table}`)
         },
@@ -266,12 +273,12 @@ describe('退款查詢端點與排程邏輯', () => {
       }
 
       await expectCheck(true)
-      expect(calls).toEqual(['rpc:mark_refund_confirming', 'rpc:mark_refund_confirming:done', 'bank:101:confirming'])
-      expect(writes.mock.calls).toEqual([['mark_refund_confirming', { p_refund_id: 101 }]])
+      expect(calls).toEqual(['rpc:mark_refund_confirming', 'rpc:mark_refund_confirming:done', 'bank:101:confirming', 'rpc:touch_refund_check'])
+      expect(writes.mock.calls).toEqual([['mark_refund_confirming', { p_refund_id: 101 }], ['touch_refund_check', { p_refund_id: 101 }]])
       expect(queryTransferMock.mock.calls).toEqual([['101']])
       expect(row.confirming_since).toBe(new Date(NOW).toISOString())
 
-      // 銀行沒回覆後，以資料庫記下的 confirming_since 驗證後續門檻。
+      // 之後以資料庫記下的 confirming_since 驗證後續門檻。
       queryTransferMock.mockClear()
       vi.setSystemTime(NOW + SPEC_CONFIRM_AFTER_MS - 1)
       await expectCheck(false)
@@ -286,7 +293,8 @@ describe('退款查詢端點與排程邏輯', () => {
       vi.setSystemTime(NOW + SPEC_CONFIRM_GIVE_UP_MS)
       await expectCheck(false)
       expect(queryTransferMock).not.toHaveBeenCalled()
-      expect(writes.mock.calls).toEqual([['mark_refund_confirming', { p_refund_id: 101 }]])
+      // 銀行沒回覆時記下查詢時間（touch_refund_check，排程先查最久沒查的），不算改狀態
+      expect(writes.mock.calls.filter(([fn]) => fn !== 'touch_refund_check')).toEqual([['mark_refund_confirming', { p_refund_id: 101 }]])
     }
   })
 

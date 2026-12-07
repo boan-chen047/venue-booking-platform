@@ -20,7 +20,9 @@ async function onLogout() {
 </script>
 
 <template>
-  <div class="grid min-h-screen lg:grid-cols-[240px_1fr]">
+  <div class="grid min-h-screen grid-rows-[auto_1fr] lg:grid-cols-[240px_1fr] lg:grid-rows-none">
+    <!-- 平板以下選單在頂端一排：列高固定「選單自己的高度＋其餘給內容」（12/07 修）。
+         以前沒指定列高，內容很短的頁面（付款記錄、退款記錄）多出來的高度會平分給選單列，深藍色被拉長一大塊 -->
     <!-- 樣式照 Stitch 設計稿 12/06：240px 深藍側欄、螢光綠站標、目前所在頁主色底；名字和「回顧客網站｜登出」放在側欄最下面 -->
     <aside class="flex gap-1.5 overflow-x-auto bg-navy p-2.5 text-navy-foreground lg:sticky lg:top-0 lg:flex lg:h-screen lg:flex-col lg:justify-between lg:overflow-y-auto lg:p-0">
       <div class="contents lg:block lg:p-6">

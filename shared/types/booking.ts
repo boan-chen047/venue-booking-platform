@@ -60,10 +60,11 @@ export interface RefundInfo {
   failure_reason: string | null
   /**
    * 為什麼退款（refunds.reason）：customer_cancel 顧客取消已付款的預約（退款成功前時段還保留給顧客）；
-   * late_payment 晚到的付款、預約沒成立（本來就沒有保留時段）；venue_cancel 場館取消（刪除場地，還沒做）。
+   * late_payment 晚到的付款、預約沒成立（本來就沒有保留時段）；venue_cancel 場館取消（刪除場地，還沒做）；
+   * extra_payment 收了要退的款項（重複付款、金額不符，12/07），跟預約本身無關。
    * 退款失敗時的說明靠它分「時段還保留著」和不提時段（12/07 審查）
    */
-  reason: 'customer_cancel' | 'late_payment' | 'venue_cancel'
+  reason: 'customer_cancel' | 'late_payment' | 'venue_cancel' | 'extra_payment'
   customer_name: string
   created_at: string
 }
@@ -139,6 +140,41 @@ export interface BillingList {
   pay: BookingListItem[]
   /** 待退款、取消中、已取消且退款成功（退完的紀錄，12/07） */
   refund: BookingListItem[]
+  /** 收了要退的款項（重複付款、金額不符經管理者核實，12/07 ACID 檢查 F3）：放在退款區最上面 */
+  extra: ExtraPaymentItem[]
+}
+
+/**
+ * 收了要退的一筆款項（12/07 ACID 檢查 F3、F1）：
+ *   duplicate        同一筆預約付了兩次（開了兩個綠界分頁），第二筆一定要退，原本的預約不受影響
+ *   amount_mismatch  綠界收到的金額跟預約金額不一樣，管理者核實後退回綠界實際收到的金額
+ * 以付款為單位（一筆預約可能同時有原本的退款和這種退款），網址 /my/extra/{payment_id}
+ */
+export interface ExtraPaymentItem {
+  payment_id: number
+  booking_id: number
+  venue: { id: number, name: string, type: string }
+  date: string
+  start_hour: number
+  hours: number
+  reason: 'duplicate' | 'amount_mismatch'
+  /** 要退（或已退）多少錢：綠界實際收到的金額 */
+  amount: number
+  /** 最新一筆退款；還沒填帳戶是 null */
+  refund: { status: RefundStatus, failure_reason: string | null, succeeded_at: string | null } | null
+}
+
+/** GET /api/payments/{id}：一筆收了要退的款項的明細（退款頁用） */
+export interface ExtraPaymentDetail extends ExtraPaymentItem {
+  /** 綠界的付款時間（本站入帳的時間）與付款收據編號；金額不符的沒有開付款收據 */
+  paid_at: string | null
+  receipt_no: string | null
+  /** 最新一筆退款的完整資料（退款帳戶遮罩、退款收據編號） */
+  refund_info: RefundInfo | null
+  /** 現在能不能填（或修改）退款帳戶：還沒退款，或最新一筆失敗、原因是帳號有誤或重轉 3 次都沒成功 */
+  can_apply: boolean
+  /** 伺服器時間（畫面校正時鐘用） */
+  server_time: string
 }
 
 /** POST /api/bookings/{id}/payments：要送去綠界的表單。前端建一個隱藏的表單自動送出 */

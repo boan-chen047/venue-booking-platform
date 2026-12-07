@@ -1,5 +1,5 @@
 // GET /api/admin/reports?period=day&date= 或 ?period=month&month=：營收與使用率（04 API 表 D2）。
-//   已收款    這段期間付款成功的金額（之後有沒有退款都算，退款另外列）
+//   已收款    這段期間付款成功的金額（之後有沒有退款都算，退款另外列；重複付款、金額不符的也是收到的錢，一起算）
 //   已退款    這段期間轉帳成功的退款
 //   退款處理中 這段期間申請、還沒有結果的退款（處理中、確認中）
 //   實收淨額  已收款 − 已退款
@@ -23,7 +23,8 @@ export default defineEventHandler(async (event): Promise<AdminReport> => {
   const db = useDb()
 
   const [paid, refunded, refunding, venues, bookings, closures] = await Promise.all([
-    db.from('payments').select('amount').in('status', ['paid', 'refunded']).gte('paid_at', range.from).lt('paid_at', range.to).limit(10000),
+    // 金額不符經核實的，收到的是 received_amount（12/07 ACID 檢查 F1）
+    db.from('payments').select('amount, received_amount').in('status', ['paid', 'refunded']).gte('paid_at', range.from).lt('paid_at', range.to).limit(10000),
     db.from('refunds').select('amount').eq('status', 'succeeded').gte('succeeded_at', range.from).lt('succeeded_at', range.to).limit(10000),
     db.from('refunds').select('amount').in('status', ['processing', 'confirming']).gte('created_at', range.from).lt('created_at', range.to).limit(10000),
     db.from('venues').select('id, name, open_hour, close_hour').eq('is_active', true).order('sort_order').order('id'),
@@ -48,7 +49,7 @@ export default defineEventHandler(async (event): Promise<AdminReport> => {
     return v ? overlapHours(c.start_hour, c.end_hour, v.open_hour, v.close_hour) : 0
   })
 
-  const received = sum(paid.data)
+  const received = sum((paid.data ?? []).map(p => ({ amount: p.received_amount ?? p.amount })))
   const refundedTotal = sum(refunded.data)
   return {
     period,

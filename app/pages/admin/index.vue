@@ -71,16 +71,14 @@ const LEGEND: [string, string][] = [['已付款', 'bg-success'], ['待付款', '
 
 <template>
   <div>
-    <!-- 標題＋「N 面場地營運中」小標；右邊換日期（樣式照 Stitch 設計稿 12/06） -->
-    <div class="flex flex-wrap items-end justify-between gap-4 pt-8 pb-6">
-      <div>
-        <div class="flex flex-wrap items-center gap-2">
-          <h1 class="font-brand text-[clamp(28px,4vw,40px)] leading-tight font-extrabold tracking-[-0.5px]">預約總覽</h1>
-          <span v-if="data" class="rounded-full bg-volt px-2.5 py-1 text-[13px] font-semibold text-volt-foreground">{{ data.venues.length }} 面場地營運中</span>
-        </div>
-        <p class="mt-1.5 text-muted-foreground">{{ formatSlotDate(date) }} 所有場地的預約排程與營運指標。</p>
-      </div>
+    <!-- 標題＋「N 面場地營運中」小標；換日期放在說明文字下面（12/07 使用者指定，原本在右邊；樣式照 Stitch 設計稿 12/06） -->
+    <div class="pt-8 pb-6">
       <div class="flex flex-wrap items-center gap-2">
+        <h1 class="font-brand text-[clamp(28px,4vw,40px)] leading-tight font-extrabold tracking-[-0.5px]">預約總覽</h1>
+        <span v-if="data" class="rounded-full bg-volt px-2.5 py-1 text-[13px] font-semibold text-volt-foreground">{{ data.venues.length }} 面場地營運中</span>
+      </div>
+      <p class="mt-1.5 text-muted-foreground">{{ formatSlotDate(date) }} 所有場地的預約排程與營運指標。</p>
+      <div class="mt-4 flex flex-wrap items-center gap-2">
         <ActionButton kind="ghost" class="h-11 w-11" aria-label="前一天" @click="go(shift(-1))"><ChevronLeft class="size-5" aria-hidden="true" /></ActionButton>
         <input class="tool-input" type="date" aria-label="日期" :value="date" @change="go(($event.target as HTMLInputElement).value || todayTaipei())">
         <ActionButton kind="ghost" class="h-11 w-11" aria-label="後一天" @click="go(shift(1))"><ChevronRight class="size-5" aria-hidden="true" /></ActionButton>

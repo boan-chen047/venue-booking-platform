@@ -3,8 +3,10 @@
 //   0 超過 16 KB 的直接拒絕、不存
 //   1 存下這筆通知（對帳、除錯用）：檢查碼正確的完整存；不對的只存前 2 KB
 //   2 檢查碼不對 → 可能是假的通知，不處理
-//   3 付款成功 → mark_paid：同一個交易裡改成已付款、產生收據
-//   4 都寫入成功才回綠界「1|OK」；綠界沒收到會隔 5～15 分鐘重送，重送時 mark_paid 看到已付款就直接回成功
+//   3 處理通知（processNotification，跟排程重播同一套）：付款成功 → mark_paid 在同一個交易裡入帳、產生收據；
+//     金額不符、重複付款也在那個交易裡記到付款上（12/07 ACID 檢查 F1、F3）。處理完才在通知上填 processed_at
+//   4 處理完才回綠界「1|OK」；綠界沒收到會隔 5～15 分鐘重送，重送時 mark_paid 看到已付款就直接回成功。
+//     綠界重送有次數上限，所以中途失敗、沒填 processed_at 的通知，每 5 分鐘的付款排程會重播（F9）
 //
 // 0 和 1 是審查報告 H3（11/26）：這個網址不用登入，誰都能打。原本收到什麼都整份存，
 // 有人連打一百多次 4.5 MB（Vercel 的上限）就能塞滿 Supabase 免費方案的 500 MB，整個網站不能寫入。
@@ -54,20 +56,9 @@ export default defineEventHandler(async (event) => {
   // 2 檢查碼不對：不回 1|OK
   if (!valid) return reply(event, '0|CheckMacValue Error')
 
-  const result = parseNotification(body)
-
-  // 綠界後台按「模擬付款」送來的：只是測試通知收不收得到，沒有人真的付錢，不能入帳
-  if (result.simulated) return reply(event, '1|OK')
-
-  // 3 入帳或記為失敗
-  const { outcome } = await settlePayment(result)
-
-  if (outcome === 'amount_mismatch') {
-    // 檢查碼正確但金額跟資料庫不符：記為異常，後台付款記錄會標紅（C1）
-    const { error } = await db.from('payment_notifications').update({ is_valid: false, invalid_reason: 'amount_mismatch' }).eq('id', saved.id)
-    if (error) dbError('webhook.flag', error)
-  }
-  if (!isSettled(outcome)) {
+  // 3 入帳或記為失敗；模擬付款不入帳
+  const outcome = await processNotification(saved.id, body)
+  if (outcome !== 'simulated' && !isSettled(outcome)) {
     console.error(`[ecpay] 通知沒有入帳：${tradeNo} → ${outcome}`)
     return reply(event, `0|${outcome}`)
   }

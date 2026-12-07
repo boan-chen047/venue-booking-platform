@@ -1,12 +1,16 @@
 // 排程要做、而且要問外面的工作（11/28 拆成兩支排程 API，可以分批打開、分批驗證）：
 //   confirmOpenRefunds  退款：處理中卡超過 2 分鐘的先改成確認中，確認中的向銀行查（02 圖 9B）→ /api/cron/confirm-refunds 每分鐘
-//   queryDuePayments    付款：到了查詢時間的訂單向綠界查（02 圖 13）→ /api/cron/query-payments 每 5 分鐘
+//   queryDuePayments    付款：重播沒處理完的綠界通知、到了查詢時間的訂單向綠界查、對帳（02 圖 13）→ /api/cron/query-payments 每 5 分鐘
 // 只動資料庫的工作（逾時釋放、每月 1 日次數歸零）不在這裡，直接由資料庫的排程執行，Vercel 當掉也照常跑。
 //
 // 一筆出錯只記下來、繼續處理下一筆，不讓一筆卡住後面的人。
-// 兩次排程剛好重疊時也不會重複處理：退款由資料庫函式擋（已經有結果就 INVALID_STATE），
-// 付款的查詢次數只在「還是原本的次數」時才加 1，入帳的 mark_paid 本身就能重複呼叫。
-import type { EcpayConfig, EcpayResult } from './ecpay'
+// 兩次排程剛好重疊時也不會重複處理（12/07 ACID 檢查 F16）：
+//   付款：問綠界之前先「領取」這筆（lease_until，2 分鐘），領不到就跳過，同一筆不會被兩輪同時問；
+//         寫回結果時資料庫只在「查詢次數還是原本的」時才加 1，晚回來的舊結果不會蓋掉新的；入帳的 mark_paid 本身就能重複呼叫
+//   退款：由資料庫函式擋（已經有結果就 INVALID_STATE），模擬銀行的序號「先寫先贏」
+// 每輪最多處理 BATCH 筆，先處理沒查過、最久沒查的（F15：以前不排序、在程式裡才篩，資料多了後面的永遠輪不到）。
+import type { EcpayConfig, EcpayParams, EcpayResult, TradeQueryStatus } from './ecpay'
+import { CONFIRM_AFTER_MS, CONFIRM_GIVE_UP_MS, PROCESSING_STALE_MS } from './refunds'
 import { EXPIRED_QUERY_MINUTES } from '#shared/utils/latePayment'
 
 // 預約已失效、付款還沒結果（有沒有被導回都一樣）：從付款建立的時間起第 20、40 分鐘查詢（功能清單第 19 題；
@@ -15,9 +19,25 @@ import { EXPIRED_QUERY_MINUTES } from '#shared/utils/latePayment'
 /**
  * 付款確認中：從被導回的時間起，第幾分鐘向綠界查詢（綠界官方建議信用卡付款 10 分鐘後才查，查太頻繁會被擋 30 分鐘）。
  * 長度要跟 shared/utils/latePayment.ts 的 CONFIRMING_QUERY_LIMIT 一樣（後台用它判斷「付款確認逾時」）。
- * 資料庫的 finish_confirming_query、mark_payment_failed（migration 015）也寫死 3，改這裡要一起改
+ * 資料庫的 has_waiting_payment、settle_confirming_booking、finish_confirming_query（migration 021）也寫死 3，改這裡要一起改
  */
 export const CONFIRMING_QUERY_MINUTES = [10, 20, 40]
+
+/**
+ * 一般查詢結束後的對帳：從付款建立的時間起，第幾分鐘再向綠界查一次（2 小時、24 小時，12/07 ACID 檢查 F9）。
+ * 一般查詢最晚在導回後 40 分鐘結束；之後綠界才確認成功、通知又全部沒到的，靠這兩次找回來。
+ * 長度要跟資料庫 finish_reconcile 的 2 一樣（最後一次還不知道結果才標「需人工對帳」）
+ */
+export const RECONCILE_MINUTES = [120, 1440]
+
+/** 每輪最多處理幾筆（F15） */
+const BATCH = 200
+/** 付款查詢的領取時間（F16）：比綠界查詢的逾時 15 秒長很多，比排程間隔 5 分鐘短 */
+const LEASE_MS = 2 * 60e3
+/** 綠界通知收到多久還沒標已處理，就當成中途失敗、要重播（F9）。太短會跟正在處理的 webhook 撞在一起 */
+const REPLAY_AFTER_MS = 2 * 60e3
+/** 重播只看最近多久的通知：太舊的（例如找不到訂單的假通知）不要一直重播 */
+const REPLAY_WITHIN_MS = 24 * 3600e3
 
 export interface CronScope {
   /** 只處理這幾筆預約。只有開發模式的 BDD 會用：測試自己決定什麼時候跑排程 */
@@ -38,11 +58,13 @@ export interface PaymentToQuery {
   created_at: string
   returned_at: string | null
   query_count: number
+  reconcile_count?: number
   /**
    * confirming：付款確認中、這筆是期限內導回的（從導回時間起算）；
-   * expired：預約已失效、付款還沒結果（有沒有被導回都是這種），或預約因別筆付款在確認中、這筆期限過了才導回（從付款建立時間起算）
+   * expired：預約已失效、已取消、或已由別筆付款成立，這筆付款還沒結果（從付款建立時間起算，查 2 次）；
+   * reconcile：一般查詢結束、還是待付款或付款失敗的，建立後 2 小時、24 小時各對帳一次
    */
-  kind: 'confirming' | 'expired'
+  kind: 'confirming' | 'expired' | 'reconcile'
 }
 
 /**
@@ -67,6 +89,10 @@ function toMicros(s: string): bigint {
 
 /** 這筆付款現在該不該查：已查的次數還沒到最後一次，而且到了下一次的查詢時間 */
 export function isQueryDue(p: PaymentToQuery, now: number = Date.now()): boolean {
+  if (p.kind === 'reconcile') {
+    const next = RECONCILE_MINUTES[p.reconcile_count ?? 0]
+    return next !== undefined && now - Date.parse(p.created_at) >= next * 60e3
+  }
   const minutes = p.kind === 'confirming' ? CONFIRMING_QUERY_MINUTES : EXPIRED_QUERY_MINUTES
   const from = Date.parse(p.kind === 'confirming' ? p.returned_at! : p.created_at)
   const next = minutes[p.query_count]
@@ -74,22 +100,22 @@ export function isQueryDue(p: PaymentToQuery, now: number = Date.now()): boolean
 }
 
 /** 要跳過的帳號：skipTestAccounts 時是所有測試帳號，不然是空的 */
-async function skippedUsers(scope: CronScope): Promise<Set<number>> {
-  if (!scope.skipTestAccounts) return new Set()
+async function skippedUsers(scope: CronScope): Promise<number[]> {
+  if (!scope.skipTestAccounts) return []
   const { data, error } = await useDb().from('users').select('id').like('line_user_id', 'test-%')
   if (error) dbError('cron.test-users', error)
-  return new Set(data.map(u => u.id))
+  return data.map(u => u.id)
 }
 
 /** 向綠界查詢。開發模式下 BDD 指定了結果就用指定的（server/utils/testDoubles.ts），不然照常問綠界 */
-async function queryEcpay(config: EcpayConfig, p: PaymentToQuery): Promise<{ status: 'paid' | 'unpaid' | 'failed', result: EcpayResult } | null> {
+async function queryEcpay(config: EcpayConfig, p: PaymentToQuery): Promise<{ status: TradeQueryStatus, result: EcpayResult } | null> {
   const fake = testDoubles()?.ecpayQuery.get(p.merchant_trade_no)
   if (fake === 'no_response') return null
   if (fake) {
     return {
       status: fake,
       result: {
-        tradeNo: p.merchant_trade_no, paid: fake === 'paid', amount: p.amount,
+        tradeNo: p.merchant_trade_no, paid: fake === 'paid', awaiting: false, amount: p.amount,
         ecpayTradeNo: `TEST${p.id}`, paymentType: 'Credit_CreditCard', simulated: false, paidAt: null,
       },
     }
@@ -99,17 +125,26 @@ async function queryEcpay(config: EcpayConfig, p: PaymentToQuery): Promise<{ sta
 
 export interface RefundJobResult { checked: number, errors: number }
 
-/** 查所有還沒有結果、該查了的退款 */
+/**
+ * 查所有還沒有結果、該查了的退款。在資料庫就篩好（F15，兩人第 1、2 輪）：
+ *   處理中、建立滿 2 分鐘（轉帳途中後端中斷了）；確認中、改成確認中滿 5 秒、未滿 30 分鐘
+ * 測試帳號也在資料庫就排除，先查沒查過、最久沒查的，一次最多 BATCH 筆。
+ * 時間門檻最後再用 shouldConfirm 確認一次（跟顧客的退款結果頁同一份規則）
+ */
 export async function confirmOpenRefunds(scope: CronScope = {}): Promise<RefundJobResult> {
+  const now = Date.now()
+  const iso = (ms: number) => new Date(now - ms).toISOString()
+  const skip = await skippedUsers(scope)
   let q = useDb().from('refunds').select('id, status, amount, created_at, confirming_since, booking_id, booking:bookings!inner(user_id)')
-    .in('status', ['processing', 'confirming'])
+    .or(`and(status.eq.processing,created_at.lte.${iso(PROCESSING_STALE_MS)}),and(status.eq.confirming,confirming_since.lte.${iso(CONFIRM_AFTER_MS)},confirming_since.gt.${iso(CONFIRM_GIVE_UP_MS)})`)
+  if (skip.length) q = q.not('booking.user_id', 'in', `(${skip.join(',')})`)
   if (scope.bookingIds) q = q.in('booking_id', scope.bookingIds)
-  const [{ data, error }, skip] = await Promise.all([q, skippedUsers(scope)])
+  const { data, error } = await q.order('last_checked_at', { ascending: true, nullsFirst: true }).order('id').limit(BATCH)
   if (error) dbError('cron.refunds', error)
 
   const result: RefundJobResult = { checked: 0, errors: 0 }
-  for (const { booking, ...f } of data) {
-    if (skip.has(booking.user_id) || !shouldConfirm(f)) continue
+  for (const { booking: _, ...f } of data) {
+    if (!shouldConfirm(f)) continue
     try {
       await confirmRefund(f)
       result.checked++
@@ -122,88 +157,87 @@ export async function confirmOpenRefunds(scope: CronScope = {}): Promise<RefundJ
   return result
 }
 
-export interface PaymentJobResult { checked: number, paid: number, unpaid: number, noResponse: number, expired: number, errors: number }
+export interface PaymentJobResult {
+  checked: number
+  paid: number
+  unpaid: number
+  noResponse: number
+  expired: number
+  /** 重播了幾則中途失敗的綠界通知（F9） */
+  replayed: number
+  errors: number
+}
 
-/** 查所有到了查詢時間的付款 */
+/**
+ * 每 5 分鐘的付款排程：
+ *   1 重播收到超過 2 分鐘、還沒標已處理的綠界通知（F9）
+ *   2 到了查詢時間的付款向綠界查：付款確認中（期限內導回的）、預約已失效／已取消／已由別筆成立的待付款（F4）、
+ *     一般查詢結束後的對帳（F9）
+ */
 export async function queryDuePayments(scope: CronScope = {}): Promise<PaymentJobResult> {
-  const db = useDb()
-  const COLS = 'id, merchant_trade_no, booking_id, amount, created_at, returned_at, query_count, booking:bookings!inner(status, user_id, expires_at)'
-  // 付款確認中：被導回過、還沒查滿 3 次。期限內導回的才照付款確認中查（下面 isInTimeReturn 分流）
-  let confirming = db.from('payments').select(COLS).eq('status', 'pending').not('returned_at', 'is', null)
-    .lt('query_count', CONFIRMING_QUERY_MINUTES.length).eq('booking.status', 'payment_confirming')
-  // 預約已失效、付款還沒結果、還沒查滿 2 次。有沒有被導回都查（11/29）：預約先失效、顧客才付完被導回、
-  // 通知又沒到的，以前兩條都撈不到，錢扣了沒人處理。付款確認中查滿 3 次才失效的，次數已經是 3，這裡撈不到
-  let expired = db.from('payments').select(COLS).eq('status', 'pending')
-    .lt('query_count', EXPIRED_QUERY_MINUTES.length).eq('booking.status', 'expired')
-  if (scope.bookingIds) {
-    confirming = confirming.in('booking_id', scope.bookingIds)
-    expired = expired.in('booking_id', scope.bookingIds)
-  }
-  const [a, b, skip] = await Promise.all([confirming, expired, skippedUsers(scope)])
-  if (a.error) dbError('cron.payments.confirming', a.error)
-  if (b.error) dbError('cron.payments.expired', b.error)
+  const result: PaymentJobResult = { checked: 0, paid: 0, unpaid: 0, noResponse: 0, expired: 0, replayed: 0, errors: 0 }
+  const skip = await skippedUsers(scope)
+  await replayNotifications(scope, result)
 
-  const keep = (p: (typeof a.data)[number]) => !skip.has(p.booking.user_id)
-  const strip = ({ booking: _, ...p }: (typeof a.data)[number]) => p
-  // 預約在付款確認中，但這筆是另開分頁、期限過了才導回的：不能延長保留，照「預約已失效」的時程查
-  // （付款建立後第 20、40 分鐘、最多 2 次），不用掉付款確認中的 3 次；不然等預約失效時次數已經用完，
-  // 錢扣了、通知又沒到就沒人再查（migration 015 的 finish_confirming_query 也只收期限內導回的）
-  const result: PaymentJobResult = { checked: 0, paid: 0, unpaid: 0, noResponse: 0, expired: 0, errors: 0 }
-  const inTime: typeof a.data = []
-  const lateOnConfirming: typeof a.data = []
-  for (const p of a.data.filter(keep)) {
-    try {
-      if (isInTimeReturn(p.returned_at!, p.booking.expires_at)) inTime.push(p)
-      else if (p.query_count < EXPIRED_QUERY_MINUTES.length) lateOnConfirming.push(p)
-    }
-    catch (e) {
-      // 時間格式異常只跳過這一筆，不中斷整輪
-      result.errors++
-      console.error('[cron] payment', p.id, e)
-    }
-  }
-  // 兩個查詢同時送出，中間預約剛好從付款確認中變成已失效時，同一筆會兩邊都撈到：只留一次，同一輪不重複問綠界。
-  // 已失效的放前面：預約已經失效，照已失效的查，不用再呼叫一次沒作用的 finish_confirming_query
-  const seen = new Set<number>()
-  const due = [
-    ...b.data.filter(keep).map(p => ({ ...strip(p), kind: 'expired' as const })),
-    ...inTime.map(p => ({ ...strip(p), kind: 'confirming' as const })),
-    ...lateOnConfirming.map(p => ({ ...strip(p), kind: 'expired' as const })),
-  ].filter(p => !seen.has(p.id) && (seen.add(p.id), true)).filter(p => isQueryDue(p))
-
+  const due = await duePayments(scope, skip)
   if (!due.length) return result
   const config = ecpayConfig()
+  const db = useDb()
 
   for (const p of due) {
     try {
+      // 先領取（F16）：領不到代表另一輪正在問綠界這筆，跳過
+      const nowIso = new Date().toISOString()
+      const { data: claimed, error: claimError } = await db.from('payments')
+        .update({ lease_until: new Date(Date.now() + LEASE_MS).toISOString() })
+        .eq('id', p.id).in('status', ['pending', 'failed']).is('anomaly', null)
+        .or(`lease_until.is.null,lease_until.lt.${nowIso}`)
+        .select('id')
+      if (claimError) dbError('cron.payments.claim', claimError)
+      if (!claimed.length) continue
+
       const q = await queryEcpay(config, p)
       result.checked++
-      // 綠界沒回應（或回應的檢查碼不對）：這次不算查過，下一輪再查（02 圖 13）
+      // 綠界沒回應（或回應不可信）：這次不算查過，領取 2 分鐘後自己過期，下一輪再查（02 圖 13）
       if (!q) {
         result.noResponse++
         continue
       }
-      // 已付款：照付款成功處理。預約已失效的，mark_paid 會照「期限過了才付款」的規則判斷（02 圖 7）
+      // 已付款：照付款成功處理（預約已失效、已取消的照晚到付款的規則；已由別筆成立的記成重複付款）
       if (q.status === 'paid') {
-        await settlePayment(q.result)
-        result.paid++
+        const { outcome } = await settlePayment(q.result)
+        if (outcome === 'retry_later') result.errors++
+        else result.paid++
         continue
       }
-      // 還沒付款（綠界說付款失敗也一樣當成沒付）：記下查過幾次。只在次數還是原本的時候才加，兩次排程重疊也只加一次
+      // 不認得的狀態代碼：連續 3 次才算一次查詢（F2）；對帳時直接算，最後一次還不知道就標需人工對帳
+      let unresolved = false
+      if (q.status === 'unknown') {
+        unresolved = true
+        if (p.kind !== 'reconcile') {
+          const { data: count, error } = await db.rpc('note_unknown_query', { p_payment_id: p.id })
+          if (error) dbError('note_unknown_query', error)
+          if (!count) continue
+        }
+      }
       result.unpaid++
       if (p.kind === 'confirming') {
-        // 付款確認中：加次數和「最後一次也沒付就改成已失效」在同一個資料庫交易（migration 015，11/30）。
-        // 以前分兩次寫，中間出錯時次數已經是 3、排程再也挑不到，預約一直卡在付款確認中。
-        // 失效時不算未付款次數，後台付款記錄標紅（migration 010）；同一筆預約還有別筆付款在等確認就先不失效
+        // 付款確認中：加次數和「最後一次也沒付就改成已失效」在同一個資料庫交易（migration 015、021）
         const { data, error } = await db.rpc('finish_confirming_query', { p_payment_id: p.id, p_query_count: p.query_count })
         if (error) dbError('finish_confirming_query', error)
         if ((data as { expired?: boolean } | null)?.expired) result.expired++
       }
+      else if (p.kind === 'expired') {
+        const { error } = await db.rpc('count_payment_query', { p_payment_id: p.id, p_query_count: p.query_count })
+        if (error) dbError('count_payment_query', error)
+      }
       else {
-        // 預約已失效（或期限過了才導回）的查完就不用再動：預約的狀態交給別筆付款或逾時處理
-        const { error } = await db.from('payments').update({ query_count: p.query_count + 1 })
-          .eq('id', p.id).eq('query_count', p.query_count).eq('status', 'pending')
-        if (error) dbError('cron.payments.count', error)
+        // 對帳：被導回過（綠界說付款成功）卻查不到、或一直回不認得的代碼，最後一次標「需人工對帳」；
+        // 綠界明確說還沒付、也沒被導回過的（進了綠界就關掉），安靜結束
+        const { error } = await db.rpc('finish_reconcile', {
+          p_payment_id: p.id, p_reconcile_count: p.reconcile_count ?? 0, p_unresolved: unresolved || p.returned_at !== null,
+        })
+        if (error) dbError('finish_reconcile', error)
       }
     }
     catch (e) {
@@ -212,4 +246,93 @@ export async function queryDuePayments(scope: CronScope = {}): Promise<PaymentJo
     }
   }
   return result
+}
+
+/** 1 重播中途失敗的綠界通知：跟 webhook 同一套處理（processNotification），入帳本身可以重複呼叫 */
+async function replayNotifications(scope: CronScope, result: PaymentJobResult): Promise<void> {
+  // BDD 指定預約時只處理那幾筆的通知（用訂單編號對回去）
+  let tradeNos: string[] | null = null
+  if (scope.bookingIds) {
+    const { data, error } = await useDb().from('payments').select('merchant_trade_no').in('booking_id', scope.bookingIds)
+    if (error) dbError('cron.replay.scope', error)
+    tradeNos = data.map(p => p.merchant_trade_no)
+    if (!tradeNos.length) return
+  }
+  const now = Date.now()
+  let q = useDb().from('payment_notifications').select('id, payload')
+    .eq('is_valid', true).is('processed_at', null)
+    .lte('received_at', new Date(now - REPLAY_AFTER_MS).toISOString())
+    .gt('received_at', new Date(now - REPLAY_WITHIN_MS).toISOString())
+  if (tradeNos) q = q.in('merchant_trade_no', tradeNos)
+  const { data, error } = await q.order('id').limit(BATCH)
+  if (error) dbError('cron.replay', error)
+  for (const n of data) {
+    try {
+      await processNotification(n.id, n.payload as EcpayParams)
+      result.replayed++
+    }
+    catch (e) {
+      result.errors++
+      console.error('[cron] replay', n.id, e)
+    }
+  }
+}
+
+/** 2 該查的付款：三種一起撈、在程式裡分類，最後用 isQueryDue 看到了查詢時間沒有 */
+async function duePayments(scope: CronScope, skip: number[]): Promise<PaymentToQuery[]> {
+  const db = useDb()
+  const COLS = 'id, merchant_trade_no, booking_id, amount, created_at, returned_at, query_count, reconcile_count, booking:bookings!inner(status, user_id, expires_at)'
+  const now = Date.now()
+  // 付款確認中：被導回過、還沒查滿 3 次。期限內導回的才照付款確認中查（下面 isInTimeReturn 分流）
+  const base = () => db.from('payments').select(COLS)
+  type Query = ReturnType<typeof base>
+  // filter('not.is')：跟 .not() 一樣，但不會把型別收窄，三個查詢才能共用下面的 narrow
+  let confirming: Query = base().eq('status', 'pending').is('anomaly', null).filter('returned_at', 'not.is', null)
+    .lt('query_count', CONFIRMING_QUERY_MINUTES.length).eq('booking.status', 'payment_confirming')
+  // 預約已失效、已取消（F4：取消待付款後才付款、通知沒到）、已由別筆付款成立（F3：兩個分頁都刷了卡、第二筆通知沒到）：
+  // 付款還沒結果、還沒查滿 2 次，從付款建立起第 20、40 分鐘查
+  let followUp: Query = base().eq('status', 'pending').is('anomaly', null)
+    .lt('query_count', EXPIRED_QUERY_MINUTES.length)
+    .in('booking.status', ['expired', 'cancelled', 'paid', 'cancelling', 'refund_pending'])
+  // 對帳：還是待付款或付款失敗、建立 2 小時以上、48 小時以內、還沒對帳滿 2 次
+  let reconcile: Query = base().in('status', ['pending', 'failed']).is('anomaly', null)
+    .lt('reconcile_count', RECONCILE_MINUTES.length)
+    .lte('created_at', new Date(now - RECONCILE_MINUTES[0]! * 60e3).toISOString())
+    .gt('created_at', new Date(now - 48 * 3600e3).toISOString())
+  const narrow = (q: Query): Query => {
+    let r = q
+    if (skip.length) r = r.not('booking.user_id', 'in', `(${skip.join(',')})`)
+    if (scope.bookingIds) r = r.in('booking_id', scope.bookingIds)
+    return r.order('last_queried_at', { ascending: true, nullsFirst: true }).order('id').limit(BATCH)
+  }
+  confirming = narrow(confirming)
+  followUp = narrow(followUp)
+  reconcile = narrow(reconcile)
+  const [a, b, c] = await Promise.all([confirming, followUp, reconcile])
+  if (a.error) dbError('cron.payments.confirming', a.error)
+  if (b.error) dbError('cron.payments.follow-up', b.error)
+  if (c.error) dbError('cron.payments.reconcile', c.error)
+
+  const strip = ({ booking: _, ...p }: (typeof a.data)[number]) => p
+  // 預約在付款確認中，但這筆是另開分頁、期限過了才導回的：不能延長保留，照「預約已失效」的時程查（015）
+  const inTime: typeof a.data = []
+  const lateOnConfirming: typeof a.data = []
+  for (const p of a.data) {
+    try {
+      if (isInTimeReturn(p.returned_at!, p.booking.expires_at)) inTime.push(p)
+      else if (p.query_count < EXPIRED_QUERY_MINUTES.length) lateOnConfirming.push(p)
+    }
+    catch (e) {
+      console.error('[cron] payment', p.id, e) // 時間格式異常只跳過這一筆
+    }
+  }
+  // 同一筆可能被兩個查詢撈到（中間狀態剛好改變）：只留一次，同一輪不重複問綠界。
+  // 一般查詢優先：還沒查完的不用對帳
+  const seen = new Set<number>()
+  return [
+    ...b.data.map(p => ({ ...strip(p), kind: 'expired' as const })),
+    ...inTime.map(p => ({ ...strip(p), kind: 'confirming' as const })),
+    ...lateOnConfirming.map(p => ({ ...strip(p), kind: 'expired' as const })),
+    ...c.data.map(p => ({ ...strip(p), kind: 'reconcile' as const })),
+  ].filter(p => !seen.has(p.id) && (seen.add(p.id), true)).filter(p => isQueryDue(p))
 }

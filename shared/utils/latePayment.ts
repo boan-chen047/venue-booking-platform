@@ -19,13 +19,19 @@ export interface PaymentCheckFields {
 }
 
 /**
- * 這筆付款是不是「預約已失效後才被導回、還在向綠界確認」。
+ * 這筆付款是不是「預約已失效（或已取消）後才被導回、還在向綠界確認」。
  * bookingStatus 要傳資料庫裡的原始狀態：待付款但期限剛過、排程還沒處理的（原始狀態還是 pending）不算，
  * 那種還沒失效，也不會被這條排程查到。
  */
 export function isLateReturnChecking(bookingStatus: string, p: PaymentCheckFields): boolean {
-  return bookingStatus === 'expired' && p.status === 'pending' && p.returned_at !== null && p.query_count < EXPIRED_QUERY_MINUTES.length
+  return ENDED.has(bookingStatus) && p.status === 'pending' && p.returned_at !== null && p.query_count < EXPIRED_QUERY_MINUTES.length
 }
+
+/**
+ * 預約已經結束、但付款可能還在路上的狀態：已失效，和已取消（12/07 ACID 檢查 F4：顧客在綠界頁面還沒刷卡時，
+ * 從另一個分頁取消了待付款，之後才刷卡被導回。以前排程不查已取消的，畫面上也看不到「付款結果確認中」）
+ */
+const ENDED = new Set(['expired', 'cancelled'])
 
 /**
  * 這筆預約有沒有「還在確認」的付款（顧客按過兩次前往付款，就有兩筆付款）。
@@ -43,7 +49,7 @@ export function hasLateReturnChecking(bookingStatus: string, payments: PaymentCh
  * 其他情況回 null，照付款本身的狀態顯示。
  */
 export function lateReturnAdminStatus(bookingStatus: string, p: PaymentCheckFields): 'late_checking' | 'late_unconfirmed' | 'confirm_timeout' | null {
-  if (bookingStatus !== 'expired' || p.status !== 'pending' || p.returned_at === null) return null
+  if (!ENDED.has(bookingStatus) || p.status !== 'pending' || p.returned_at === null) return null
   if (p.query_count >= CONFIRMING_QUERY_LIMIT) return 'confirm_timeout'
   if (p.query_count >= EXPIRED_QUERY_MINUTES.length) return 'late_unconfirmed'
   return 'late_checking'

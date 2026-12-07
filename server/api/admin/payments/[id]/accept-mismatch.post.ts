@@ -1,0 +1,15 @@
+// POST /api/admin/payments/{id}/accept-mismatch：管理者核實一筆「金額不符」的付款（12/07 ACID 檢查 F1）。
+// 金額不符代表綠界實際收到的金額跟預約金額不一樣，不能自動退（不知道哪個數字才對，兩人第 2 輪）；
+// 管理者到綠界後台核對實收金額後按這個，這筆就改成「已收款、要退」，顧客在付／退款填帳戶，退回綠界實際收到的金額。
+// 改狀態和操作紀錄在 admin_accept_mismatch 同一個交易（migration 021）。
+
+export default defineEventHandler(async (event): Promise<{ ok: true }> => {
+  const admin = await requireAdmin(event)
+  const id = idParam(event)
+  const { error } = await useDb().rpc('admin_accept_mismatch', { p_admin_id: admin.id, p_payment_id: id })
+  if (error) {
+    if (['FORBIDDEN', 'NOT_FOUND', 'INVALID_STATE'].includes(error.message)) adminFail(error.message)
+    dbError('admin_accept_mismatch', error)
+  }
+  return { ok: true }
+})

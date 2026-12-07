@@ -129,7 +129,15 @@ export interface EcpayResult {
    * 晚到的付款變成待退款時，用它判斷顧客是不是在期限內就付清了（migration 015，11/30 決定）
    */
   paidAt: string | null
+  /**
+   * 綠界說「付款結果待確認」（通知的 RtnCode 10300066，12/07 ACID 檢查 F2）：還不知道有沒有扣款，
+   * 不能當成失敗（以前會把付款改成失敗、從排程消失），付款維持待付款、繼續查
+   */
+  awaiting: boolean
 }
+
+/** 綠界通知的 RtnCode：付款結果待確認（F2） */
+export const RTN_AWAITING = '10300066'
 
 /**
  * 綠界的時間 yyyy/MM/dd HH:mm:ss（台北時間）轉成 ISO；格式不對、或日期不存在（2/30、25:00）回 null。
@@ -149,6 +157,7 @@ export function parseNotification(params: EcpayParams): EcpayResult {
   return {
     tradeNo: params.MerchantTradeNo ?? '',
     paid: params.RtnCode === '1',
+    awaiting: params.RtnCode === RTN_AWAITING,
     amount: Number(params.TradeAmt),
     ecpayTradeNo: params.TradeNo || null,
     paymentType: params.PaymentType || null,
@@ -157,11 +166,31 @@ export function parseNotification(params: EcpayParams): EcpayResult {
   }
 }
 
+/** 查詢訂單的結果：paid 已付款、unpaid 還沒付款、unknown 不認得的狀態代碼（F2：不當成失敗） */
+export type TradeQueryStatus = 'paid' | 'unpaid' | 'unknown'
+
+/** 查詢最多等多久：綠界回應掛住時，不能卡住整輪排程、也不能超過排程領取的 2 分鐘（12/07 ACID 檢查 F16） */
+const QUERY_TIMEOUT_MS = 15_000
+
+/**
+ * 查詢訂單的 TradeStatus 換成我們的三種結果（12/07 ACID 檢查 F2，兩人第 2 輪）：
+ *   1         已付款
+ *   0         還沒付款
+ *   10200095  訂單還沒成立（顧客還沒在綠界完成付款）：也是還沒付。顧客可能還在綠界頁面上，不是確定失敗
+ *   其他       不認得：不確定有沒有扣款，當成「這次沒問到」，連續 3 次才算一次查詢（資料庫 note_unknown_query）
+ * 以前除了 1、0 一律當失敗，會把還不確定的付款排除在之後的查詢外
+ */
+export function tradeQueryStatus(tradeStatus: string | undefined): TradeQueryStatus {
+  if (tradeStatus === '1') return 'paid'
+  if (tradeStatus === '0' || tradeStatus === '10200095') return 'unpaid'
+  return 'unknown'
+}
+
 /**
  * 主動向綠界查一筆訂單的付款狀態（循序圖 3）。
- * @returns 'paid' 已付款、'unpaid' 還沒付（或銀行還沒回覆）、'failed' 付款失敗；查不到或回應不可信回 null
+ * 回應要是同一個特店、同一筆訂單才採用（F2，Codex 第 2 輪）；查不到、逾時或回應不可信回 null。
  */
-export async function queryTrade(config: EcpayConfig, tradeNo: string): Promise<{ status: 'paid' | 'unpaid' | 'failed', result: EcpayResult } | null> {
+export async function queryTrade(config: EcpayConfig, tradeNo: string): Promise<{ status: TradeQueryStatus, result: EcpayResult } | null> {
   const fields: EcpayParams = {
     MerchantID: config.merchantId,
     MerchantTradeNo: tradeNo,
@@ -176,6 +205,7 @@ export async function queryTrade(config: EcpayConfig, tradeNo: string): Promise<
       headers: { 'content-type': 'application/x-www-form-urlencoded' },
       body: new URLSearchParams(fields).toString(),
       responseType: 'text',
+      timeout: QUERY_TIMEOUT_MS,
     })
   }
   catch (e) {
@@ -189,13 +219,18 @@ export async function queryTrade(config: EcpayConfig, tradeNo: string): Promise<
     console.error('[ecpay] 查詢訂單的回應檢查碼不對，不採用')
     return null
   }
-  // TradeStatus：1 已付款、0 還沒付款，其他是失敗的代碼
-  const status = params.TradeStatus === '1' ? 'paid' : params.TradeStatus === '0' ? 'unpaid' : 'failed'
+  if (params.MerchantID !== config.merchantId || params.MerchantTradeNo !== tradeNo) {
+    console.error(`[ecpay] 查詢訂單的回應不是這一筆（${params.MerchantID}/${params.MerchantTradeNo}），不採用`)
+    return null
+  }
+  const status = tradeQueryStatus(params.TradeStatus)
+  if (status === 'unknown') console.error(`[ecpay] 查詢訂單 ${tradeNo} 回了不認得的狀態 ${params.TradeStatus}`)
   return {
     status,
     result: {
-      tradeNo: params.MerchantTradeNo ?? tradeNo,
+      tradeNo,
       paid: status === 'paid',
+      awaiting: false,
       amount: Number(params.TradeAmt),
       ecpayTradeNo: params.TradeNo || null,
       paymentType: params.PaymentType || null,

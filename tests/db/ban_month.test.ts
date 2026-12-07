@@ -55,10 +55,11 @@ describe.skipIf(!connectionString)('未付款禁約照台灣時間加一個月�
       `, [userId])
       await db.query(`update public.bookings set created_at = now() - interval '20 minutes', expires_at = now() - interval '5 minutes' where id = $1`, [b!.id])
       await db.query('select public.expire_booking($1)', [b!.id])
-      // 同一個交易裡 now() 不變，可以直接比對
+      // 021 起用拿到鎖之後的實際時間（clock_timestamp）算，會落在交易開始（now()）和現在之間
       const { rows: [r] } = await db.query<{ unpaid_count: number, ban_reason: string, same: boolean }>(`
         select unpaid_count, ban_reason,
-               banned_until = ((now() at time zone 'Asia/Taipei') + interval '1 month') at time zone 'Asia/Taipei' as same
+               banned_until between (((now() at time zone 'Asia/Taipei') + interval '1 month') at time zone 'Asia/Taipei')
+                                and (((clock_timestamp() at time zone 'Asia/Taipei') + interval '1 month') at time zone 'Asia/Taipei') as same
           from public.users where id = $1
       `, [userId])
       expect(r).toEqual({ unpaid_count: 3, ban_reason: 'unpaid', same: true })
@@ -71,9 +72,10 @@ describe.skipIf(!connectionString)('未付款禁約照台灣時間加一個月�
     }
   })
 
-  it('現行的 expire_booking 照台灣時間加一個月，沒有改回 now() + interval', async () => {
+  it('現行的 expire_booking 照台灣時間加一個月，沒有改回「現在 + interval」', async () => {
     const { rows: [f] } = await db.query<{ src: string }>(`select prosrc as src from pg_proc where proname = 'expire_booking'`)
-    expect(f!.src).toContain(`(now() at time zone 'Asia/Taipei') + interval '1 month'`)
-    expect(f!.src).not.toContain(`now() + interval '1 month'`)
+    // 021 起「現在」是 v_now（拿到鎖之後的實際時間）
+    expect(f!.src).toContain(`(v_now at time zone 'Asia/Taipei') + interval '1 month'`)
+    expect(f!.src).not.toMatch(/(now\(\)|v_now) \+ interval '1 month'/)
   })
 })

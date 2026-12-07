@@ -5,7 +5,7 @@
 //         退完的也留著當紀錄（看退款收據）。每筆都寫退多少錢
 // 哪些預約要列、每筆的按鈕在 shared/utils/billing.ts。按鈕連到原本的取消與退款頁、預約明細，這一頁不另外做表單。
 // 目前看哪一區放在網址（?tab=refund），重新整理、上一頁都還在。
-import type { BillingList, BookingListItem } from '#shared/types/booking'
+import type { BillingList, BookingListItem, ExtraPaymentItem } from '#shared/types/booking'
 import { billingAction, billingChip, type BillingGroup } from '#shared/utils/billing'
 import { formatHour } from '#shared/utils/slot'
 import { useDocumentVisibility } from '@vueuse/core'
@@ -26,9 +26,12 @@ const refresh = () => refetch({ dedupe: 'defer' })
 // 網址沒指定哪一區：付款區有東西就看付款，沒有而退款區有，就直接看退款，不用再點一次
 const tab = computed<BillingGroup>(() => {
   if (route.query.tab === 'refund' || route.query.tab === 'pay') return route.query.tab
-  return !data.value?.pay.length && data.value?.refund.length ? 'refund' : 'pay'
+  return !data.value?.pay.length && (data.value?.refund.length || data.value?.extra.length) ? 'refund' : 'pay'
 })
 const items = computed(() => data.value?.[tab.value] ?? [])
+const extras = computed(() => data.value?.extra ?? [])
+/** 分頁標籤上的數字：退款區連同收了要退的款項一起算 */
+const countOf = (t: BillingGroup) => (data.value?.[t].length ?? 0) + (t === 'refund' ? extras.value.length : 0)
 // 切換分區時順便重新讀一次，看到的是最新狀態
 function switchTab(t: BillingGroup) {
   refresh()
@@ -62,7 +65,8 @@ const withClock = (b: BookingListItem) => ({ ...b, can_pay: canPay(b) })
 const action = (b: BookingListItem) => billingAction(withClock(b))
 
 // 還沒結清的（退完的紀錄以外）：付款確認、退款轉帳、晚到付款都可能在顧客停在這頁時有結果
-const unsettled = computed(() => [...(data.value?.pay ?? []), ...(data.value?.refund ?? [])].some(b => b.status !== 'cancelled'))
+const unsettled = computed(() => [...(data.value?.pay ?? []), ...(data.value?.refund ?? [])].some(b => b.status !== 'cancelled' || b.late_payment_checking)
+  || !!data.value?.extra.some(x => x.refund?.status !== 'succeeded'))
 const POLL_MS = 15_000 // 有還沒結清的才每 15 秒重新讀；都結清了就不讀
 // 輪詢間隔用 performance.now() 自己算經過多久，不跟伺服器時間混著減：第一次讀取失敗時還沒有伺服器時間，
 // 重試成功後兩種時間一減會差很多，輪詢就會延後（12/07 第 4 輪審查）
@@ -106,6 +110,24 @@ function dateParts(date: string) {
   return { month: `${m} 月`, day: d, weekday: `週${WEEKDAYS[new Date(`${date}T00:00:00Z`).getUTCDay()]}` }
 }
 
+/** 收了要退的款項：下面一句說明、按鈕的字（12/07 ACID 檢查 F3） */
+function extraNote(x: ExtraPaymentItem): { text: string, tone: 'warn' | 'muted' } {
+  const why = x.reason === 'duplicate' ? '這筆預約付了兩次，多付的這筆全額退款' : '綠界收到的金額跟預約金額不一樣，退回實際收到的金額'
+  if (!x.refund) return { text: `${why}，請填寫退款帳戶`, tone: 'warn' }
+  if (x.refund.status === 'failed') {
+    return x.refund.failure_reason === 'invalid_account'
+      ? { text: '退款失敗：帳號有誤，請修改帳戶', tone: 'warn' }
+      : { text: '退款失敗：重新轉帳 3 次都沒有成功，請修改帳戶', tone: 'warn' }
+  }
+  if (x.refund.status === 'succeeded') return { text: '退款完成，錢已經退回你的帳戶', tone: 'muted' }
+  return { text: '退款處理中，退款成功後會產生退款收據', tone: 'muted' }
+}
+function extraLabel(x: ExtraPaymentItem): string {
+  if (!x.refund) return '填寫退款帳戶'
+  if (x.refund.status === 'failed') return '修改退款帳戶'
+  return x.refund.status === 'succeeded' ? '退款明細' : '查看退款進度'
+}
+
 /** 每一筆下面的一句說明：現在卡在哪、要做什麼 */
 function note(b: BookingListItem): { text: string, tone: 'warn' | 'muted' } {
   switch (b.status) {
@@ -120,7 +142,9 @@ function note(b: BookingListItem): { text: string, tone: 'warn' | 'muted' } {
       if (b.refund_failure === 'invalid_account') return { text: '退款失敗：帳號有誤，請修改帳戶', tone: 'warn' }
       if (b.refund_failure) return { text: '退款失敗：重新轉帳 3 次都沒有成功，請修改帳戶', tone: 'warn' }
       return { text: '退款處理中，退款成功後會產生退款收據', tone: 'muted' }
-    case 'cancelled': return { text: '退款完成，錢已經退回你的帳戶', tone: 'muted' }
+    case 'cancelled': return b.late_payment_checking
+      ? { text: '預約已取消，取消後的付款結果還在向綠界確認；有扣款會全額退款', tone: 'muted' }
+      : { text: '退款完成，錢已經退回你的帳戶', tone: 'muted' }
     default: return { text: '', tone: 'muted' }
   }
 }
@@ -139,7 +163,7 @@ function note(b: BookingListItem): { text: string, tone: 'warn' | 'muted' } {
     <div class="mb-4">
       <!-- 數字是那一區有幾筆 -->
       <SegmentTabs :tabs="TABS" :active="tab" label="付款或退款" panel-id="billing-panel" @select="switchTab">
-        <template #default="{ tab: t }">{{ t.label }}（{{ data?.[t.key].length ?? 0 }}）</template>
+        <template #default="{ tab: t }">{{ t.label }}（{{ countOf(t.key) }}）</template>
       </SegmentTabs>
     </div>
 
@@ -154,6 +178,33 @@ function note(b: BookingListItem): { text: string, tone: 'warn' | 'muted' } {
       id="billing-panel" role="tabpanel" tabindex="0" :aria-labelledby="tabId('billing-panel', tab)"
       class="rounded-2xl focus-visible:outline-3 focus-visible:outline-offset-4 focus-visible:outline-ring"
     >
+      <!-- 收了要退的款項（重複付款、金額不符，12/07 ACID 檢查 F3）：退款區最上面，以付款為單位 -->
+      <ul v-if="tab === 'refund' && extras.length" class="mb-3.5 grid gap-3.5" aria-label="收了要退的款項">
+        <li v-for="x in extras" :key="`x${x.payment_id}`">
+          <article class="item grid items-center gap-x-[18px] gap-y-3 rounded-2xl border border-border bg-card px-[18px] py-4 shadow-sm">
+            <div class="rounded-md border border-border bg-soft py-2 text-center leading-[1.15]">
+              <small class="block text-[12px] text-muted-foreground">{{ dateParts(x.date).month }}</small>
+              <b class="block font-num text-[28px] font-bold tabular-nums">{{ dateParts(x.date).day }}</b>
+              <small class="block text-[12px] text-muted-foreground">{{ dateParts(x.date).weekday }}</small>
+            </div>
+            <div class="min-w-0">
+              <h2 class="truncate text-[17px] font-bold">{{ x.reason === 'duplicate' ? '重複付款' : '付款金額不符' }}・{{ x.venue.name }}</h2>
+              <p class="text-[13.5px] text-muted-foreground">{{ formatHour(x.start_hour) }}–{{ formatHour(x.start_hour + x.hours) }}</p>
+              <p class="text-[14px] font-bold" :class="x.refund?.status === 'succeeded' ? 'text-success' : 'text-foreground'">
+                {{ x.refund?.status === 'succeeded' ? '已退' : '退款' }} ${{ x.amount.toLocaleString('en-US') }}
+              </p>
+              <p class="text-[13px]" :class="extraNote(x).tone === 'warn' ? 'font-bold text-[#7A4D00]' : 'text-muted-foreground'">{{ extraNote(x).text }}</p>
+            </div>
+            <div class="right flex gap-2.5">
+              <StatusChip :status="x.refund?.status ?? 'refund_pending'" size="sm" />
+              <ActionButton :kind="extraNote(x).tone === 'warn' ? 'primary' : 'ghost'" class="w-[148px] text-[14px]" :to="`/my/extra/${x.payment_id}`">
+                {{ extraLabel(x) }}
+              </ActionButton>
+            </div>
+          </article>
+        </li>
+      </ul>
+
       <ul v-if="items.length" class="grid gap-3.5" :aria-label="tab === 'pay' ? '要付款的預約' : '退款的預約'">
         <li v-for="b in items" :key="b.id">
           <!-- 不像我的預約整張卡片是連結：右邊的「前往付款」是真的按鈕，不能包在連結裡；場地名稱連到明細 -->
@@ -206,7 +257,7 @@ function note(b: BookingListItem): { text: string, tone: 'warn' | 'muted' } {
       </ul>
 
       <!-- 沒有資料：只寫一句沒有東西（12/06 使用者要求拿掉下面的說明） -->
-      <AppPanel v-else body="white" class="text-center">
+      <AppPanel v-else-if="!(tab === 'refund' && extras.length)" body="white" class="text-center">
         <template v-if="tab === 'pay'">
           <p class="text-[17px] font-bold">沒有要付款的預約</p>
           <ActionButton kind="book" class="mx-auto mt-4 w-[140px]" to="/">去預約場地</ActionButton>

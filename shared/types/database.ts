@@ -219,6 +219,7 @@ export type Database = {
           updated_at: string
           user_id: number
           venue_id: number
+          confirmed_at: string | null
         }
         Insert: {
           amount: number
@@ -238,6 +239,7 @@ export type Database = {
           updated_at?: string
           user_id: number
           venue_id: number
+          confirmed_at?: string | null
         }
         Update: {
           amount?: number
@@ -257,6 +259,7 @@ export type Database = {
           updated_at?: string
           user_id?: number
           venue_id?: number
+          confirmed_at?: string | null
         }
         Relationships: [
           {
@@ -373,28 +376,31 @@ export type Database = {
       }
       mock_bank_transfers: {
         Row: {
-          account_hash: string
-          account_tail: string
-          amount: number
+          account_hash: string | null
+          account_tail: string | null
+          amount: number | null
           created_at: string
           ref: string
           transferred: boolean
+          status: string
         }
         Insert: {
-          account_hash: string
-          account_tail: string
-          amount: number
+          account_hash?: string | null
+          account_tail?: string | null
+          amount?: number | null
           created_at?: string
           ref: string
           transferred: boolean
+          status: string
         }
         Update: {
-          account_hash?: string
-          account_tail?: string
-          amount?: number
+          account_hash?: string | null
+          account_tail?: string | null
+          amount?: number | null
           created_at?: string
           ref?: string
           transferred?: boolean
+          status?: string
         }
         Relationships: []
       }
@@ -407,6 +413,8 @@ export type Database = {
           merchant_trade_no: string
           payload: Json
           received_at: string
+          processed_at: string | null
+          result: string | null
         }
         Insert: {
           created_at?: string
@@ -416,6 +424,8 @@ export type Database = {
           merchant_trade_no: string
           payload: Json
           received_at?: string
+          processed_at?: string | null
+          result?: string | null
         }
         Update: {
           created_at?: string
@@ -425,6 +435,8 @@ export type Database = {
           merchant_trade_no?: string
           payload?: Json
           received_at?: string
+          processed_at?: string | null
+          result?: string | null
         }
         Relationships: []
       }
@@ -444,6 +456,15 @@ export type Database = {
           returned_at: string | null
           status: string
           updated_at: string
+          extra_reason: string | null
+          received_amount: number | null
+          anomaly: string | null
+          anomaly_at: string | null
+          ecpay_paid_at: string | null
+          unknown_count: number
+          reconcile_count: number
+          last_queried_at: string | null
+          lease_until: string | null
         }
         Insert: {
           amount: number
@@ -460,6 +481,15 @@ export type Database = {
           returned_at?: string | null
           status?: string
           updated_at?: string
+          extra_reason?: string | null
+          received_amount?: number | null
+          anomaly?: string | null
+          anomaly_at?: string | null
+          ecpay_paid_at?: string | null
+          unknown_count?: number
+          reconcile_count?: number
+          last_queried_at?: string | null
+          lease_until?: string | null
         }
         Update: {
           amount?: number
@@ -476,6 +506,15 @@ export type Database = {
           returned_at?: string | null
           status?: string
           updated_at?: string
+          extra_reason?: string | null
+          received_amount?: number | null
+          anomaly?: string | null
+          anomaly_at?: string | null
+          ecpay_paid_at?: string | null
+          unknown_count?: number
+          reconcile_count?: number
+          last_queried_at?: string | null
+          lease_until?: string | null
         }
         Relationships: [
           {
@@ -506,6 +545,7 @@ export type Database = {
           succeeded_at: string | null
           transfer_ref: string | null
           updated_at: string
+          last_checked_at: string | null
         }
         Insert: {
           account_masked: string
@@ -525,6 +565,7 @@ export type Database = {
           succeeded_at?: string | null
           transfer_ref?: string | null
           updated_at?: string
+          last_checked_at?: string | null
         }
         Update: {
           account_masked?: string
@@ -544,6 +585,7 @@ export type Database = {
           succeeded_at?: string | null
           transfer_ref?: string | null
           updated_at?: string
+          last_checked_at?: string | null
         }
         Relationships: [
           {
@@ -591,6 +633,9 @@ export type Database = {
           unpaid_count: number
           unpaid_month: string | null
           updated_at: string
+          unpaid_ban_month: string | null
+          replaced_ban_until: string | null
+          replaced_ban_reason: string | null
         }
         Insert: {
           ban_reason?: string | null
@@ -613,6 +658,9 @@ export type Database = {
           unpaid_count?: number
           unpaid_month?: string | null
           updated_at?: string
+          unpaid_ban_month?: string | null
+          replaced_ban_until?: string | null
+          replaced_ban_reason?: string | null
         }
         Update: {
           ban_reason?: string | null
@@ -635,6 +683,9 @@ export type Database = {
           unpaid_count?: number
           unpaid_month?: string | null
           updated_at?: string
+          unpaid_ban_month?: string | null
+          replaced_ban_until?: string | null
+          replaced_ban_reason?: string | null
         }
         Relationships: []
       }
@@ -754,7 +805,7 @@ export type Database = {
         }
         Returns: Json
       }
-      complete_refund: { Args: { p_refund_id: number; p_transfer_ref: string }; Returns: Json }
+      complete_refund: { Args: { p_refund_id: number; p_transfer_ref: string; p_admin_id?: number }; Returns: Json }
       create_refund: {
         Args: {
           p_account_no: string
@@ -765,9 +816,27 @@ export type Database = {
         }
         Returns: Json
       }
-      fail_refund: { Args: { p_reason: string; p_refund_id: number }; Returns: undefined }
-      mark_refund_confirming: { Args: { p_refund_id: number }; Returns: undefined }
-      retry_refund: { Args: { p_refund_id: number }; Returns: number | null }
+      fail_refund: { Args: { p_reason: string; p_refund_id: number; p_admin_id?: number }; Returns: boolean }
+      mark_refund_confirming: { Args: { p_refund_id: number }; Returns: boolean }
+      retry_refund: { Args: { p_refund_id: number; p_admin_id?: number }; Returns: number | null }
+      // 021（12/07）付款、退款、綠界的一致性（ACID 檢查）
+      count_payment_query: { Args: { p_payment_id: number; p_query_count: number }; Returns: boolean }
+      note_unknown_query: { Args: { p_payment_id: number }; Returns: boolean }
+      finish_reconcile: { Args: { p_payment_id: number; p_reconcile_count: number; p_unresolved: boolean }; Returns: boolean }
+      touch_refund_check: { Args: { p_refund_id: number }; Returns: undefined }
+      admin_accept_mismatch: { Args: { p_admin_id: number; p_payment_id: number }; Returns: undefined }
+      create_extra_refund: {
+        Args: {
+          p_account_no: string
+          p_account_masked: string
+          p_bank_code: string
+          p_payment_id: number
+          p_user_id: number
+        }
+        Returns: Json
+      }
+      has_waiting_payment: { Args: { p_booking_id: number; p_except_payment_id: number; p_expires_at: string }; Returns: boolean }
+      settle_confirming_booking: { Args: { p_booking_id: number; p_payment_id: number }; Returns: undefined }
       create_booking: {
         Args: {
           p_date: string

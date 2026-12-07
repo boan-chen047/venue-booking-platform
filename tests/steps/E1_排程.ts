@@ -264,7 +264,7 @@ Given(re(`${P}取消已付款的預約「(.+)」${D} ${H}，退款「(確認中|
 // 模擬銀行裡這筆轉帳改成「已轉出」（逾時，其實錢已經轉過去了）
 Given('銀行現在查得到這筆已經轉出', async ({ world }) => {
   const f = await latestRefund(world, world.lastPayer!)
-  check(await db.from('mock_bank_transfers').update({ transferred: true }).eq('ref', String(f.id)), '改模擬銀行')
+  check(await db.from('mock_bank_transfers').update({ transferred: true, status: 'transferred' }).eq('ref', String(f.id)), '改模擬銀行')
 })
 
 // 998 本來就是這樣：查到沒轉出去，同一個帳戶再轉一次就成功。確認一下模擬銀行裡是這個帳號、沒轉出

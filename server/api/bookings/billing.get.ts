@@ -7,10 +7,12 @@ import { billingGroupOf, sortBilling } from '#shared/utils/billing'
 
 export default defineEventHandler(async (event): Promise<BillingList> => {
   const user = await requireMember(event)
-  const items = await listMyBookings(user.id)
+  const [items, extra] = await Promise.all([listMyBookings(user.id), listMyExtraPayments(user.id)])
   return {
     server_time: new Date().toISOString(),
     pay: sortBilling(items.filter(b => billingGroupOf(b) === 'pay')),
     refund: sortBilling(items.filter(b => billingGroupOf(b) === 'refund')),
+    // 收了要退的款項：還沒退完的在前面
+    extra: [...extra].sort((a, b) => Number(a.refund?.status === 'succeeded') - Number(b.refund?.status === 'succeeded') || b.payment_id - a.payment_id),
   }
 })

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { buildCheckout, checkMacValue, formatTradeDate, newTradeNo, parseNotification, parseTradeDate, verifyCheckMac } from '../../server/utils/ecpay'
+import { buildCheckout, checkMacValue, formatTradeDate, newTradeNo, parseNotification, parseTradeDate, tradeQueryStatus, verifyCheckMac } from '../../server/utils/ecpay'
 
 // 綠界公開的測試特店金鑰（https://developers.ecpay.com.tw/2856/）
 const KEY = 'pwFHCqoQZGmho4w6'
@@ -139,12 +139,31 @@ describe('buildCheckout：送去綠界的表單', () => {
 describe('parseNotification：讀綠界的付款結果', () => {
   it('RtnCode 是 1 才是付款成功', () => {
     expect(parseNotification({ MerchantTradeNo: 'VB12TABC', RtnCode: '1', TradeAmt: '600', TradeNo: '2611201530001', PaymentType: 'Credit_CreditCard', SimulatePaid: '0', PaymentDate: '2026/11/20 15:30:01' }))
-      .toEqual({ tradeNo: 'VB12TABC', paid: true, amount: 600, ecpayTradeNo: '2611201530001', paymentType: 'Credit_CreditCard', simulated: false, paidAt: '2026-11-20T15:30:01+08:00' })
+      .toEqual({ tradeNo: 'VB12TABC', paid: true, awaiting: false, amount: 600, ecpayTradeNo: '2611201530001', paymentType: 'Credit_CreditCard', simulated: false, paidAt: '2026-11-20T15:30:01+08:00' })
   })
   it('其他代碼是付款失敗', () => {
-    expect(parseNotification({ MerchantTradeNo: 'VB12TABC', RtnCode: '10100058', TradeAmt: '600' }).paid).toBe(false)
+    const r = parseNotification({ MerchantTradeNo: 'VB12TABC', RtnCode: '10100058', TradeAmt: '600' })
+    expect(r.paid).toBe(false)
+    expect(r.awaiting).toBe(false)
+  })
+  it('10300066 是付款結果待確認：不是成功、也不能當成失敗（12/07 ACID 檢查 F2）', () => {
+    const r = parseNotification({ MerchantTradeNo: 'VB12TABC', RtnCode: '10300066', TradeAmt: '600' })
+    expect(r.paid).toBe(false)
+    expect(r.awaiting).toBe(true)
   })
   it('後台按「模擬付款」的通知會標記出來，不能入帳', () => {
     expect(parseNotification({ MerchantTradeNo: 'VB12TABC', RtnCode: '1', TradeAmt: '600', SimulatePaid: '1' }).simulated).toBe(true)
+  })
+})
+
+describe('tradeQueryStatus：查詢訂單的 TradeStatus（12/07 ACID 檢查 F2）', () => {
+  it.each([
+    ['1', 'paid'],
+    ['0', 'unpaid'],
+    ['10200095', 'unpaid'], // 訂單還沒成立：顧客可能還在綠界頁面，不是確定失敗
+    ['10200047', 'unknown'],
+    [undefined, 'unknown'],
+  ] as const)('%s → %s', (code, expected) => {
+    expect(tradeQueryStatus(code)).toBe(expected)
   })
 })

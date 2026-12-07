@@ -15,7 +15,7 @@ export default defineEventHandler(async (event): Promise<BookingDetail> => {
   // venue:venues(...)、payments(...)：順著外鍵把場地和這筆預約的付款、退款一起帶回來
   const load = async () => {
     const { data, error } = await useDb().from('bookings')
-      .select('id, user_id, date, start_hour, hours, amount, status, created_at, expires_at, cancelled_at, paid_at, venue:venues(id, name, type), payments(status, receipt_no, paid_at, payment_type, receipt_customer_name, returned_at, query_count), refunds(id, status, amount, bank_code, account_masked, refund_receipt_no, succeeded_at, failure_reason, reason, receipt_customer_name, created_at, confirming_since)')
+      .select('id, user_id, date, start_hour, hours, amount, status, created_at, expires_at, cancelled_at, paid_at, venue:venues(id, name, type), payments(status, receipt_no, paid_at, payment_type, receipt_customer_name, returned_at, query_count, extra_reason), refunds(id, status, amount, bank_code, account_masked, refund_receipt_no, succeeded_at, failure_reason, reason, receipt_customer_name, created_at, confirming_since)')
       .eq('id', id).maybeSingle()
     if (error) dbError('booking.get', error)
     if (!data || data.user_id !== user.id || !data.venue) throw notFound()
@@ -32,8 +32,8 @@ export default defineEventHandler(async (event): Promise<BookingDetail> => {
   const expires = Date.parse(b.expires_at)
   // 待付款但期限已過、排程還沒處理：以時間為準，畫面上就是已失效
   const status = (b.status === 'pending' && expires <= now ? 'expired' : b.status) as BookingDetail['status']
-  // 成功的那筆付款（一筆預約最多一筆）
-  const paid = b.payments.find(p => (p.status === 'paid' || p.status === 'refunded') && p.receipt_no && p.paid_at)
+  // 成功、用來成立預約的那筆付款（一筆預約最多一筆）。重複付款、金額不符的另外在付／退款處理（12/07 ACID 檢查 F3）
+  const paid = b.payments.find(p => (p.status === 'paid' || p.status === 'refunded') && !p.extra_reason && p.receipt_no && p.paid_at)
 
   // 已付款的要在開場前 15 分鐘以前取消（跟預約的期限同一條規則，資料庫函式 cancel_booking 也是）
   const canCancel = status === 'pending' || (status === 'paid' && canCancelPaid(b.date, b.start_hour, new Date(now)))
@@ -55,7 +55,7 @@ export default defineEventHandler(async (event): Promise<BookingDetail> => {
   }
 
   // 銀行名稱另外查，退款表只存代號
-  const latest = newest(b.refunds)
+  const latest = newest(b.refunds.filter(r => r.reason !== 'extra_payment'))
   let refund: RefundInfo | null = null
   if (latest) {
     const { data: bank, error: bankError } = await useDb().from('banks').select('name').eq('code', latest.bank_code).maybeSingle()

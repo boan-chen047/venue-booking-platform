@@ -431,12 +431,13 @@ describe.skipIf(!connectionString)('付款例外情況的資料庫函式（第 1
       })
     })
 
-    // 015 L345–355：B 已入帳就擋下 A；待付款案例刻意重現狀態不一致，才能抓到先逾時再查重複。
+    // 015 L345–355：B 已入帳就不再動預約；待付款案例刻意重現狀態不一致，才能抓到先逾時再查重複。
+    // 021（F3）起 A 不再丟掉：照樣入帳、開收據，標成重複付款（之後顧客填帳戶退回），預約和會員一樣不動
     it.each([
       { rule: 'B 入帳使預約成立', status: 'paid' },
       { rule: 'B 入帳使預約待退款', status: 'refund_pending' },
       { rule: 'B 已入帳但預約仍是過期待付款', status: 'pending' },
-    ])('$rule 時，A 的通知回傳 duplicate 且資料不變', async ({ status }) => {
+    ])('$rule 時，A 入帳成重複付款，預約和會員不變', async ({ status }) => {
       const userId = await newUser()
       const booking = await book(userId, 2)
       const paymentA = await startPayment(userId, booking)
@@ -457,11 +458,14 @@ describe.skipIf(!connectionString)('付款例外情況的資料庫函式（第 1
       const userBefore = await userState(userId)
       expect(bookingBefore).toMatchObject({ status, slot_count: status === 'refund_pending' ? 0 : 2 })
 
-      expect(await markPaid(db, paymentA, booking)).toEqual({ result: 'duplicate', booking_id: booking.id })
+      const resultA = await markPaid(db, paymentA, booking)
+      expect(resultA).toEqual({ result: 'duplicate_paid', booking_id: booking.id, receipt_no: expect.stringMatching(/^R/) })
+      expect(resultA.receipt_no).not.toBe(resultB.receipt_no)
       expect(await bookingState(booking)).toEqual(bookingBefore)
       expect(await paymentState(paymentA)).toEqual({
-        status: 'pending', returned_in_time: null, query_count: 0, receipt_no: null,
+        status: 'paid', returned_in_time: null, query_count: 0, receipt_no: resultA.receipt_no,
       })
+      expect(await value<string>(db, 'select extra_reason as value from public.payments where id = $1', [paymentA.id])).toBe('duplicate')
       expect(await paymentState(paymentB)).toMatchObject({ status: 'paid', query_count: 0, receipt_no: resultB.receipt_no })
       expect(await userState(userId)).toEqual(userBefore)
     })
@@ -543,11 +547,17 @@ describe.skipIf(!connectionString)('付款例外情況的資料庫函式（第 1
     })
 
     // 015 L152–156：漏掉更新禁約的檢查會誤解禁；只比較期限會漏同期限，只比較 id 會漏較晚期限。
+    // 021（F7）起扣回時重新數「那個月還算著的逾時筆數」，前面兩次也要是真的逾時預約（以前直接把次數設成 2）
     it.each([
       { rule: '同期限且預約編號較大', sameDeadline: true },
       { rule: '期限較晚且預約編號較小', sameDeadline: false },
     ])('補付較早造成禁約的預約時，保留$rule的更新禁約', async ({ sameDeadline }) => {
       const userId = await newUser()
+      for (let i = 0; i < 2; i++) {
+        const earlier = await book(userId)
+        await makeOverdue(earlier, true)
+        await expire(earlier)
+      }
       const first = await book(userId)
       const second = await book(userId)
       const [booking, newerBan] = sameDeadline ? [first, second] : [second, first]
@@ -563,7 +573,7 @@ describe.skipIf(!connectionString)('付款例外情況的資料庫函式（第 1
         `, [newerBan.id])
       }
       const month = await deadlineMonth(booking)
-      await setUnpaidCount(userId, 2, month)
+      expect(await userState(userId)).toMatchObject({ unpaid_count: 2, unpaid_month: month })
       await expire(booking)
       // 模擬舊禁約已到期，讓下一筆逾時可以記下新的禁約。
       await db.query("update public.users set banned_until = now() - interval '1 second' where id = $1", [userId])

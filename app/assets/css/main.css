@@ -149,3 +149,5 @@
   border: 1px solid var(--color-border); border-radius: var(--radius-md); background: var(--color-card);
 }
 .tool-input:focus-visible { outline: 3px solid var(--color-ring); outline-offset: 2px; }
+/* 日期欄位整格都能點開日曆（plugins/date-picker.client.ts），游標跟著變成手指 */
+input[type="date"]:not(:disabled, [readonly]) { cursor: pointer; }

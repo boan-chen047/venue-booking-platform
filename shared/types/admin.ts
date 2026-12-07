@@ -82,15 +82,25 @@ export interface AdminBookingConflict {
  * confirm_timeout 是付款確認中查了 3 次都沒付款、預約已失效（綠界前後不一致，要標紅讓管理者知道，E1-Q4）；
  * late_checking、late_unconfirmed 是預約先失效、才被導回的付款：還在向綠界確認／查了 2 次都沒查到付款（11/29，shared/utils/latePayment.ts）
  */
+/**
+ * 付款記錄的狀態。12/07 ACID 檢查加上：
+ *   anomaly          金額不符、等管理者核實（標紅，可以按「核實並退款」）
+ *   mismatch_refund  金額不符、已核實，等顧客填帳戶退回實收金額
+ *   duplicate        重複付款（同一預約第二筆也付成功），等顧客填帳戶退款
+ *   unresolved       對帳 24 小時還是不知道有沒有付（被導回過卻查不到、或綠界一直回不認得的代碼），要人工對帳（標紅）
+ */
 export type AdminPaymentStatus = 'pending' | 'paid' | 'failed' | 'refunded' | 'anomaly' | 'confirm_timeout' | 'late_checking' | 'late_unconfirmed'
+  | 'mismatch_refund' | 'duplicate' | 'unresolved'
 
 /** GET /api/admin/payments?month=&status=&q= */
 export interface AdminPayments {
   month: string
   kpi: { received: number, count: number, anomalies: number }
   items: {
-    /** 列表用的唯一鍵（付款和異常通知來自不同資料表） */
+    /** 列表用的唯一鍵 */
     key: string
+    /** 付款編號（後台「核實並退款」用） */
+    payment_id: number
     /** 付款時間；還沒付款是建立時間 */
     time: string
     receipt_no: string | null
@@ -103,7 +113,7 @@ export interface AdminPayments {
     hours: number
     merchant_trade_no: string
     amount: number
-    /** 異常時：資料庫裡這筆預約的金額 */
+    /** 金額不符時：資料庫裡這筆預約的金額（amount 是綠界實際收到的） */
     expected_amount: number | null
     status: AdminPaymentStatus
   }[]

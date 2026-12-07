@@ -15,6 +15,8 @@ const STATUS_BY_CODE: Record<string, number> = {
   PHOTO_TYPE: 400,
   PHOTO_SIZE: 400,
   PHOTO_LIMIT: 409,
+  // 核實金額不符、重新查詢退款（migration 021）：狀態已經改變
+  INVALID_STATE: 409,
 }
 
 export function adminFail(code: string, extra: Record<string, unknown> = {}): never {
