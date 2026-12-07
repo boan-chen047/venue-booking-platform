@@ -39,30 +39,64 @@ const STATUS: Record<AdminPaymentStatus, [label: string, look: string]> = {
 }
 const months = recentMonths()
 
-// 核實金額不符（12/07 ACID 檢查 F1）：到綠界後台核對實際收到的金額後才按，按了顧客就可以填帳戶、退回實收金額
-const accepting = ref<number | null>(null)
-const acceptError = ref<string | null>(null)
-async function accept(paymentId: number) {
-  if (accepting.value !== null) return
-  if (!window.confirm('確定已經在綠界後台核對過實際收到的金額？核實後顧客可以填退款帳戶，退回綠界實際收到的金額。')) return
-  accepting.value = paymentId
-  acceptError.value = null
+type Item = AdminPayments['items'][number]
+
+// 核實金額不符（12/07 ACID 檢查 F1）：到綠界後台核對實際收到的金額後才按，按了顧客就可以填帳戶、退回實收金額。
+// 帶畫面上的實收金額回去比對：核對後、按下前被別的通知改掉的話，後端擋下來（Codex 第 3 輪）
+const busy = ref<number | null>(null)
+const notice = ref<{ tone: 'error' | 'info', text: string } | null>(null)
+async function accept(p: Item) {
+  if (busy.value !== null || p.received_amount === null) return
+  if (!window.confirm(`確定已經在綠界後台核對過，實際收到 ${money(p.received_amount)}？核實後顧客可以填退款帳戶，退回這個金額。`)) return
+  busy.value = p.payment_id
+  notice.value = null
   try {
-    await $fetch(`/api/admin/payments/${paymentId}/accept-mismatch`, { method: 'POST' })
+    await $fetch(`/api/admin/payments/${p.payment_id}/accept-mismatch`, { method: 'POST', body: { received_amount: p.received_amount } })
     await refreshNuxtData()
   }
   catch {
-    acceptError.value = '沒辦法核實這筆付款，可能狀態已經改變，請重新整理頁面。'
+    notice.value = { tone: 'error', text: '沒辦法核實這筆付款，可能狀態或實收金額已經改變，請重新整理頁面再核對一次。' }
   }
   finally {
-    accepting.value = null
+    busy.value = null
   }
 }
+
+// 重新向綠界查詢（需人工對帳、付款確認逾時、未查到付款的）：查到已付款就照付款成功處理，其他結果只顯示、不改資料
+const RECHECK_TEXT: Record<string, string> = {
+  paid: '綠界查到已付款，預約已成立。',
+  refund_pending: '綠界查到已付款，但預約已經不能成立，改成待退款，顧客填帳戶後退款。',
+  duplicate_paid: '綠界查到已付款，這筆預約已經由別筆付款成立，記成重複付款，等顧客填帳戶退款。',
+  already_paid: '這筆已經入帳過了。',
+  amount_mismatch: '綠界查到已付款，但金額跟預約不符，請核對後按「核實並退款」。',
+  unpaid: '綠界說這筆還沒付款，沒有改任何資料。',
+  unknown: '綠界回了不認得的結果，沒有改任何資料，請到綠界後台核對。',
+  no_response: '綠界沒有回應，沒有改任何資料，請稍後再試。',
+  retry_later: '入帳時遇到別的預約正在處理，請稍後再試一次。',
+}
+const RECHECKABLE: AdminPaymentStatus[] = ['unresolved', 'confirm_timeout', 'late_unconfirmed']
+async function recheck(p: Item) {
+  if (busy.value !== null) return
+  busy.value = p.payment_id
+  notice.value = null
+  try {
+    const { result } = await $fetch<{ result: string }>(`/api/admin/payments/${p.payment_id}/recheck`, { method: 'POST' })
+    notice.value = { tone: 'info', text: `訂單 ${p.merchant_trade_no}：${RECHECK_TEXT[result] ?? '查詢完成。'}` }
+    await refreshNuxtData()
+  }
+  catch {
+    notice.value = { tone: 'error', text: '沒辦法重新查詢這筆付款，可能狀態已經改變，請重新整理頁面。' }
+  }
+  finally {
+    busy.value = null
+  }
+}
+const ALERT: AdminPaymentStatus[] = ['anomaly', 'confirm_timeout', 'unresolved']
 </script>
 
 <template>
   <div>
-    <PageHead title="付款記錄" description="所有線上付款都在這裡對帳。紅色是要處理的：金額跟資料庫對不上，或付款確認逾時。">
+    <PageHead title="付款記錄" description="所有線上付款都在這裡對帳。紅色是要處理的：金額跟資料庫對不上、付款確認逾時，或需要人工對帳。">
       <form class="flex flex-wrap items-end gap-2.5" role="search" @submit.prevent="go({ q: keyword.trim() })">
         <select class="tool-input w-[148px]" aria-label="月份" :value="data?.month" @change="go({ month: ($event.target as HTMLSelectElement).value })">
           <option v-for="m in months" :key="m" :value="m">{{ monthText(m) }}</option>
@@ -76,7 +110,7 @@ async function accept(paymentId: number) {
       </form>
     </PageHead>
 
-    <NoticeBox v-if="acceptError" tone="error" role="alert" class="mb-4">{{ acceptError }}</NoticeBox>
+    <NoticeBox v-if="notice" :tone="notice.tone" class="mb-4">{{ notice.text }}</NoticeBox>
     <div v-if="data" class="grid gap-5">
       <div class="grid gap-[18px] md:grid-cols-3">
         <AdminKpi :label="`${monthText(data.month)}已收款`" :value="money(data.kpi.received)" />
@@ -92,7 +126,7 @@ async function accept(paymentId: number) {
               <tr><th>時間</th><th>收據編號</th><th>顧客</th><th>場地與時段</th><th>綠界訂單</th><th class="!text-right">金額</th><th>狀態</th></tr>
             </thead>
             <tbody>
-              <tr v-for="p in data.items" :key="p.key" :class="(p.status === 'anomaly' || p.status === 'confirm_timeout') && 'alert'">
+              <tr v-for="p in data.items" :key="p.key" :class="ALERT.includes(p.status) && 'alert'">
                 <td class="whitespace-nowrap">{{ shortDateTime(p.time) }}</td>
                 <td class="whitespace-nowrap">{{ p.receipt_no ?? '—' }}</td>
                 <td>
@@ -103,12 +137,16 @@ async function accept(paymentId: number) {
                 <td class="whitespace-nowrap">{{ p.merchant_trade_no }}</td>
                 <td class="text-right">
                   <span class="text-[17px] font-bold">{{ money(p.amount) }}</span>
+                  <small v-if="p.status === 'anomaly' && p.received_amount === null" class="block text-destructive">實收不明，請到綠界後台核對</small>
                   <small v-if="p.expected_amount !== null" class="block text-destructive">資料庫是 {{ money(p.expected_amount) }}</small>
                 </td>
                 <td>
                   <span :class="['inline-flex h-7 w-24 items-center justify-center rounded-full text-[12px] font-bold whitespace-nowrap', STATUS[p.status][1]]">{{ STATUS[p.status][0] }}</span>
-                  <ActionButton v-if="p.status === 'anomaly'" kind="ghost" size="sm" class="mt-1.5 w-24" :disabled="accepting !== null" @click="accept(p.payment_id)">
-                    {{ accepting === p.payment_id ? '核實中…' : '核實並退款' }}
+                  <ActionButton v-if="p.status === 'anomaly' && p.received_amount !== null" kind="ghost" size="sm" class="mt-1.5 w-24" :disabled="busy !== null" @click="accept(p)">
+                    {{ busy === p.payment_id ? '核實中…' : '核實並退款' }}
+                  </ActionButton>
+                  <ActionButton v-if="RECHECKABLE.includes(p.status)" kind="ghost" size="sm" class="mt-1.5 w-24" :disabled="busy !== null" @click="recheck(p)">
+                    {{ busy === p.payment_id ? '查詢中…' : '重新查詢' }}
                   </ActionButton>
                 </td>
               </tr>

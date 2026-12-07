@@ -42,8 +42,10 @@ export async function listMyBookings(userId: number, now: Date = new Date()): Pr
       can_pay: shown === 'pending' && now.getTime() < Date.parse(b.created_at) + PAY_WINDOW_MS,
       pay_before: new Date(Date.parse(b.created_at) + PAY_WINDOW_MS).toISOString(),
       refund_failure: shown === 'cancelling' && latest?.status === 'failed' ? latest.failure_reason : null,
-      // 已失效、付款結果還在向綠界確認（看資料庫的原始狀態，規則在 shared/utils/latePayment.ts）
-      late_payment_checking: hasLateReturnChecking(b.status, b.payments),
+      // 已失效、付款結果還在向綠界確認（看資料庫的原始狀態，規則在 shared/utils/latePayment.ts）。
+      // 已經退完款的取消不算：舊分頁又刷了一次的那筆入帳後是重複付款、另外列；退完的紀錄留在退款區，
+      // 不會跳到付款區、看不到退款收據（agy 第 3 輪）
+      late_payment_checking: hasLateReturnChecking(b.status, b.payments) && !(b.status === 'cancelled' && latest?.status === 'succeeded'),
       // 待退款還沒有退款記錄（要等顧客填帳戶），會全額退，先用預約金額
       refund_amount: latest ? latest.amount : shown === 'refund_pending' ? b.amount : null,
       refund_done: latest?.status === 'succeeded',

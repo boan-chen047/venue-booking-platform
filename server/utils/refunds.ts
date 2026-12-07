@@ -43,7 +43,11 @@ export async function sendRefund(refundId: number, bankCode: string, account: st
   const db = useDb()
   let timer: ReturnType<typeof setTimeout> | undefined
   const r = await Promise.race([
-    transfer({ ref: String(refundId), bankCode, account, amount }),
+    // 逾時之後原本的轉帳如果才出錯，也要接住（agy 第 3 輪）；結果一樣當成確認中，之後向銀行查
+    transfer({ ref: String(refundId), bankCode, account, amount }).catch((e: unknown): TransferResult => {
+      console.error('[refund] transfer', refundId, e)
+      return { kind: 'timeout' }
+    }),
     new Promise<TransferResult>((resolve) => {
       timer = setTimeout(() => resolve({ kind: 'timeout' }), TRANSFER_TIMEOUT_MS)
     }),

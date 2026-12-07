@@ -824,7 +824,7 @@ export type Database = {
       note_unknown_query: { Args: { p_payment_id: number }; Returns: boolean }
       finish_reconcile: { Args: { p_payment_id: number; p_reconcile_count: number; p_unresolved: boolean }; Returns: boolean }
       touch_refund_check: { Args: { p_refund_id: number }; Returns: undefined }
-      admin_accept_mismatch: { Args: { p_admin_id: number; p_payment_id: number }; Returns: undefined }
+      admin_accept_mismatch: { Args: { p_admin_id: number; p_payment_id: number; p_received_amount: number }; Returns: undefined }
       create_extra_refund: {
         Args: {
           p_account_no: string

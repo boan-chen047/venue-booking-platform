@@ -72,8 +72,27 @@ create index idx_payments_pending_queue on public.payments (last_queried_at null
 alter table public.payment_notifications
   add column processed_at timestamptz,
   add column result       text;
-update public.payment_notifications set processed_at = received_at;
+-- 既有的通知：付款已經有結果的（已付款、已退款、失敗）、或檢查碼不對的，當成已處理；
+-- 付款還是待付款、24 小時內收到的正確通知，可能是舊版入帳前中斷的，留給排程重播（Codex 第 3 輪）
+update public.payment_notifications n set processed_at = n.received_at
+ where not n.is_valid
+    or n.received_at < now() - interval '24 hours'
+    or not exists (select 1 from public.payments p where p.merchant_trade_no = n.merchant_trade_no and p.status = 'pending');
 create index idx_notifications_unprocessed on public.payment_notifications (id) where processed_at is null and is_valid;
+
+-- 舊版把金額不符記在通知上（is_valid = false、invalid_reason = amount_mismatch），後台改讀付款上的欄位，回填過去。
+-- 實收金額照通知的 TradeAmt，不是正整數就記成實收不明（Codex 第 3 輪）
+update public.payments p
+   set anomaly = 'amount_mismatch',
+       received_amount = case when x.amt ~ '^[1-9][0-9]{0,8}$' then x.amt::int end,
+       anomaly_at = x.received_at
+  from (
+    select distinct on (merchant_trade_no) merchant_trade_no, payload->>'TradeAmt' as amt, received_at
+      from public.payment_notifications
+     where invalid_reason = 'amount_mismatch'
+     order by merchant_trade_no, id
+  ) x
+ where p.merchant_trade_no = x.merchant_trade_no and p.status in ('pending', 'failed') and p.anomaly is null;
 
 -- 退款：重複付款、金額不符的退款原因（F3）；上次向銀行查的時間（F15）
 alter table public.refunds drop constraint chk_refunds_reason;
@@ -685,6 +704,8 @@ declare
   v_slot_free   boolean;
   v_now         timestamptz;
   v_venue_ok    boolean;
+  v_check_start boolean := false; -- 這筆的結果跟「開場了沒」有關，拿到收據編號後要再確認一次（Codex 第 3 輪）
+  v_undo        boolean := false; -- 要扣回這筆逾時記下的未付款次數
 begin
   -- 1. 先不加鎖查出是哪筆預約（付款的預約編號建立後不會變）
   select booking_id into v_booking_id from public.payments where merchant_trade_no = p_trade_no;
@@ -728,7 +749,9 @@ begin
   --    預約如果是因為這筆在付款確認中，照「確定沒成立」收尾（settle_confirming_booking）
   if p_amount is distinct from v_booking.amount then
     update public.payments
-       set anomaly = 'amount_mismatch', received_amount = p_amount, anomaly_at = coalesce(anomaly_at, clock_timestamp()),
+       -- 綠界給的金額不是正數（空的、不是整數，後端轉成 -1）就記成實收不明（null）：寫進去會撞 received_amount > 0 的檢查、
+       -- 整筆回滾、異常記不下來（agy 第 3 輪）。實收不明的 admin_accept_mismatch 會擋，要管理者去綠界後台核對
+       set anomaly = 'amount_mismatch', received_amount = case when p_amount > 0 then p_amount end, anomaly_at = coalesce(anomaly_at, clock_timestamp()),
            ecpay_trade_no = coalesce(nullif(p_ecpay_trade_no, ''), ecpay_trade_no), payment_type = coalesce(nullif(p_payment_type, ''), payment_type),
            ecpay_paid_at = coalesce(p_paid_at, ecpay_paid_at), lease_until = null, last_queried_at = clock_timestamp()
      where id = v_payment.id;
@@ -766,6 +789,8 @@ begin
     if not (v_venue_ok and v_starts_at > clock_timestamp()) then
       perform public.expire_booking(v_booking_id);
       select * into v_booking from public.bookings where id = v_booking_id;
+    else
+      v_check_start := true;
     end if;
   end if;
 
@@ -778,6 +803,10 @@ begin
   elsif v_booking.status in ('pending', 'payment_confirming') then
     -- 一般情況：時段本來就鎖著（7a 留下來的剛過期待付款也是）
     v_result := 'paid';
+    -- 確認中、這筆不是期限內導回的：開場後才入帳要改待退款，拿到收據編號後再確認一次
+    if v_booking.status = 'payment_confirming' and (v_payment.returned_at is null or v_payment.returned_at >= v_booking.expires_at) then
+      v_check_start := true;
+    end if;
 
   elsif v_booking.status = 'expired' then
     -- 付款期限過了才付款成功：場次還沒開始、時段還空著（別人的過期保留先清掉）、場地啟用中、在開放時間內才成立
@@ -811,13 +840,10 @@ begin
     end if;
 
     if v_slot_free then
-      perform public.undo_unpaid_count(v_booking_id); -- 這筆逾時算過未付款次數，既然付了就還給他
+      v_undo := true; -- 這筆逾時算過未付款次數，既然付了就還給他（拿到收據編號、最後確認還沒開場之後才扣）
       v_result := 'paid';
+      v_check_start := true;
     else
-      -- 期限內就付清、只是通知晚到：一樣扣回（015 決定 ①）
-      if p_paid_at is not null and p_paid_at <= v_booking.expires_at then
-        perform public.undo_unpaid_count(v_booking_id);
-      end if;
       v_result := 'refund_pending';
     end if;
 
@@ -834,6 +860,25 @@ begin
   select name into v_name from public.users where id = v_booking.user_id;
   v_receipt_no := public.next_receipt_no('R');
   v_now := clock_timestamp();
+
+  -- 9. 等收據編號的鎖可能跨過開場：跟開場有關的成立，再確認一次，已經開場就改待退款（Codex 第 3 輪）。
+  --    這之後只改已經鎖住的資料，不會再等別人
+  if v_result = 'paid' and v_check_start and v_now >= v_starts_at then
+    if v_booking.status = 'pending' then
+      perform public.expire_booking(v_booking_id); -- 剛過期的待付款：照逾時處理（記次數、釋放時段）
+    else
+      delete from public.booking_slots where booking_id = v_booking_id;
+    end if;
+    v_result := 'refund_pending';
+    v_undo := false;
+  end if;
+  if v_result = 'refund_pending' and v_booking.status in ('pending', 'expired')
+     and p_paid_at is not null and p_paid_at <= v_booking.expires_at then
+    v_undo := true; -- 期限內就付清、只是通知晚到：一樣扣回（015 決定 ①）
+  end if;
+  if v_undo then
+    perform public.undo_unpaid_count(v_booking_id);
+  end if;
   update public.payments
      set status = 'paid', paid_at = v_now, ecpay_paid_at = p_paid_at,
          ecpay_trade_no = nullif(p_ecpay_trade_no, ''), payment_type = p_payment_type,
@@ -853,7 +898,7 @@ $$;
 -- 改成已收款、標成要退的款項（extra_reason = amount_mismatch），之後顧客在「付／退款」填帳戶退回綠界實收的金額。
 -- 不開付款收據：收據上的金額是預約金額，跟實收對不上。同一個交易寫操作紀錄。
 -- 錯誤：FORBIDDEN、NOT_FOUND、INVALID_STATE
-create function public.admin_accept_mismatch(p_admin_id bigint, p_payment_id bigint)
+create function public.admin_accept_mismatch(p_admin_id bigint, p_payment_id bigint, p_received_amount int)
 returns void
 language plpgsql
 set search_path = ''
@@ -869,14 +914,17 @@ begin
   perform 1 from public.bookings where id = v_booking_id for update;
   select * into v_payment from public.payments where id = p_payment_id for update;
   perform public.admin_lock(p_admin_id);
-  if v_payment.status <> 'pending' or v_payment.anomaly is distinct from 'amount_mismatch' or v_payment.received_amount is null then
+  -- 待付款或失敗的都可以（先被標失敗、補查才發現扣了款而且金額不符，Codex 第 3 輪）；
+  -- 實收金額要跟管理者畫面上核對的一樣，核對後、按下前被別的通知改掉就擋下來，請他重新整理再核對
+  if v_payment.status not in ('pending', 'failed') or v_payment.anomaly is distinct from 'amount_mismatch'
+     or v_payment.received_amount is null or v_payment.received_amount is distinct from p_received_amount then
     raise exception 'INVALID_STATE';
   end if;
   update public.payments
      set status = 'paid', extra_reason = 'amount_mismatch', paid_at = clock_timestamp()
    where id = p_payment_id;
   perform public.admin_audit(p_admin_id, 'accept_mismatch', 'payment', p_payment_id,
-    jsonb_build_object('status', 'pending', 'amount', v_payment.amount, 'received_amount', v_payment.received_amount),
+    jsonb_build_object('status', v_payment.status, 'amount', v_payment.amount, 'received_amount', v_payment.received_amount),
     jsonb_build_object('status', 'paid', 'extra_reason', 'amount_mismatch'));
 end;
 $$;
@@ -1075,7 +1123,12 @@ begin
     raise exception 'INVALID_STATE';
   end if;
 
-  v_amount := coalesce(v_payment.received_amount, v_payment.amount);
+  -- 金額不符退管理者核實過的實收金額；重複付款退這筆付款的金額。
+  -- 不能用 coalesce(實收, 金額)：先記過一次金額不符、後來又以正確金額入帳成重複付款的，會用到舊的異常金額（Codex 第 3 輪）
+  v_amount := case when v_payment.extra_reason = 'amount_mismatch' then v_payment.received_amount else v_payment.amount end;
+  if v_amount is null or v_amount <= 0 then
+    raise exception 'INVALID_STATE';
+  end if;
   begin
     insert into public.refunds (booking_id, payment_id, amount, reason, bank_code, account_no, account_masked)
     values (v_booking_id, p_payment_id, v_amount, 'extra_payment', p_bank_code, p_account_no, p_account_masked)

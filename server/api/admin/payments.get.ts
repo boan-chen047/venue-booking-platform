@@ -14,7 +14,8 @@ const MAX_ROWS = 1000
 
 /** 一筆付款在後台的狀態 */
 function adminStatus(p: { status: string, anomaly: string | null, extra_reason: string | null, returned_at: string | null, query_count: number }, bookingStatus: string): AdminPaymentStatus {
-  if (p.status === 'pending' && p.anomaly === 'amount_mismatch') return 'anomaly'
+  // 先被標失敗、補查才發現扣了款而且金額不符的也算（Codex 第 3 輪）
+  if ((p.status === 'pending' || p.status === 'failed') && p.anomaly === 'amount_mismatch') return 'anomaly'
   if (p.anomaly === 'unresolved' && (p.status === 'pending' || p.status === 'failed')) return 'unresolved'
   if (p.status === 'paid' && p.extra_reason === 'amount_mismatch') return 'mismatch_refund'
   if (p.status === 'paid' && p.extra_reason === 'duplicate') return 'duplicate'
@@ -45,7 +46,8 @@ export default defineEventHandler(async (event): Promise<AdminPayments> => {
     const b = p.booking!
     const deleted = !b.user?.name || !!b.user.deleted_at
     const shown = adminStatus(p, b.status)
-    const mismatch = p.received_amount !== null
+    // 金額不符：綠界給的金額不是正數時實收記成空的（實收不明），一樣算金額不符
+    const mismatch = p.received_amount !== null || p.anomaly === 'amount_mismatch'
     return {
       names: [b.user?.name ?? '', p.receipt_customer_name ?? ''],
       item: {
@@ -64,12 +66,17 @@ export default defineEventHandler(async (event): Promise<AdminPayments> => {
         // 金額不符的顯示綠界實際收到的，下面另外寫資料庫的金額
         amount: p.received_amount ?? p.amount,
         expected_amount: mismatch ? p.amount : null,
+        // 金額不符時綠界實收的金額；空的是實收不明（綠界給的金額不是正數），不能直接核實
+        received_amount: mismatch ? p.received_amount : null,
         status: shown,
       },
     }
   })
 
+  // KPI 只算這個月建立的付款；上個月建立、這個月才發現異常的只列出來，已收款算在建立的那個月（不重複算，agy 第 3 輪）
+  const createdIds = new Set((created.data ?? []).map(p => p.id))
   const all = rows.map(r => r.item)
+  const ofMonth = all.filter(i => createdIds.has(i.payment_id))
   const items = rows
     .filter(r => !status || r.item.status === status)
     .filter(r => !q || r.item.receipt_no?.includes(q) || r.names.some(n => n.includes(q)))
@@ -77,7 +84,7 @@ export default defineEventHandler(async (event): Promise<AdminPayments> => {
     .sort((a, b) => Date.parse(b.time) - Date.parse(a.time))
 
   // 已收款：這個月建立、錢確實收到的（含重複付款、核實後的金額不符；之後退了也算，退款另外在退款記錄）
-  const received = all.filter(i => ['paid', 'refunded', 'duplicate', 'mismatch_refund'].includes(i.status))
+  const received = ofMonth.filter(i => ['paid', 'refunded', 'duplicate', 'mismatch_refund'].includes(i.status))
   return {
     month,
     kpi: {

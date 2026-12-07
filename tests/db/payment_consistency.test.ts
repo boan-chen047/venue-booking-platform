@@ -243,7 +243,7 @@ describe.skipIf(!connectionString)('付款、退款的一致性（第 21 支 mig
       'public.note_unknown_query(bigint)',
       'public.finish_reconcile(bigint, integer, boolean)',
       'public.mark_paid(text, integer, text, text, timestamptz)',
-      'public.admin_accept_mismatch(bigint, bigint)',
+      'public.admin_accept_mismatch(bigint, bigint, integer)',
       'public.create_extra_refund(bigint, bigint, text, text, text)',
       'public.complete_refund(bigint, text, bigint)',
       'public.fail_refund(bigint, text, bigint)',
@@ -282,9 +282,11 @@ describe.skipIf(!connectionString)('付款、退款的一致性（第 21 支 mig
       // 顧客在核實前不能申請退款
       expect(await errorOf("select public.create_extra_refund($1, $2, $3, $4, '****9012')", [userId, payment.id, BANK, ACCOUNT]))
         .toBe('INVALID_STATE')
-      expect(await errorOf('select public.admin_accept_mismatch($1, $2)', [userId, payment.id])).toBe('FORBIDDEN')
+      expect(await errorOf('select public.admin_accept_mismatch($1, $2, $3)', [userId, payment.id, booking.amount - 1])).toBe('FORBIDDEN')
+      // 實收金額跟管理者畫面上核對的不一樣（核對後被別的通知改掉）：擋下來
+      expect(await errorOf('select public.admin_accept_mismatch($1, $2, $3)', [adminId, payment.id, booking.amount - 2])).toBe('INVALID_STATE')
 
-      await db.query('select public.admin_accept_mismatch($1, $2)', [adminId, payment.id])
+      await db.query('select public.admin_accept_mismatch($1, $2, $3)', [adminId, payment.id, booking.amount - 1])
       expect(await paymentState(payment)).toMatchObject({ status: 'paid', extra_reason: 'amount_mismatch', receipt_no: null })
       expect(await value<number>(db, `
         select count(*)::int as value from public.audit_logs where action = 'accept_mismatch' and target_id = $1 and admin_id = $2
@@ -296,6 +298,65 @@ describe.skipIf(!connectionString)('付款、退款的一致性（第 21 支 mig
       `, [userId, payment.id, BANK, ACCOUNT])
       expect(refund.amount).toBe(booking.amount - 1)
       expect(await refundState(refund.refund_id)).toMatchObject({ status: 'processing', reason: 'extra_payment', amount: booking.amount - 1 })
+    })
+
+    // agy 第 3 輪：綠界給的金額不是正數（空的、不是整數，後端轉成 -1）以前會撞實收金額的檢查、整筆回滾、異常記不下來
+    it.each([0, -1])('綠界給的金額是 %s：照樣記成金額不符、實收不明，不能直接核實', async (amount) => {
+      const userId = await newUser()
+      const adminId = await newAdmin()
+      const booking = await book(userId)
+      const payment = await startPayment(userId, booking)
+      expect(await markPaid(db, payment, amount)).toEqual({ result: 'amount_mismatch', booking_id: booking.id })
+      expect(await paymentState(payment)).toMatchObject({ status: 'pending', anomaly: 'amount_mismatch', received_amount: null })
+      expect(await errorOf('select public.admin_accept_mismatch($1, $2, $3)', [adminId, payment.id, booking.amount])).toBe('INVALID_STATE')
+    })
+
+    // Codex 第 3 輪：先被標失敗、補查才發現扣了款而且金額不符，管理者要能核實
+    it('付款失敗後才查到金額不符，管理者可以核實並退款', async () => {
+      const userId = await newUser()
+      const adminId = await newAdmin()
+      const booking = await book(userId)
+      const payment = await startPayment(userId, booking)
+      await markFailed(payment)
+      expect(await markPaid(db, payment, booking.amount + 50)).toMatchObject({ result: 'amount_mismatch' })
+      expect(await paymentState(payment)).toMatchObject({ status: 'failed', anomaly: 'amount_mismatch', received_amount: booking.amount + 50 })
+
+      await db.query('select public.admin_accept_mismatch($1, $2, $3)', [adminId, payment.id, booking.amount + 50])
+      expect(await paymentState(payment)).toMatchObject({ status: 'paid', extra_reason: 'amount_mismatch' })
+      const refund = await value<{ amount: number }>(db, `
+        select public.create_extra_refund($1, $2, $3, $4, '****9012') as value
+      `, [userId, payment.id, BANK, ACCOUNT])
+      expect(refund.amount).toBe(booking.amount + 50)
+    })
+
+    // Codex 第 3 輪：舊的異常金額不能拿來退款
+    it('先記過金額不符、後來以正確金額入帳成重複付款，退的是付款金額不是舊的異常金額', async () => {
+      const userId = await newUser()
+      const booking = await book(userId)
+      const first = await startPayment(userId, booking)
+      const second = await startPayment(userId, booking)
+      await markPaid(db, second, booking.amount + 999)
+      expect(await markPaid(db, first, booking.amount)).toMatchObject({ result: 'paid' })
+      expect(await markPaid(db, second, booking.amount)).toMatchObject({ result: 'duplicate_paid' })
+
+      const refund = await value<{ amount: number }>(db, `
+        select public.create_extra_refund($1, $2, $3, $4, '****9012') as value
+      `, [userId, second.id, BANK, ACCOUNT])
+      expect(refund.amount).toBe(booking.amount)
+    })
+
+    // agy 第 3 輪：兩筆都在期限內導回、都金額不符，預約不能卡在付款確認中
+    it('兩筆期限內導回的付款都金額不符，預約退回待付款，不會卡在付款確認中', async () => {
+      const userId = await newUser()
+      const booking = await book(userId)
+      const first = await startPayment(userId, booking)
+      const second = await startPayment(userId, booking)
+      await markReturned(first)
+      await markReturned(second)
+      await markPaid(db, first, booking.amount + 1)
+      expect(await bookingState(booking)).toMatchObject({ status: 'payment_confirming' })
+      await markPaid(db, second, booking.amount + 2)
+      expect(await bookingState(booking)).toMatchObject({ status: 'pending', slot_count: 1 })
     })
 
     it('金額不符的付款被導回，只記導回時間，不讓預約進入付款確認中', async () => {

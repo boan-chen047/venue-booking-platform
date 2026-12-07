@@ -115,6 +115,8 @@ export interface AdminPayments {
     amount: number
     /** 金額不符時：資料庫裡這筆預約的金額（amount 是綠界實際收到的） */
     expected_amount: number | null
+    /** 金額不符時綠界實收的金額，「核實並退款」帶回去比對；null 是實收不明（綠界給的金額不是正數） */
+    received_amount: number | null
     status: AdminPaymentStatus
   }[]
 }
