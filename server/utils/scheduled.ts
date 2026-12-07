@@ -186,6 +186,8 @@ export async function queryDuePayments(scope: CronScope = {}): Promise<PaymentJo
   const db = useDb()
 
   for (const p of due) {
+    // 這一輪領到的識別值；處理完（不論結果）放掉領取，下一輪不用等 2 分鐘過期
+    let held: string | null = null
     try {
       // 先領取（F16）：領不到代表另一輪正在問綠界這筆，跳過。
       // 次數也要跟撈出來時一樣：另一輪剛查完、加了次數的話，這邊手上的是舊資料，不再問一次（Codex 第 3 輪）。
@@ -201,6 +203,7 @@ export async function queryDuePayments(scope: CronScope = {}): Promise<PaymentJo
         .select('id')
       if (claimError) dbError('cron.payments.claim', claimError)
       if (!claimed.length) continue
+      held = token
 
       const q = await queryEcpay(config, p)
       result.checked++
@@ -258,6 +261,14 @@ export async function queryDuePayments(scope: CronScope = {}): Promise<PaymentJo
     catch (e) {
       result.errors++
       console.error('[cron] payment', p.id, e)
+    }
+    finally {
+      // 放掉自己的領取：只放識別值還是自己的那筆（被下一輪接手的不會被清掉，Codex 第 5 輪）。
+      // 以前綠界沒回應時領取要等 2 分鐘才過期，緊接著的下一輪查不到這筆（BDD C1-1、C1-2 抓到）
+      if (held) {
+        const { error } = await db.from('payments').update({ lease_until: null }).eq('id', p.id).eq('lease_token', held)
+        if (error) console.error('[cron] payment.release', p.id, error)
+      }
     }
   }
   return result

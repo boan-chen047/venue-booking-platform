@@ -35,6 +35,10 @@ Given(re(`${P}有一筆「已付款」的預約「(.+)」，今天這個小時�
     price_per_hour: 300, amount: 300, status: 'paid',
     created_at: created.toISOString(), expires_at: new Date(created.getTime() + 15 * 60e3).toISOString(), paid_at: created.toISOString(),
   }).select('id').single(), '建預約')
+  // 真的已付款預約一定有一筆成立用的已付款付款（021 起取消時先找它，再判斷取消期限）；這裡一起建，資料才跟真的一樣
+  check(await db.from('payments').insert({
+    booking_id: row.id, merchant_trade_no: `BDD${row.id}T${Date.now() % 1e9}`, amount: 300, status: 'paid', paid_at: created.toISOString(),
+  }), '建付款')
   ;(await world.actor(who)).bookingIds.push(row.id)
 })
 
