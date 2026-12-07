@@ -13,6 +13,9 @@ import { Carousel, CarouselContent, CarouselItem } from '@/components/ui/carouse
 
 const props = defineProps<{ photoUrls: string[], type: string, name: string }>()
 
+/** 讀不到的照片（記網址：換了新照片網址就會再試）。幻燈片上改畫球場線、大圖改顯示文字，不顯示破圖（12/03 檢查 R2-10） */
+const broken = ref(new Set<string>())
+
 const AUTOPLAY_MS = 4000
 // 外掛設 playOnInit: false，播不播由這個元件決定（減少動態效果、大圖開著時不播）。
 // stopOnInteraction: true：外掛只在手指按下時暫停、不管放開；放開後由下面的 pointerUp 決定要不要繼續
@@ -154,11 +157,15 @@ const control = 'z-[2] flex cursor-pointer items-center justify-center rounded-f
         :inert="i !== current"
       >
         <button type="button" tabindex="-1" class="absolute inset-0 size-full cursor-zoom-in" @click="zoom(i, $event)">
+          <VenueArt v-if="broken.has(url)" :type="props.type" fill />
           <img
+            v-else
+            :ref="(el) => { if (isBrokenImage(el)) broken.add(url) }"
             :src="url"
             :alt="`${props.name}照片 ${i + 1}`"
             class="absolute inset-0 size-full object-cover"
             :loading="i === 0 ? 'eager' : 'lazy'"
+            @error="broken.add(url)"
           >
         </button>
       </CarouselItem>
@@ -213,11 +220,13 @@ const control = 'z-[2] flex cursor-pointer items-center justify-center rounded-f
         @close-auto-focus="onCloseAutoFocus"
       >
         <DialogTitle class="sr-only">{{ props.name }}照片 {{ (zoomed ?? 0) + 1 }}</DialogTitle>
+        <p v-if="zoomed !== null && broken.has(props.photoUrls[zoomed]!)" class="text-[16px] text-white">這張照片讀不到</p>
         <img
-          v-if="zoomed !== null"
+          v-else-if="zoomed !== null"
           :src="props.photoUrls[zoomed]"
           :alt="`${props.name}照片 ${zoomed + 1}`"
           class="max-h-full max-w-[min(1200px,100%)] rounded-md object-contain"
+          @error="broken.add(props.photoUrls[zoomed]!)"
         >
         <DialogClose
           class="absolute top-[max(12px,env(safe-area-inset-top))] right-[max(12px,env(safe-area-inset-right))] flex size-11 cursor-pointer items-center justify-center rounded-full bg-black/55 text-white ring-1 ring-white/25 backdrop-blur hover:bg-black/75 focus-visible:outline-2 focus-visible:outline-white"

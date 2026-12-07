@@ -11,9 +11,13 @@ definePageMeta({ middleware: 'member' })
 useHead({ title: '退款結果' })
 
 const id = Number(useRoute().params.id)
-const { booking, error, refresh } = await useBooking(id)
-const refund = computed(() => booking.value?.refund)
-if (error.value || !refund.value) throw createError({ statusCode: 404, statusMessage: '這筆預約沒有退款', fatal: true })
+const { booking: fetched, error, refresh } = await useBooking(id)
+if (error.value || !fetched.value?.refund) throw createError({ statusCode: 404, statusMessage: '這筆預約沒有退款', fatal: true })
+// 畫面用的資料：只在讀成功時換新。自動更新最後一次讀取失敗時，Nuxt 會把資料清掉、整頁消失，
+// 這裡保留上一份，上面提示「更新失敗」並給「重新讀取」（12/03 檢查 N7、12/07 問題盤點）
+const booking = shallowRef(fetched.value)
+watch(fetched, (v) => { if (v?.refund) booking.value = v })
+const refund = computed(() => booking.value.refund)
 
 const POLL_MS = 3000
 const MAX_WAIT_MS = 60_000
@@ -25,11 +29,13 @@ const { pause } = useIntervalFn(async () => {
   waited.value += POLL_MS
   // 查詢失敗不影響畫面：照舊重新讀明細，3 秒後再試
   await $fetch(`/api/bookings/${id}/refund-check`, { method: 'POST' }).catch(() => {})
-  await refresh()
+  // 上一次還沒回來就等它，不要取消重發（網路慢超過 3 秒時，一直取消會永遠拿不到新資料）
+  await refresh({ dedupe: 'defer' })
 }, POLL_MS)
 
 const summary = computed(() => {
-  const f = refund.value!
+  const f = refund.value
+  if (!f) return []
   return [
     { label: '退款金額', value: `$${f.amount.toLocaleString('en-US')}` },
     { label: '退回帳戶', value: `${f.bank_name} ${f.account_masked}` },
@@ -40,6 +46,10 @@ const summary = computed(() => {
 
 <template>
   <main v-if="booking && refund" class="mx-auto w-[min(760px,100%-32px)] py-10 pb-20">
+    <NoticeBox v-if="error" tone="error" class="mb-4">
+      更新失敗，下面是上一次讀到的資料。
+      <button type="button" class="ml-2 inline-flex min-h-11 cursor-pointer items-center font-bold text-primary underline" @click="refresh()">重新讀取</button>
+    </NoticeBox>
     <AppPanel body="white" class="text-center">
       <!-- aria-live：狀態自動更新時，讀螢幕軟體會讀出新的結果 -->
       <div aria-live="polite" class="px-2 py-4">

@@ -49,19 +49,47 @@ function conflictText(c: AdminBookingConflict): string {
   const hold = c.status === 'pending' && c.hold_expires_at
     ? `，保留到 ${new Date(c.hold_expires_at).toLocaleTimeString('zh-TW', { timeZone: 'Asia/Taipei', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })}`
     : ''
-  return `${c.customer} ${c.venue_name} ${formatSlotDate(c.date)} ${formatHour(c.start_hour)}–${formatHour(c.start_hour + c.hours)}（${STATUS_TEXT[c.status]}${hold}）`
+  return `${[c.customer, c.venue_name].filter(Boolean).join(' ')} ${formatSlotDate(c.date)} ${formatHour(c.start_hour)}–${formatHour(c.start_hour + c.hours)}（${STATUS_TEXT[c.status]}${hold}）`
 }
 
 // ── 修改場地 ──
 const form = reactive({ name: '', type: '', price_per_hour: '', capacity: '', open_hour: 9, close_hour: 21, equipment: '', notes: '' })
+/**
+ * 表單載入當下的值（基準）。「改了哪些欄位」跟它比，不跟最新讀到的場地資料比：
+ * 另一個分頁先改了價格、這邊動完照片重新讀資料後，沒動過的價格欄還是舊值，跟最新資料一比會被當成改過、存回舊價（12/03 檢查 R3-11）
+ */
+const baseline = shallowRef<typeof form>({ ...form })
+type FormValues = typeof form
+const formOf = (v: NonNullable<typeof current.value>): FormValues => ({
+  name: v.name, type: v.type, price_per_hour: String(v.price_per_hour), capacity: String(v.capacity),
+  open_hour: v.open_hour, close_hour: v.close_hour, equipment: v.equipment, notes: v.notes,
+})
 function resetForm() {
   const v = current.value
   if (!v) return
-  Object.assign(form, {
-    name: v.name, type: v.type, price_per_hour: String(v.price_per_hour), capacity: String(v.capacity),
-    open_hour: v.open_hour, close_hour: v.close_hour, equipment: v.equipment, notes: v.notes,
-  })
+  baseline.value = formOf(v)
+  Object.assign(form, baseline.value)
 }
+/** 這一欄算不算改過：名稱、類型、價格、人數去掉前後空白再比（送出時也是去掉空白送），其他照原樣比 */
+const TRIMMED = new Set<keyof FormValues>(['name', 'type', 'price_per_hour', 'capacity'])
+function edited(k: keyof FormValues): boolean {
+  const a = form[k]
+  const b = baseline.value[k]
+  return TRIMMED.has(k) ? String(a).trim() !== String(b) : a !== b
+}
+// 同一個場地重新讀到新資料（別的分頁改了價格、動完照片後重讀）：沒編輯過的欄位跟著換成新值、基準也跟著換；
+// 編輯過的欄位留著、基準不動，存的時候照樣當成有改（12/07 審查）
+watch(current, (v, old) => {
+  if (!v || !old || v.id !== old.id) return
+  const next = formOf(v)
+  const base: FormValues = { ...baseline.value }
+  for (const k of Object.keys(next) as (keyof FormValues)[]) {
+    if (edited(k)) continue
+    Object.assign(form, { [k]: next[k] })
+    Object.assign(base, { [k]: next[k] })
+  }
+  baseline.value = base
+})
 // 只在換場地時重設：同一個場地存檔後重新讀資料，不要洗掉另一個表單正在填的內容（存檔成功時自己重設）
 watch(() => current.value?.id, resetForm, { immediate: true })
 function revert() {
@@ -80,21 +108,16 @@ watch(() => current.value?.id, () => { message.value = null })
  * 在這裡先 Number() 的話，填錯的「abc」會變成 NaN、送出去變 null，被當成沒改
  */
 const changes = computed(() => {
-  const v = current.value
-  if (!v) return {}
+  if (!current.value) return {}
   const next: Record<string, unknown> = {}
-  if (form.name.trim() !== v.name) next.name = form.name.trim()
-  if (form.type.trim() !== v.type) next.type = form.type.trim()
-  if (form.price_per_hour.trim() !== String(v.price_per_hour)) next.price_per_hour = form.price_per_hour.trim()
-  if (form.capacity.trim() !== String(v.capacity)) next.capacity = form.capacity.trim()
-  if (form.open_hour !== v.open_hour) next.open_hour = form.open_hour
-  if (form.close_hour !== v.close_hour) next.close_hour = form.close_hour
-  if (form.equipment !== v.equipment) next.equipment = form.equipment
-  if (form.notes !== v.notes) next.notes = form.notes
+  for (const k of Object.keys(baseline.value) as (keyof FormValues)[]) {
+    if (edited(k)) next[k] = TRIMMED.has(k) ? String(form[k]).trim() : form[k]
+  }
   return next
 })
 const dirty = computed(() => Object.keys(changes.value).length > 0)
 
+// at＝'active' 是停用／重新啟用：只改狀態，成功後不重設表單，管理者改到一半還沒存的欄位留著（12/03 檢查 R3-11）
 async function patch(body: Record<string, unknown>, done: string, conflictLead: string, at: 'form' | 'active' = 'form') {
   if (!current.value) return
   // 送出時是哪個場地：完成前管理者可能已經切到別的場地、開始填了，那時不要重設表單、也不顯示提示
@@ -108,7 +131,7 @@ async function patch(body: Record<string, unknown>, done: string, conflictLead: 
     await $fetch(`/api/admin/venues/${venueId}`, { method: 'PATCH', body })
     await refresh()
     if (current.value?.id === venueId) {
-      resetForm()
+      if (at === 'form') resetForm()
       message.value = { tone: 'info', text: done, conflicts: [] }
     }
   }
@@ -164,6 +187,8 @@ async function createVenue() {
 const photoMessage = ref<{ tone: 'info' | 'error', text: string } | null>(null)
 watch(() => current.value?.id, () => { photoMessage.value = null })
 const photoBusy = ref(false)
+/** 讀不到的照片網址（縮圖改顯示「照片讀不到」） */
+const brokenPhotos = ref(new Set<string>())
 const PHOTO_CODE_TEXT: Record<string, string> = { PHOTO_TYPE: PHOTO_MESSAGES.type, PHOTO_SIZE: PHOTO_MESSAGES.size, PHOTO_LIMIT: PHOTO_MESSAGES.limit }
 function photoError(e: unknown, fallback: string): string {
   const code = (e as ApiError).data?.data?.code ?? (e as { code?: string }).code
@@ -241,9 +266,11 @@ const deletePhoto = (url: string) => photoAction(
 
 // ── 暫停開放 ──
 const closureForm = reactive({ date: '', start_hour: 9, end_hour: 21, reason: '' })
+// 換場地：時間重設成新場地的整段開放時間，日期和原因也清掉，要重新選過才能送出；
+// 不然上一個場地填的日期會帶過來，直接按送出就把新場地整天關掉（12/03 檢查 R9-03）
 watch(() => current.value?.id, () => {
   const v = current.value
-  if (v) Object.assign(closureForm, { start_hour: v.open_hour, end_hour: v.close_hour })
+  if (v) Object.assign(closureForm, { date: '', reason: '', start_hour: v.open_hour, end_hour: v.close_hour })
 }, { immediate: true })
 // 同一個場地改了開放時間：暫停開放的開始、結束超出新範圍就夾回來，不然下拉選單會變空白
 watch(() => [current.value?.open_hour, current.value?.close_hour], () => {
@@ -425,7 +452,9 @@ onMounted(() => {
             <ul v-if="current.photo_urls.length" class="grid grid-cols-[repeat(auto-fill,minmax(216px,1fr))] gap-3">
               <li v-for="(url, i) in current.photo_urls" :key="url" class="grid gap-1.5" :aria-label="photoName(url)">
                 <div class="relative aspect-[2/1] overflow-hidden rounded-md bg-muted">
-                  <img :src="url" :alt="photoName(url)" class="size-full object-cover" loading="lazy">
+                  <!-- 讀不到的照片顯示文字，管理者看得出來是哪張壞了、可以刪掉重傳（12/03 檢查 R2-10） -->
+                  <span v-if="brokenPhotos.has(url)" class="flex size-full items-center justify-center text-[13px] text-muted-foreground">照片讀不到</span>
+                  <img v-else :ref="(el) => { if (isBrokenImage(el)) brokenPhotos.add(url) }" :src="url" :alt="photoName(url)" class="size-full object-cover" loading="lazy" @error="brokenPhotos.add(url)">
                   <span v-if="i === 0" class="absolute top-1.5 left-1.5 rounded-[5px] bg-black/50 px-1.5 text-[11px] font-bold text-white">卡片照片</span>
                 </div>
                 <p class="truncate text-[13px]" :title="photoName(url)">{{ photoName(url) }}</p>

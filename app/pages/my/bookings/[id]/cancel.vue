@@ -55,11 +55,15 @@ const MESSAGES: Record<string, string> = {
 }
 const sending = ref(false)
 const sendError = ref<string | null>(null)
+// 登入過期：畫面上的登入狀態改成訪客，錯誤下面放「重新登入」，登入完回到這一頁（12/03 檢查 R5-03）
+const { auth, login } = useMe()
+const loginExpired = ref(false)
 
 async function submit() {
   if (sending.value || (needsAccount.value && !account.value)) return
   sending.value = true
   sendError.value = null
+  loginExpired.value = false
   try {
     const url = mode.value === 'pending' || mode.value === 'paid' ? `/api/bookings/${id}/cancel` : `/api/bookings/${id}/refunds`
     const r = await $fetch<CancelResult>(url, { method: 'POST', body: needsAccount.value ? account.value : {} })
@@ -78,6 +82,10 @@ async function submit() {
   catch (e: unknown) {
     const data = (e as { data?: { data?: { code?: string, message?: string } } }).data?.data
     sendError.value = (data?.code === 'INVALID_BANK_ACCOUNT' && data.message) || (data?.code && MESSAGES[data.code]) || '沒辦法送出，請稍後再試一次。'
+    if (data?.code === 'UNAUTHENTICATED') {
+      auth.value = { state: 'guest' }
+      loginExpired.value = true
+    }
     sending.value = false
   }
 }
@@ -143,7 +151,10 @@ const refundNote = computed(() => (
         </AppPanel>
       </template>
 
-      <NoticeBox v-if="sendError" tone="error" role="alert">{{ sendError }}</NoticeBox>
+      <NoticeBox v-if="sendError" tone="error" role="alert">
+        {{ sendError }}
+        <button v-if="loginExpired" type="button" class="ml-2 inline-flex min-h-11 cursor-pointer items-center font-bold text-primary underline" @click="login()">重新登入</button>
+      </NoticeBox>
 
       <div v-reveal class="reveal flex flex-wrap justify-between gap-3">
         <ActionButton kind="ghost" :to="`/my/bookings/${booking.id}`">先不要</ActionButton>

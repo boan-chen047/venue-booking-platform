@@ -13,7 +13,22 @@ const valid = defineModel<boolean>('valid', { default: false })
 const value = defineModel<{ bank_code: string, account_no: string } | null>('account', { default: null })
 
 // 銀行清單是公開資料，幾百筆，一次讀回來在瀏覽器篩選，打字時不用每個字都問後端
-const { data: banks } = await useFetch<Bank[]>('/api/banks', { default: () => [] })
+// 讀取中、讀不到、真的查無這家銀行分開說：讀不到時不能說「找不到這家銀行」，顧客會以為代號打錯（12/03 檢查 R5-06）。
+// 讀不到時在輸入框下面放「重新讀取」（不放在下拉清單裡：只用鍵盤的人按 Tab 時清單就收起來了，會按不到），
+// 已經打的字留著，讀完焦點回到銀行欄位；一樣要從清單選到銀行才能送出
+const { data: banks, status: banksStatus, refresh: refetchBanks } = await useFetch<Bank[]>('/api/banks', { default: () => [] })
+const retryButton = ref<HTMLButtonElement>()
+async function reloadBanks() {
+  await refetchBanks()
+  if (banksStatus.value !== 'error') {
+    document.getElementById('bank')?.focus()
+    open.value = true
+    return
+  }
+  // 又讀不到：讀取中按鈕會暫時拿掉，重新出現後把焦點放回去，只用鍵盤的人可以直接再按一次
+  await nextTick()
+  retryButton.value?.focus()
+}
 
 const keyword = ref('')
 const bank = ref<Bank | null>(null)
@@ -67,6 +82,7 @@ function onKeydown(e: KeyboardEvent) {
 const digits = computed(() => normalizeAccount(typed.value))
 const bankError = computed(() => {
   if (bank.value || !keyword.value.trim() || open.value) return ''
+  if (banksStatus.value === 'error') return '讀不到銀行清單，請按「重新讀取」。'
   return '請從清單選一家銀行。'
 })
 const accountError = computed(() => {
@@ -129,10 +145,14 @@ watchEffect(() => {
             <b class="w-10 text-[16px]">{{ b.code }}</b>{{ b.name }}
           </li>
         </ul>
-        <p v-else-if="open && keyword.trim() && !bank" class="absolute inset-x-0 top-[calc(100%+6px)] z-[5] rounded-md border border-border bg-card px-4 py-3 text-[13px] text-muted-foreground shadow-panel">
-          找不到這家銀行，請確認代號或名稱。
+        <p v-else-if="open && keyword.trim() && !bank && banksStatus !== 'error'" class="absolute inset-x-0 top-[calc(100%+6px)] z-[5] rounded-md border border-border bg-card px-4 py-3 text-[13px] text-muted-foreground shadow-panel">
+          {{ banksStatus === 'pending' ? '銀行清單讀取中…' : '找不到這家銀行，請確認代號或名稱。' }}
         </p>
       </div>
+      <p v-if="banksStatus === 'error'" class="mt-1 flex flex-wrap items-center text-[13px] text-muted-foreground">
+        讀不到銀行清單。
+        <button ref="retryButton" type="button" class="ml-1 inline-flex min-h-11 cursor-pointer items-center font-bold text-primary underline" @click="reloadBanks()">重新讀取</button>
+      </p>
     </FormField>
 
     <FormField label="帳號" for="account" hint="空白和「-」會自動去掉，照存摺抄就可以。" :error="accountError">

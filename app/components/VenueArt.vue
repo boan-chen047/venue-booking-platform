@@ -4,6 +4,12 @@
 // fill：填滿外層（場地詳細頁的大照片），不固定 2:1、不顯示「場地照片」小標
 const props = defineProps<{ photoUrl?: string | null, type: string, alt?: string, dim?: boolean, fill?: boolean }>()
 
+// 照片讀不到（檔案壞了、被刪了、網路出錯）就改畫球場線，不顯示破圖（12/03 檢查 R2-10）；照片網址換了再試一次
+const failed = ref(false)
+watch(() => props.photoUrl, () => { failed.value = false })
+const img = ref<HTMLImageElement>()
+onMounted(() => { if (isBrokenImage(img.value)) failed.value = true })
+
 type Art = 'badminton' | 'tt' | 'basket' | 'room'
 const art = computed<Art>(() => {
   if (props.type.includes('羽球')) return 'badminton'
@@ -22,7 +28,7 @@ const BG: Record<Art, string> = {
 
 <template>
   <div class="overflow-hidden" :class="[fill ? 'absolute inset-0' : 'relative aspect-[2/1]', dim && 'saturate-[.25] brightness-95']">
-    <img v-if="photoUrl" :src="photoUrl" :alt="alt ?? ''" class="absolute inset-0 size-full object-cover" loading="lazy">
+    <img v-if="photoUrl && !failed" ref="img" :src="photoUrl" :alt="alt ?? ''" class="absolute inset-0 size-full object-cover" loading="lazy" @error="failed = true">
     <div v-else class="absolute inset-0 bg-gradient-to-br" :class="BG[art]">
       <svg viewBox="0 0 400 200" preserveAspectRatio="xMidYMid slice" class="absolute inset-0 size-full" aria-hidden="true">
         <rect width="400" height="200" fill="url(#venue-art-floor)" />

@@ -218,14 +218,24 @@ When(re(`${P}替「(.+)」上傳一張 (JPG|PNG|WebP|GIF)、(\\d+(?:\\.\\d+)?)MB
   await choosePhoto(page, photoFile(`測試.${format.toLowerCase()}`, Number(size) * MB))
 })
 
-/** 直接把照片網址寫進資料庫（不真的上傳，Storage 裡沒有檔案；只看順序、檔名、張數的情境用） */
+/**
+ * 直接準備好照片（不經過後台畫面；只看順序、檔名、張數的情境用）：把 1×1 的測試小圖放進 Storage，再把網址寫進資料庫。
+ * 12/07 起畫面上讀不到的照片會換成佔位圖（R2-10），所以 Storage 裡一定要有檔案，不然畫面上找不到 <img>。
+ * 測試場地資料夾裡的檔案跑完會被清掉（support/db.ts 的清理）
+ */
 async function setPhotos(world: World, venue: string, list: string[]): Promise<string[]> {
   const id = world.venueId(venue)
-  const urls = list.map((name, i) => {
-    const ext = name.split('.').at(-1)!.toLowerCase()
-    const type = Object.keys(PHOTO_TYPES).find(t => PHOTO_TYPES[t] === ext) ?? 'image/jpeg'
-    return db.storage.from(PHOTO_BUCKET).getPublicUrl(photoPath(id, name, type, i.toString(16).padStart(12, '0'))).data.publicUrl
-  })
+  const bucket = db.storage.from(PHOTO_BUCKET)
+  // 一張一張傳：同時傳的話，一張失敗就先結束，其他的還在傳，清理可能比它們早，留下沒刪到的測試照片（12/07 審查）
+  const urls: string[] = []
+  for (const [i, name] of list.entries()) {
+    const file = photoFile(name)
+    const type = Object.keys(PHOTO_TYPES).find(t => PHOTO_TYPES[t] === name.split('.').at(-1)!.toLowerCase()) ?? 'image/jpeg'
+    const path = photoPath(id, name, type, i.toString(16).padStart(12, '0'))
+    const { error } = await bucket.upload(path, file.buffer, { contentType: file.mimeType, upsert: true })
+    if (error) throw new Error(`測試照片上傳失敗：${error.message}`)
+    urls.push(bucket.getPublicUrl(path).data.publicUrl)
+  }
   check(await db.from('venues').update({ photo_urls: urls }).eq('id', id), '設定照片')
   return urls
 }

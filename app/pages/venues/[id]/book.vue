@@ -76,7 +76,8 @@ function dropUnbookable(at: Date): boolean {
   const r = range.value
   if (!r) return false
   for (let h = r.start; h <= r.end; h++) {
-    if (free.value.includes(h) && isBookable(date.value, h, at)) continue
+    // 時段讀不到（day 被清空）時只看截止時間：空的清單不代表被訂走（12/07 審查）
+    if ((!day.value || free.value.includes(h)) && isBookable(date.value, h, at)) continue
     range.value = null
     warning.value = null
     problem.value = isBookable(date.value, h, at)
@@ -86,7 +87,20 @@ function dropUnbookable(at: Date): boolean {
   }
   return false
 }
-watch(free, () => { if (!loading.value && !sending.value) dropUnbookable(now.value) })
+// 時段讀取失敗（day 被清空）時不檢查：空的清單不代表時段被訂走，不能拿來清掉顧客選好的時段（12/07 審查）
+watch(free, () => { if (!loading.value && !sending.value && day.value) dropUnbookable(now.value) })
+
+// 網址跟著目前的日期和選好的時段（replace，不多一筆上一頁）：頁首的「登入」只帶目前的網址，
+// 這樣從頁首或「登入並送出」去登入，回來時段都還在；重新整理也一樣（12/07 審查）。
+// 掛載時也對一次：網址帶來的時段可能在 initialRange() 被縮短或拿掉，不對的話頁首登入會帶回原本那一段
+function syncQuery() {
+  const r = range.value
+  const q = { ...route.query, date: date.value, hour: r ? String(r.start) : undefined, hours: r ? String(r.end - r.start + 1) : undefined }
+  if (q.date === route.query.date && q.hour === route.query.hour && q.hours === route.query.hours) return
+  navigateTo({ query: q }, { replace: true })
+}
+watch([date, range], () => { if (import.meta.client) syncQuery() })
+onMounted(syncQuery)
 
 function pick(h: number) {
   if (loading.value || sending.value) return
@@ -143,6 +157,11 @@ async function submit() {
   const picked = { date: date.value, start: range.value.start, hours: hours.value }
   // 要登入、而且完成第一次登入才能預約（B2）。
   // 登入會離開這一頁，所以把選好的日期和時段放在網址裡帶著走，回來時還是選好的，不用重選（A1）。
+  // 已登入要直接送出：手上要有這天的時段資料（讀不到時上面不檢查有沒有被訂走，不能就這樣送）
+  if (me.value && !day.value) {
+    problem.value = '暫時讀不到最新的時段，請重新整理頁面後再送出。'
+    return
+  }
   if (!me.value) {
     const back = `/venues/${id}/book?date=${picked.date}&hour=${picked.start}&hours=${picked.hours}`
     if (auth.value.state === 'onboarding') return navigateTo(`${WELCOME_PATH}?redirect=${encodeURIComponent(back)}`)
@@ -186,8 +205,10 @@ async function submit() {
         problem.value = `你的帳號已被停權，不能預約${info.reason ? `。原因：${info.reason}` : '。'}`
         break
       case 'UNAUTHENTICATED':
-        // 登入過期了（例如在別的裝置申請過刪除帳號）
-        problem.value = '登入已經過期，請重新登入再送出。'
+        // 登入過期了（例如在別的裝置申請過刪除帳號）：畫面上的登入狀態改成訪客，按鈕變成「登入並送出」，
+        // 選好的時段留著，按下去會帶著這個時段去登入，回來照原本的規則重新檢查（12/03 檢查 R5-03）
+        auth.value = { state: 'guest' }
+        problem.value = '登入已經過期。選好的時段還在，請按「登入並送出」重新登入。'
         break
       case 'NOT_FOUND':
         // 開著這頁時場地被停用了
@@ -199,15 +220,36 @@ async function submit() {
       default:
         problem.value = '送出失敗，請稍後再試一次。'
     }
-    // 時段狀態可能已經變了：清掉選取、重新載入
-    range.value = null
-    warning.value = null
+    // 時段狀態可能已經變了：清掉選取、重新載入（登入過期的不清，重新登入後直接送同一段）
+    if (info?.code !== 'UNAUTHENTICATED') {
+      range.value = null
+      warning.value = null
+    }
     // 場地也重新讀（管理者可能剛改了價格、開放時間）；讀不到（場地剛停用、網路斷了）就留著原本的資料，
     // 不然 useFetch 的 refresh 失敗會把場地清空，整頁連錯誤說明都不見
     await Promise.all([
       refresh(),
       $fetch<VenueDetail>(`/api/venues/${id}`).then((v) => { venue.value = v }).catch(() => {}),
     ])
+    if (info?.code === 'UNAUTHENTICATED') {
+      // 等回應的時候過了當天最後一場的截止、或場地縮短開放時間，重新讀回來可能換成別天：
+      // 留著選取會變成「別天的同一個整點」，重新登入後就訂到別天，所以清掉請顧客重選（12/07 審查）
+      if (date.value !== picked.date) {
+        range.value = null
+        warning.value = null
+        problem.value = `登入已經過期，而且 ${formatSlotDate(picked.date)} 已經沒有能預約的時段了。請重新登入後再選。`
+      }
+      // 時段重新讀取失敗：不知道選的時段還空不空，選取留著，不說「已經不能預約」。
+      // 按「登入並送出」回來後，頁面重新讀時段，initialRange() 會再確認整段都還空著才選上（12/07 審查）
+      else if (!day.value) {
+        problem.value = '登入已經過期，而且暫時讀不到最新的時段。請按「登入並送出」重新登入，回來後會重新確認時段還能不能預約。'
+      }
+      // 同一天：送出中自動檢查（watch(free)）是停著的，這裡主動再檢查一次整段還能不能訂；
+      // 不能訂就清掉並說明（剛被訂走、剛過截止）。還能訂的留著，網址也已經跟著選取（見上面的 syncQuery）
+      else if (dropUnbookable(new Date())) {
+        problem.value = `登入已經過期。${problem.value}`
+      }
+    }
   }
   finally {
     // 正在跳去綠界時按鈕維持「送出中」，不讓人再按一次

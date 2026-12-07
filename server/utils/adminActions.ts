@@ -62,13 +62,15 @@ async function describeConflicts(raw: RawConflict[]): Promise<AdminBookingConfli
   const { data, error } = await db.from('bookings')
     .select('id, user:users(name, deleted_at), venue:venues(name)')
     .in('id', ids)
-  if (error) dbError('admin.conflicts', error)
-  const byId = new Map((data ?? []).map(b => [b.id, b]))
+  // 補查姓名、場地名稱失敗：衝突已經確定了，照樣回 409 和日期、時段、狀態，名稱改用通用文字，
+  // 不要因為補查失敗變成 500「系統錯誤」，管理者才知道是被預約擋下（12/03 檢查 R4-10）
+  if (error) console.error('[admin.conflicts] 補查名稱失敗：', error.message)
+  const byId = new Map((error ? [] : data ?? []).map(b => [b.id, b]))
   return raw.map((c) => {
     const b = byId.get(c.booking_id)
     return {
       booking_id: c.booking_id,
-      customer: customerLabel(b?.user),
+      customer: b ? customerLabel(b.user) : '顧客',
       venue_name: b?.venue?.name ?? '',
       date: c.date,
       start_hour: c.start_hour,

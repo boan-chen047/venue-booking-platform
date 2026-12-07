@@ -39,7 +39,10 @@ const now = useClock()
 const { now: serverNow, read: readServerNow } = useServerNow(() => booking.value?.server_time, 'booking-detail-now')
 const canPayNow = computed(() => !!booking.value.can_pay && serverNow.value < Date.parse(booking.value.pay_before))
 // 照伺服器時間已經過了付款期限、重新讀取還沒回來（或失敗了）：先不給「取消並重新預約」，免得點進去才知道已失效（12/07 第 4 輪審查）
-const expiredByClock = computed(() => booking.value.status === 'pending' && serverNow.value >= Date.parse(booking.value.expires_at))
+// 倒數元件每一幀都在算、這裡每秒才更新：倒數一歸零（@expired）就先收起來，不等下一秒（12/07 第 5 輪審查）；讀到新資料再重新判斷
+const countdownDone = ref(false)
+watch(booking, () => { countdownDone.value = false })
+const expiredByClock = computed(() => booking.value.status === 'pending' && (countdownDone.value || serverNow.value >= Date.parse(booking.value.expires_at)))
 const shownStatus = computed(() => {
   const b = booking.value
   return b.status === 'paid' && sessionEnd(b).getTime() <= now.value.getTime() ? 'done' : b.status
@@ -134,7 +137,7 @@ const action = computed(() => {
 
         <!-- 待付款：倒數到付款期限，和前往付款的按鈕 -->
         <div v-if="booking.status === 'pending'" class="mt-4 border-t border-dashed border-border pt-4">
-          <HoldCountdown :expires-at="booking.expires_at" :clock="readServerNow" tone="mine" @expired="refresh()" />
+          <HoldCountdown :expires-at="booking.expires_at" :clock="readServerNow" tone="mine" @expired="countdownDone = true; refresh()" />
           <NoticeBox v-if="payError" tone="error" class="mt-3">{{ payError }}</NoticeBox>
           <ActionButton v-if="canPayNow" kind="book" size="wide" class="mt-4 h-[52px] text-[16px]" :disabled="paying" @click="goPay(booking.id)">
             {{ paying ? '前往付款中…' : '前往付款' }}

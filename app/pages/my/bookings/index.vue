@@ -24,7 +24,8 @@ const query = computed(() => ({
   month: one(route.query.month) || undefined,
   page: one(route.query.page) || undefined,
 }))
-const { data } = await useFetch<BookingList>('/api/bookings', { query })
+// 讀取失敗時顯示錯誤和「重新讀取」，不要顯示「目前沒有正在進行的預約」讓顧客以為預約不見了（12/07 問題盤點，R5-05 的這一頁）
+const { data, error, refresh } = await useFetch<BookingList>('/api/bookings', { query })
 
 /** 改網址上的條件。換區、換篩選都回到第 1 頁 */
 function go(patch: Record<string, string | undefined>) {
@@ -86,6 +87,10 @@ function dateParts(date: string) {
       id="booking-panel" role="tabpanel" tabindex="0" :aria-labelledby="tabId('booking-panel', section)"
       class="rounded-2xl focus-visible:outline-3 focus-visible:outline-offset-4 focus-visible:outline-ring"
     >
+    <NoticeBox v-if="error" tone="error" :class="data?.items.length && 'mb-4'">
+      {{ data?.items.length ? '更新失敗，下面是上一次讀到的資料。' : '讀不到你的預約，請稍後再試一次。' }}
+      <button type="button" class="ml-2 inline-flex min-h-11 cursor-pointer items-center font-bold text-primary underline" @click="refresh()">重新讀取</button>
+    </NoticeBox>
     <ul v-if="data?.items.length" class="grid gap-3.5" :aria-label="section === 'active' ? '正在進行的預約' : '已完成的預約'">
       <li v-for="b in data.items" :key="b.id">
         <NuxtLink
@@ -114,7 +119,7 @@ function dateParts(date: string) {
     </ul>
 
     <!-- 沒有資料：說明為什麼是空的、接下來可以做什麼 -->
-    <AppPanel v-else body="white" class="text-center">
+    <AppPanel v-else-if="!error" body="white" class="text-center">
       <template v-if="hasFilter">
         <p class="text-[17px] font-bold">沒有符合條件的預約</p>
         <p class="mt-1.5 text-muted-foreground">換一個場地或月份，或清除篩選看全部。</p>

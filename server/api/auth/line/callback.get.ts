@@ -28,6 +28,9 @@ export default defineEventHandler(async (event) => {
   const channelId = process.env.LINE_LOGIN_CHANNEL_ID!
   const channelSecret = process.env.LINE_LOGIN_CHANNEL_SECRET!
 
+  // LINE 很慢或沒回應時不要一直卡著：每個請求最多等 10 秒，逾時就跟驗證失敗一樣回原本的頁面（12/03 檢查 R4-07）。
+  // 失敗後的提示與防止一直導回 LINE 是另一項（R4-07 後半，排進之後的方案）
+  const LINE_TIMEOUT_MS = 10_000
   let line: LineIdToken
   try {
     // 1. 用 code 換 token。要用 channel secret，所以只能在後端做
@@ -41,12 +44,14 @@ export default defineEventHandler(async (event) => {
         client_id: channelId,
         client_secret: channelSecret,
       }).toString(),
+      timeout: LINE_TIMEOUT_MS,
     })
     // 2. 請 LINE 驗證 ID token：簽章、發給誰（client_id）、有沒有過期、nonce 是不是這一次的
     line = await $fetch<LineIdToken>('https://api.line.me/oauth2/v2.1/verify', {
       method: 'POST',
       headers: { 'content-type': 'application/x-www-form-urlencoded' },
       body: new URLSearchParams({ id_token: token.id_token, client_id: channelId, nonce: oauth.nonce }).toString(),
+      timeout: LINE_TIMEOUT_MS,
     })
   }
   catch (e) {
