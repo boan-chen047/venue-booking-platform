@@ -145,8 +145,9 @@ const ALERT: AdminPaymentStatus[] = ['anomaly', 'confirm_timeout', 'unresolved']
                   <ActionButton v-if="p.status === 'anomaly' && p.received_amount !== null" kind="ghost" size="sm" class="mt-1.5 w-24" :disabled="busy !== null" @click="accept(p)">
                     {{ busy === p.payment_id ? '核實中…' : '核實並退款' }}
                   </ActionButton>
-                  <!-- 實收不明的金額不符（綠界給的金額不是正數）也可以重新查詢：查到有效金額就能核實（Codex 第 4 輪） -->
-                  <ActionButton v-if="RECHECKABLE.includes(p.status) || (p.status === 'anomaly' && p.received_amount === null)" kind="ghost" size="sm" class="mt-1.5 w-24" :disabled="busy !== null" @click="recheck(p)">
+                  <!-- 金額不符也可以重新查詢（Codex 第 4、6 輪）：實收不明的查到有效金額就能核實；記下的金額跟綠界後台對不上的，
+                       查到正確金額就照它入帳或更新證據（舊版回填的金額可能是較早那則通知的） -->
+                  <ActionButton v-if="RECHECKABLE.includes(p.status) || p.status === 'anomaly'" kind="ghost" size="sm" class="mt-1.5 w-24" :disabled="busy !== null" @click="recheck(p)">
                     {{ busy === p.payment_id ? '查詢中…' : '重新查詢' }}
                   </ActionButton>
                 </td>

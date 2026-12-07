@@ -57,8 +57,12 @@ alter table public.payments
   add column lease_until     timestamptz,
   -- F16：這一輪領取的識別值。寫回時比對，領取過期、被下一輪接手後，舊一輪的結果寫不回去（Codex 第 5 輪）
   add column lease_token     uuid;
--- 021 以前建立、超過 48 小時的付款照舊規則處理完了，不再對帳（對帳不設時間上限，不先標掉會整批重查舊資料）
-update public.payments set reconcile_count = 2 where created_at < now() - interval '48 hours';
+-- 021 以前建立、超過 48 小時的付款照舊規則處理完了，不再對帳（對帳不設時間上限，不先標掉會整批重查舊資料）。
+-- 預約還卡在付款確認中的例外（綠界一直沒回應、查不完的舊單）：留著對帳資格，套用後由對帳接手，
+-- 查到已付款就入帳，最後還是不知道就轉人工並收尾預約（Codex 第 6 輪）
+update public.payments p set reconcile_count = 2
+ where p.created_at < now() - interval '48 hours'
+   and not exists (select 1 from public.bookings b where b.id = p.booking_id and b.status = 'payment_confirming');
 comment on column public.payments.extra_reason is '不用來成立預約、收了要退的款項：duplicate 重複付款、amount_mismatch 金額不符經管理者核實（021）';
 comment on column public.payments.anomaly is '要管理者處理的異常：amount_mismatch 金額不符、unresolved 對帳 24 小時仍無結果（021）';
 
@@ -82,9 +86,11 @@ alter table public.payment_notifications
 update public.payments p
    set anomaly = 'amount_mismatch',
        received_amount = case when x.amt ~ '^[1-9][0-9]{0,8}$' then x.amt::int end,
+       -- 綠界交易編號跟金額是同一份證據，一起回填（Codex 第 6 輪）
+       ecpay_trade_no = case when x.amt ~ '^[1-9][0-9]{0,8}$' then coalesce(nullif(x.trade_no, ''), p.ecpay_trade_no) else p.ecpay_trade_no end,
        anomaly_at = x.received_at
   from (
-    select distinct on (merchant_trade_no) merchant_trade_no, payload->>'TradeAmt' as amt, received_at
+    select distinct on (merchant_trade_no) merchant_trade_no, payload->>'TradeAmt' as amt, payload->>'TradeNo' as trade_no, received_at
       from public.payment_notifications
      where invalid_reason = 'amount_mismatch'
      order by merchant_trade_no, id
