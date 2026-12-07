@@ -32,7 +32,7 @@ export default defineEventHandler(async (event): Promise<AdminPayments> => {
   const { from, to } = monthRange(month)
   const db = useDb()
 
-  const COLS = 'id, created_at, paid_at, receipt_no, receipt_customer_name, merchant_trade_no, amount, received_amount, status, returned_at, query_count, anomaly, anomaly_at, extra_reason, booking:bookings(status, date, start_hour, hours, amount, venue:venues(name), user:users(name, deleted_at))'
+  const COLS = 'id, created_at, paid_at, receipt_no, receipt_customer_name, merchant_trade_no, ecpay_trade_no, amount, received_amount, status, returned_at, query_count, anomaly, anomaly_at, extra_reason, booking:bookings(status, date, start_hour, hours, amount, venue:venues(name), user:users(name, deleted_at))'
   const [created, flagged] = await Promise.all([
     db.from('payments').select(COLS).gte('created_at', from).lt('created_at', to).order('created_at', { ascending: false }).limit(MAX_ROWS),
     // 這個月發現的異常，付款是上個月以前建立的
@@ -68,6 +68,7 @@ export default defineEventHandler(async (event): Promise<AdminPayments> => {
         expected_amount: mismatch ? p.amount : null,
         // 金額不符時綠界實收的金額；空的是實收不明（綠界給的金額不是正數），不能直接核實
         received_amount: mismatch ? p.received_amount : null,
+        ecpay_trade_no: p.ecpay_trade_no,
         status: shown,
       },
     }

@@ -204,7 +204,7 @@ describe.skipIf(!connectionString)('付款例外情況的資料庫函式（第 1
     it.each([
       'public.taipei_month(timestamptz)',
       'public.undo_unpaid_count(bigint)',
-      'public.finish_confirming_query(bigint, integer)',
+      'public.finish_confirming_query(bigint, integer, uuid)',
       'public.mark_paid(text, integer, text, text, timestamptz)',
     ])('%s 只允許 service_role 執行', async (signature) => {
       const privileges = await row<{ anon: boolean, authenticated: boolean, service_role: boolean }>(db, `

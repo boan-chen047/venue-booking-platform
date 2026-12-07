@@ -117,6 +117,8 @@ export interface AdminPayments {
     expected_amount: number | null
     /** 金額不符時綠界實收的金額，「核實並退款」帶回去比對；null 是實收不明（綠界給的金額不是正數） */
     received_amount: number | null
+    /** 綠界的交易編號（核實時跟實收金額一起帶回去比對）；還沒有就是 null */
+    ecpay_trade_no: string | null
     status: AdminPaymentStatus
   }[]
 }

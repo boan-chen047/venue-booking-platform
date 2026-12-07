@@ -47,11 +47,11 @@ const busy = ref<number | null>(null)
 const notice = ref<{ tone: 'error' | 'info', text: string } | null>(null)
 async function accept(p: Item) {
   if (busy.value !== null || p.received_amount === null) return
-  if (!window.confirm(`確定已經在綠界後台核對過，實際收到 ${money(p.received_amount)}？核實後顧客可以填退款帳戶，退回這個金額。`)) return
+  if (!window.confirm(`確定已經在綠界後台核對過，交易編號 ${p.ecpay_trade_no ?? '（無）'} 實際收到 ${money(p.received_amount)}？核實後顧客可以填退款帳戶，退回這個金額。`)) return
   busy.value = p.payment_id
   notice.value = null
   try {
-    await $fetch(`/api/admin/payments/${p.payment_id}/accept-mismatch`, { method: 'POST', body: { received_amount: p.received_amount } })
+    await $fetch(`/api/admin/payments/${p.payment_id}/accept-mismatch`, { method: 'POST', body: { received_amount: p.received_amount, ecpay_trade_no: p.ecpay_trade_no ?? '' } })
     await refreshNuxtData()
   }
   catch {

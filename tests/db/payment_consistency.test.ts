@@ -13,6 +13,9 @@ type PaidResult = { result: string, booking_id: number, receipt_no?: string }
 const BANK = '004' // 台灣銀行，帳號 12 碼（004 migration）
 const ACCOUNT = '123456789012'
 
+/** 核實金額不符，交易編號用付款上現在記的（管理者畫面上看到的就是它） */
+const ACCEPT_CURRENT = "select public.admin_accept_mismatch($1, $2, $3, (select coalesce(ecpay_trade_no, '') from public.payments where id = $2))"
+
 function newClient() {
   return new Client({
     connectionString,
@@ -239,11 +242,11 @@ describe.skipIf(!connectionString)('付款、退款的一致性（第 21 支 mig
     it.each([
       'public.has_waiting_payment(bigint, bigint, timestamptz)',
       'public.settle_confirming_booking(bigint, bigint)',
-      'public.count_payment_query(bigint, integer)',
-      'public.note_unknown_query(bigint)',
-      'public.finish_reconcile(bigint, integer, boolean)',
+      'public.count_payment_query(bigint, integer, uuid)',
+      'public.note_unknown_query(bigint, uuid)',
+      'public.finish_reconcile(bigint, integer, boolean, uuid)',
       'public.mark_paid(text, integer, text, text, timestamptz)',
-      'public.admin_accept_mismatch(bigint, bigint, integer)',
+      'public.admin_accept_mismatch(bigint, bigint, integer, text)',
       'public.create_extra_refund(bigint, bigint, text, text, text)',
       'public.complete_refund(bigint, text, bigint)',
       'public.fail_refund(bigint, text, bigint)',
@@ -282,11 +285,11 @@ describe.skipIf(!connectionString)('付款、退款的一致性（第 21 支 mig
       // 顧客在核實前不能申請退款
       expect(await errorOf("select public.create_extra_refund($1, $2, $3, $4, '****9012')", [userId, payment.id, BANK, ACCOUNT]))
         .toBe('INVALID_STATE')
-      expect(await errorOf('select public.admin_accept_mismatch($1, $2, $3)', [userId, payment.id, booking.amount - 1])).toBe('FORBIDDEN')
+      expect(await errorOf(ACCEPT_CURRENT, [userId, payment.id, booking.amount - 1])).toBe('FORBIDDEN')
       // 實收金額跟管理者畫面上核對的不一樣（核對後被別的通知改掉）：擋下來
-      expect(await errorOf('select public.admin_accept_mismatch($1, $2, $3)', [adminId, payment.id, booking.amount - 2])).toBe('INVALID_STATE')
+      expect(await errorOf(ACCEPT_CURRENT, [adminId, payment.id, booking.amount - 2])).toBe('INVALID_STATE')
 
-      await db.query('select public.admin_accept_mismatch($1, $2, $3)', [adminId, payment.id, booking.amount - 1])
+      await db.query(ACCEPT_CURRENT, [adminId, payment.id, booking.amount - 1])
       expect(await paymentState(payment)).toMatchObject({ status: 'paid', extra_reason: 'amount_mismatch', receipt_no: null })
       expect(await value<number>(db, `
         select count(*)::int as value from public.audit_logs where action = 'accept_mismatch' and target_id = $1 and admin_id = $2
@@ -308,7 +311,7 @@ describe.skipIf(!connectionString)('付款、退款的一致性（第 21 支 mig
       const payment = await startPayment(userId, booking)
       expect(await markPaid(db, payment, amount)).toEqual({ result: 'amount_mismatch', booking_id: booking.id })
       expect(await paymentState(payment)).toMatchObject({ status: 'pending', anomaly: 'amount_mismatch', received_amount: null })
-      expect(await errorOf('select public.admin_accept_mismatch($1, $2, $3)', [adminId, payment.id, booking.amount])).toBe('INVALID_STATE')
+      expect(await errorOf(ACCEPT_CURRENT, [adminId, payment.id, booking.amount])).toBe('INVALID_STATE')
     })
 
     // Codex 第 3 輪：先被標失敗、補查才發現扣了款而且金額不符，管理者要能核實
@@ -321,7 +324,7 @@ describe.skipIf(!connectionString)('付款、退款的一致性（第 21 支 mig
       expect(await markPaid(db, payment, booking.amount + 50)).toMatchObject({ result: 'amount_mismatch' })
       expect(await paymentState(payment)).toMatchObject({ status: 'failed', anomaly: 'amount_mismatch', received_amount: booking.amount + 50 })
 
-      await db.query('select public.admin_accept_mismatch($1, $2, $3)', [adminId, payment.id, booking.amount + 50])
+      await db.query(ACCEPT_CURRENT, [adminId, payment.id, booking.amount + 50])
       expect(await paymentState(payment)).toMatchObject({ status: 'paid', extra_reason: 'amount_mismatch' })
       const refund = await value<{ amount: number }>(db, `
         select public.create_extra_refund($1, $2, $3, $4, '****9012') as value
@@ -395,6 +398,39 @@ describe.skipIf(!connectionString)('付款、退款的一致性（第 21 支 mig
       expect(await paymentState(payment)).toMatchObject({ anomaly: 'unresolved' })
       expect(await bookingState(booking)).toMatchObject({ status: 'expired', slot_count: 0, unpaid_counted: false })
       expect(await userState(userId)).toMatchObject({ unpaid_count: 0 })
+    })
+
+    // Codex 第 5 輪：實收金額和綠界交易編號是同一份證據
+    it('無效金額不換掉之前的交易編號；核實時交易編號不同就擋下', async () => {
+      const userId = await newUser()
+      const adminId = await newAdmin()
+      const booking = await book(userId)
+      const payment = await startPayment(userId, booking)
+      await db.query(`select public.mark_paid($1, $2, 'TRADE-A', 'Credit_CreditCard', null)`, [payment.tradeNo, booking.amount + 5])
+      await db.query(`select public.mark_paid($1, -1, 'TRADE-B', 'Credit_CreditCard', null)`, [payment.tradeNo])
+      expect(await value<string>(db, 'select ecpay_trade_no as value from public.payments where id = $1', [payment.id])).toBe('TRADE-A')
+      expect(await errorOf('select public.admin_accept_mismatch($1, $2, $3, $4)', [adminId, payment.id, booking.amount + 5, 'TRADE-B'])).toBe('INVALID_STATE')
+      await db.query('select public.admin_accept_mismatch($1, $2, $3, $4)', [adminId, payment.id, booking.amount + 5, 'TRADE-A'])
+      expect(await paymentState(payment)).toMatchObject({ status: 'paid', extra_reason: 'amount_mismatch' })
+    })
+
+    // Codex 第 5 輪：領取過期、被下一輪接手之後，舊一輪的結果寫不回去
+    it('領取識別值不同的寫回被擋下，不會用舊結果讓預約失效', async () => {
+      const userId = await newUser()
+      const booking = await book(userId)
+      const payment = await startPayment(userId, booking)
+      await markReturned(payment)
+      await db.query(`update public.payments set query_count = 2, lease_token = '00000000-0000-0000-0000-00000000000b' where id = $1`, [payment.id])
+
+      const stale = await value<{ counted: boolean }>(db, `select public.finish_confirming_query($1, 2, '00000000-0000-0000-0000-00000000000a') as value`, [payment.id])
+      expect(stale).toEqual({ counted: false, expired: false })
+      expect(await value<boolean>(db, `select public.count_payment_query($1, 2, '00000000-0000-0000-0000-00000000000a') as value`, [payment.id])).toBe(false)
+      expect(await value<boolean>(db, `select public.note_unknown_query($1, '00000000-0000-0000-0000-00000000000a') as value`, [payment.id])).toBe(false)
+      expect(await bookingState(booking)).toMatchObject({ status: 'payment_confirming', slot_count: 1 })
+      expect(await paymentState(payment)).toMatchObject({ query_count: 2 })
+
+      const fresh = await value<{ counted: boolean }>(db, `select public.finish_confirming_query($1, 2, '00000000-0000-0000-0000-00000000000b') as value`, [payment.id])
+      expect(fresh).toEqual({ counted: true, expired: true })
     })
 
     it('金額不符的付款被導回，只記導回時間，不讓預約進入付款確認中', async () => {

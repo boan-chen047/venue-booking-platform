@@ -54,7 +54,11 @@ alter table public.payments
   add column reconcile_count smallint not null default 0 constraint chk_payments_reconcile check (reconcile_count >= 0),
   -- F15／F16：上次向綠界查的時間（排程先查沒查過、最久沒查的）、這一輪排程領取到什麼時候
   add column last_queried_at timestamptz,
-  add column lease_until     timestamptz;
+  add column lease_until     timestamptz,
+  -- F16：這一輪領取的識別值。寫回時比對，領取過期、被下一輪接手後，舊一輪的結果寫不回去（Codex 第 5 輪）
+  add column lease_token     uuid;
+-- 021 以前建立、超過 48 小時的付款照舊規則處理完了，不再對帳（對帳不設時間上限，不先標掉會整批重查舊資料）
+update public.payments set reconcile_count = 2 where created_at < now() - interval '48 hours';
 comment on column public.payments.extra_reason is '不用來成立預約、收了要退的款項：duplicate 重複付款、amount_mismatch 金額不符經管理者核實（021）';
 comment on column public.payments.anomaly is '要管理者處理的異常：amount_mismatch 金額不符、unresolved 對帳 24 小時仍無結果（021）';
 
@@ -72,6 +76,21 @@ create index idx_payments_pending_queue on public.payments (last_queried_at null
 alter table public.payment_notifications
   add column processed_at timestamptz,
   add column result       text;
+-- 舊版把金額不符記在通知上（is_valid = false、invalid_reason = amount_mismatch），後台改讀付款上的欄位，回填過去。
+-- 實收金額照通知的 TradeAmt，不是正整數就記成實收不明（Codex 第 3 輪）。
+-- 先回填這個、再回填下面的「需人工對帳」：同一筆兩種舊通知都有時，有金額證據的優先（Codex 第 5 輪）
+update public.payments p
+   set anomaly = 'amount_mismatch',
+       received_amount = case when x.amt ~ '^[1-9][0-9]{0,8}$' then x.amt::int end,
+       anomaly_at = x.received_at
+  from (
+    select distinct on (merchant_trade_no) merchant_trade_no, payload->>'TradeAmt' as amt, received_at
+      from public.payment_notifications
+     where invalid_reason = 'amount_mismatch'
+     order by merchant_trade_no, id
+  ) x
+ where p.merchant_trade_no = x.merchant_trade_no and p.status in ('pending', 'failed') and p.anomaly is null;
+
 -- 既有的通知當成已處理，除了「綠界說付款成功、付款卻還沒入帳」的（舊版入帳前中斷，Codex 第 3、4 輪）：
 --   24 小時內收到的留給排程重播；更早的不在重播範圍，付款標「需人工對帳」（下面回填），由管理者在後台重新查詢
 update public.payment_notifications n set processed_at = n.received_at
@@ -86,20 +105,6 @@ update public.payments p set anomaly = 'unresolved', anomaly_at = now()
 update public.payment_notifications n set processed_at = n.received_at, result = 'legacy_unresolved'
  where n.processed_at is null and n.received_at < now() - interval '24 hours';
 create index idx_notifications_unprocessed on public.payment_notifications (id) where processed_at is null and is_valid;
-
--- 舊版把金額不符記在通知上（is_valid = false、invalid_reason = amount_mismatch），後台改讀付款上的欄位，回填過去。
--- 實收金額照通知的 TradeAmt，不是正整數就記成實收不明（Codex 第 3 輪）
-update public.payments p
-   set anomaly = 'amount_mismatch',
-       received_amount = case when x.amt ~ '^[1-9][0-9]{0,8}$' then x.amt::int end,
-       anomaly_at = x.received_at
-  from (
-    select distinct on (merchant_trade_no) merchant_trade_no, payload->>'TradeAmt' as amt, received_at
-      from public.payment_notifications
-     where invalid_reason = 'amount_mismatch'
-     order by merchant_trade_no, id
-  ) x
- where p.merchant_trade_no = x.merchant_trade_no and p.status in ('pending', 'failed') and p.anomaly is null;
 
 -- 退款：重複付款、金額不符的退款原因（F3）；上次向銀行查的時間（F15）
 alter table public.refunds drop constraint chk_refunds_reason;
@@ -589,7 +594,9 @@ $$;
 
 -- 付款確認中：記一次查詢，最後一次還沒付就收尾。跟 015 的差別：先鎖預約再鎖付款；「還有別筆在等」用 has_waiting_payment；
 -- 順便記查詢時間、放掉這一輪的領取（F15、F16）
-create or replace function public.finish_confirming_query(p_payment_id bigint, p_query_count int)
+drop function public.finish_confirming_query(bigint, int);
+
+create function public.finish_confirming_query(p_payment_id bigint, p_query_count int, p_lease_token uuid default null)
 returns jsonb
 language plpgsql
 set search_path = ''
@@ -609,8 +616,10 @@ begin
   end if;
   select * into v_booking from public.bookings where id = v_booking_id for update;
   select * into v_payment from public.payments where id = p_payment_id for update;
+  -- p_lease_token：排程帶這一輪領取的識別值，領取已經被下一輪接手就不寫（Codex 第 5 輪）
   if v_payment.status <> 'pending' or v_payment.anomaly is not null or v_payment.returned_at is null
-     or v_payment.query_count <> p_query_count then
+     or v_payment.query_count <> p_query_count
+     or (p_lease_token is not null and v_payment.lease_token is distinct from p_lease_token) then
     return jsonb_build_object('counted', false, 'expired', false);
   end if;
   if v_booking.status <> 'payment_confirming' or v_payment.returned_at >= v_booking.expires_at then
@@ -630,7 +639,7 @@ $$;
 
 -- 其他付款（預約已失效、已取消、已由別筆成立…）記一次「還沒付」的查詢。以前後端直接 update，021 起統一由這支做，
 -- 只在次數還是原本的時候才加（兩輪排程重疊也只加一次）。回傳有沒有加到
-create function public.count_payment_query(p_payment_id bigint, p_query_count int)
+create function public.count_payment_query(p_payment_id bigint, p_query_count int, p_lease_token uuid default null)
 returns boolean
 language plpgsql
 set search_path = ''
@@ -638,14 +647,15 @@ as $$
 begin
   update public.payments
      set query_count = query_count + 1, unknown_count = 0, last_queried_at = clock_timestamp()
-   where id = p_payment_id and query_count = p_query_count and status = 'pending' and anomaly is null;
+   where id = p_payment_id and query_count = p_query_count and status = 'pending' and anomaly is null
+     and (p_lease_token is null or lease_token = p_lease_token);
   return found;
 end;
 $$;
 
 -- F2：查詢回了不認得的代碼。連續第 3 次才當成一次「還沒付」的查詢（交給上面兩支），之前只記次數、放掉領取。
 -- 回傳 true 表示這次要當成一次查詢
-create function public.note_unknown_query(p_payment_id bigint)
+create function public.note_unknown_query(p_payment_id bigint, p_lease_token uuid default null)
 returns boolean
 language plpgsql
 set search_path = ''
@@ -655,7 +665,7 @@ declare
 begin
   update public.payments
      set unknown_count = unknown_count + 1, last_queried_at = clock_timestamp()
-   where id = p_payment_id and status = 'pending'
+   where id = p_payment_id and status = 'pending' and (p_lease_token is null or lease_token = p_lease_token)
   returning unknown_count into v_count;
   return coalesce(v_count, 0) >= 3;
 end;
@@ -666,7 +676,7 @@ $$;
 -- 綠界明確回「還沒付」、也沒被導回過的（顧客進了綠界就關掉），安靜結束，不標（agy 第 2 輪）。
 -- 標成需人工對帳時，預約如果因為這筆還在付款確認中，照「確定沒成立」收尾（付款確認逾時、釋放時段），不會一直卡著（Codex 第 4 輪）。
 -- 不清領取（領取 2 分鐘自己過期），逾時的舊一輪寫回才不會清掉新一輪的領取
-create function public.finish_reconcile(p_payment_id bigint, p_reconcile_count int, p_unresolved boolean)
+create function public.finish_reconcile(p_payment_id bigint, p_reconcile_count int, p_unresolved boolean, p_lease_token uuid default null)
 returns boolean
 language plpgsql
 set search_path = ''
@@ -684,7 +694,8 @@ begin
      set reconcile_count = reconcile_count + 1, last_queried_at = clock_timestamp(),
          anomaly = case when v_flag and anomaly is null then 'unresolved' else anomaly end,
          anomaly_at = case when v_flag and anomaly is null then clock_timestamp() else anomaly_at end
-   where id = p_payment_id and reconcile_count = p_reconcile_count and status in ('pending', 'failed');
+   where id = p_payment_id and reconcile_count = p_reconcile_count and status in ('pending', 'failed')
+     and (p_lease_token is null or lease_token = p_lease_token);
   if not found then
     return false;
   end if;
@@ -780,8 +791,11 @@ begin
        -- 綠界給的金額不是正數（空的、不是整數，後端轉成 -1）就記成實收不明（null）：寫進去會撞 received_amount > 0 的檢查、
        -- 整筆回滾、異常記不下來（agy 第 3 輪）。實收不明的 admin_accept_mismatch 會擋，要管理者去綠界後台核對
        set anomaly = 'amount_mismatch', received_amount = case when p_amount > 0 then p_amount else received_amount end, anomaly_at = coalesce(anomaly_at, clock_timestamp()),
-           ecpay_trade_no = coalesce(nullif(p_ecpay_trade_no, ''), ecpay_trade_no), payment_type = coalesce(nullif(p_payment_type, ''), payment_type),
-           ecpay_paid_at = coalesce(p_paid_at, ecpay_paid_at), lease_until = null, last_queried_at = clock_timestamp()
+           -- 實收金額和綠界交易編號、付款方式、付款時間是同一份證據：金額有效才一起換，無效就整份留著舊的（Codex 第 5 輪）
+           ecpay_trade_no = case when p_amount > 0 then coalesce(nullif(p_ecpay_trade_no, ''), ecpay_trade_no) else ecpay_trade_no end,
+           payment_type = case when p_amount > 0 then coalesce(nullif(p_payment_type, ''), payment_type) else payment_type end,
+           ecpay_paid_at = case when p_amount > 0 then coalesce(p_paid_at, ecpay_paid_at) else ecpay_paid_at end,
+           lease_until = null, last_queried_at = clock_timestamp()
      where id = v_payment.id;
     perform public.settle_confirming_booking(v_booking_id, v_payment.id);
     return jsonb_build_object('result', 'amount_mismatch', 'booking_id', v_booking_id);
@@ -931,7 +945,7 @@ $$;
 -- 改成已收款、標成要退的款項（extra_reason = amount_mismatch），之後顧客在「付／退款」填帳戶退回綠界實收的金額。
 -- 不開付款收據：收據上的金額是預約金額，跟實收對不上。同一個交易寫操作紀錄。
 -- 錯誤：FORBIDDEN、NOT_FOUND、INVALID_STATE
-create function public.admin_accept_mismatch(p_admin_id bigint, p_payment_id bigint, p_received_amount int)
+create function public.admin_accept_mismatch(p_admin_id bigint, p_payment_id bigint, p_received_amount int, p_ecpay_trade_no text)
 returns void
 language plpgsql
 set search_path = ''
@@ -948,9 +962,10 @@ begin
   select * into v_payment from public.payments where id = p_payment_id for update;
   perform public.admin_lock(p_admin_id);
   -- 待付款或失敗的都可以（先被標失敗、補查才發現扣了款而且金額不符，Codex 第 3 輪）；
-  -- 實收金額要跟管理者畫面上核對的一樣，核對後、按下前被別的通知改掉就擋下來，請他重新整理再核對
+  -- 實收金額、綠界交易編號要跟管理者畫面上核對的一樣，核對後、按下前被別的通知改掉就擋下來，請他重新整理再核對
   if v_payment.status not in ('pending', 'failed') or v_payment.anomaly is distinct from 'amount_mismatch'
-     or v_payment.received_amount is null or v_payment.received_amount is distinct from p_received_amount then
+     or v_payment.received_amount is null or v_payment.received_amount is distinct from p_received_amount
+     or coalesce(v_payment.ecpay_trade_no, '') is distinct from coalesce(p_ecpay_trade_no, '') then
     raise exception 'INVALID_STATE';
   end if;
   update public.payments

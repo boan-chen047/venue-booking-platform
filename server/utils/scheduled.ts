@@ -9,6 +9,7 @@
 //         寫回結果時資料庫只在「查詢次數還是原本的」時才加 1，晚回來的舊結果不會蓋掉新的；入帳的 mark_paid 本身就能重複呼叫
 //   退款：由資料庫函式擋（已經有結果就 INVALID_STATE），模擬銀行的序號「先寫先贏」
 // 每輪最多處理 BATCH 筆，先處理沒查過、最久沒查的（F15：以前不排序、在程式裡才篩，資料多了後面的永遠輪不到）。
+import { randomUUID } from 'node:crypto'
 import type { EcpayConfig, EcpayParams, EcpayResult, TradeQueryStatus } from './ecpay'
 import { CONFIRM_AFTER_MS, CONFIRM_GIVE_UP_MS, PROCESSING_STALE_MS } from './refunds'
 import { EXPIRED_QUERY_MINUTES } from '#shared/utils/latePayment'
@@ -189,9 +190,11 @@ export async function queryDuePayments(scope: CronScope = {}): Promise<PaymentJo
       // 先領取（F16）：領不到代表另一輪正在問綠界這筆，跳過。
       // 次數也要跟撈出來時一樣：另一輪剛查完、加了次數的話，這邊手上的是舊資料，不再問一次（Codex 第 3 輪）。
       // 領取時就記查詢時間：綠界沒回應的也會排到後面，不會一直卡在每輪的前 200 筆
+      // 領取識別值：之後寫回結果時資料庫比對它，這一輪的領取過期、被下一輪接手的話，舊結果寫不回去（Codex 第 5 輪）
       const nowIso = new Date().toISOString()
+      const token = randomUUID()
       const { data: claimed, error: claimError } = await db.from('payments')
-        .update({ lease_until: new Date(Date.now() + LEASE_MS).toISOString(), last_queried_at: nowIso })
+        .update({ lease_until: new Date(Date.now() + LEASE_MS).toISOString(), last_queried_at: nowIso, lease_token: token })
         .eq('id', p.id).in('status', ['pending', 'failed']).is('anomaly', null)
         .eq('query_count', p.query_count).eq('reconcile_count', p.reconcile_count ?? 0)
         .or(`lease_until.is.null,lease_until.lt.${nowIso}`)
@@ -207,7 +210,7 @@ export async function queryDuePayments(scope: CronScope = {}): Promise<PaymentJo
       if (!q) {
         result.noResponse++
         if (p.kind === 'reconcile') {
-          const { error } = await db.rpc('finish_reconcile', { p_payment_id: p.id, p_reconcile_count: p.reconcile_count ?? 0, p_unresolved: true })
+          const { error } = await db.rpc('finish_reconcile', { p_payment_id: p.id, p_reconcile_count: p.reconcile_count ?? 0, p_unresolved: true, p_lease_token: token })
           if (error) dbError('finish_reconcile', error)
         }
         continue
@@ -225,7 +228,7 @@ export async function queryDuePayments(scope: CronScope = {}): Promise<PaymentJo
       if (q.status === 'unknown') {
         unresolved = true
         if (p.kind !== 'reconcile') {
-          const { data: count, error } = await db.rpc('note_unknown_query', { p_payment_id: p.id })
+          const { data: count, error } = await db.rpc('note_unknown_query', { p_payment_id: p.id, p_lease_token: token })
           if (error) dbError('note_unknown_query', error)
           if (!count) continue
         }
@@ -233,12 +236,12 @@ export async function queryDuePayments(scope: CronScope = {}): Promise<PaymentJo
       result.unpaid++
       if (p.kind === 'confirming') {
         // 付款確認中：加次數和「最後一次也沒付就改成已失效」在同一個資料庫交易（migration 015、021）
-        const { data, error } = await db.rpc('finish_confirming_query', { p_payment_id: p.id, p_query_count: p.query_count })
+        const { data, error } = await db.rpc('finish_confirming_query', { p_payment_id: p.id, p_query_count: p.query_count, p_lease_token: token })
         if (error) dbError('finish_confirming_query', error)
         if ((data as { expired?: boolean } | null)?.expired) result.expired++
       }
       else if (p.kind === 'expired') {
-        const { error } = await db.rpc('count_payment_query', { p_payment_id: p.id, p_query_count: p.query_count })
+        const { error } = await db.rpc('count_payment_query', { p_payment_id: p.id, p_query_count: p.query_count, p_lease_token: token })
         if (error) dbError('count_payment_query', error)
       }
       else {
@@ -247,7 +250,7 @@ export async function queryDuePayments(scope: CronScope = {}): Promise<PaymentJo
         // 綠界已經明確通知失敗的（failed）、已經標「付款確認逾時」（查滿 3 次）的，不再改標（agy 第 3 輪）
         const returnedOpen = p.status === 'pending' && p.returned_at !== null && p.query_count < CONFIRMING_QUERY_MINUTES.length
         const { error } = await db.rpc('finish_reconcile', {
-          p_payment_id: p.id, p_reconcile_count: p.reconcile_count ?? 0, p_unresolved: unresolved || returnedOpen,
+          p_payment_id: p.id, p_reconcile_count: p.reconcile_count ?? 0, p_unresolved: unresolved || returnedOpen, p_lease_token: token,
         })
         if (error) dbError('finish_reconcile', error)
       }
@@ -333,11 +336,11 @@ async function duePayments(scope: CronScope): Promise<PaymentToQuery[]> {
     .gt('created_at', generalSince)
     .lt('query_count', EXPIRED_QUERY_MINUTES.length)
     .in('booking.status', ['expired', 'cancelled', 'paid', 'cancelling', 'refund_pending'])
-  // 對帳：還是待付款或付款失敗、建立 2 小時以上、48 小時以內、還沒對帳滿 2 次
+  // 對帳：還是待付款或付款失敗、建立 2 小時以上、還沒對帳滿 2 次。不設時間上限：排程停擺很久之後恢復，還是接得上、
+  // 最後轉人工（Codex 第 5 輪）；021 以前的舊付款套用時已經標成對帳過了
   let reconcile: Query = base().in('status', ['pending', 'failed']).is('anomaly', null)
     .lt('reconcile_count', RECONCILE_MINUTES.length)
     .lte('created_at', new Date(now - RECONCILE_MINUTES[0]! * 60e3).toISOString())
-    .gt('created_at', new Date(now - 48 * 3600e3).toISOString())
   const narrow = (q: Query): Query => {
     let r = q
     if (scope.skipTestAccounts) r = r.eq('booking.user.is_test', false)

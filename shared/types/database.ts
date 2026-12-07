@@ -465,6 +465,7 @@ export type Database = {
           reconcile_count: number
           last_queried_at: string | null
           lease_until: string | null
+          lease_token: string | null
         }
         Insert: {
           amount: number
@@ -490,6 +491,7 @@ export type Database = {
           reconcile_count?: number
           last_queried_at?: string | null
           lease_until?: string | null
+          lease_token?: string | null
         }
         Update: {
           amount?: number
@@ -515,6 +517,7 @@ export type Database = {
           reconcile_count?: number
           last_queried_at?: string | null
           lease_until?: string | null
+          lease_token?: string | null
         }
         Relationships: [
           {
@@ -822,11 +825,11 @@ export type Database = {
       mark_refund_confirming: { Args: { p_refund_id: number }; Returns: boolean }
       retry_refund: { Args: { p_refund_id: number; p_admin_id?: number }; Returns: number | null }
       // 021（12/07）付款、退款、綠界的一致性（ACID 檢查）
-      count_payment_query: { Args: { p_payment_id: number; p_query_count: number }; Returns: boolean }
-      note_unknown_query: { Args: { p_payment_id: number }; Returns: boolean }
-      finish_reconcile: { Args: { p_payment_id: number; p_reconcile_count: number; p_unresolved: boolean }; Returns: boolean }
+      count_payment_query: { Args: { p_payment_id: number; p_query_count: number; p_lease_token?: string }; Returns: boolean }
+      note_unknown_query: { Args: { p_payment_id: number; p_lease_token?: string }; Returns: boolean }
+      finish_reconcile: { Args: { p_payment_id: number; p_reconcile_count: number; p_unresolved: boolean; p_lease_token?: string }; Returns: boolean }
       touch_refund_check: { Args: { p_refund_id: number }; Returns: undefined }
-      admin_accept_mismatch: { Args: { p_admin_id: number; p_payment_id: number; p_received_amount: number }; Returns: undefined }
+      admin_accept_mismatch: { Args: { p_admin_id: number; p_payment_id: number; p_received_amount: number; p_ecpay_trade_no: string }; Returns: undefined }
       create_extra_refund: {
         Args: {
           p_account_no: string
@@ -854,7 +857,7 @@ export type Database = {
       expire_confirming_booking: { Args: { p_booking_id: number }; Returns: boolean }
       expire_user_bookings: { Args: { p_user_id: number }; Returns: number }
       finish_confirming_query: {
-        Args: { p_payment_id: number; p_query_count: number }
+        Args: { p_payment_id: number; p_query_count: number; p_lease_token?: string }
         Returns: Json
       }
       // 017（11/30）後台：場地設定、暫停開放、操作紀錄（回傳 { ok, ... }，見 migration 註解）
