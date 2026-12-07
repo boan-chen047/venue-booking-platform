@@ -72,12 +72,19 @@ create index idx_payments_pending_queue on public.payments (last_queried_at null
 alter table public.payment_notifications
   add column processed_at timestamptz,
   add column result       text;
--- 既有的通知：付款已經有結果的（已付款、已退款、失敗）、或檢查碼不對的，當成已處理；
--- 付款還是待付款、24 小時內收到的正確通知，可能是舊版入帳前中斷的，留給排程重播（Codex 第 3 輪）
+-- 既有的通知當成已處理，除了「綠界說付款成功、付款卻還沒入帳」的（舊版入帳前中斷，Codex 第 3、4 輪）：
+--   24 小時內收到的留給排程重播；更早的不在重播範圍，付款標「需人工對帳」（下面回填），由管理者在後台重新查詢
 update public.payment_notifications n set processed_at = n.received_at
  where not n.is_valid
-    or n.received_at < now() - interval '24 hours'
-    or not exists (select 1 from public.payments p where p.merchant_trade_no = n.merchant_trade_no and p.status = 'pending');
+    or coalesce(n.payload->>'RtnCode', '') <> '1'
+    or coalesce(n.payload->>'SimulatePaid', '0') = '1'
+    or not exists (select 1 from public.payments p where p.merchant_trade_no = n.merchant_trade_no and p.status in ('pending', 'failed'));
+update public.payments p set anomaly = 'unresolved', anomaly_at = now()
+ where p.status in ('pending', 'failed') and p.anomaly is null
+   and exists (select 1 from public.payment_notifications n
+                where n.merchant_trade_no = p.merchant_trade_no and n.processed_at is null and n.received_at < now() - interval '24 hours');
+update public.payment_notifications n set processed_at = n.received_at, result = 'legacy_unresolved'
+ where n.processed_at is null and n.received_at < now() - interval '24 hours';
 create index idx_notifications_unprocessed on public.payment_notifications (id) where processed_at is null and is_valid;
 
 -- 舊版把金額不符記在通知上（is_valid = false、invalid_reason = amount_mismatch），後台改讀付款上的欄位，回填過去。
@@ -128,6 +135,11 @@ alter table public.users
 -- 既有的未付款禁約（原因空的是 008 以前的，也是未付款）：當成 unpaid_month 那個月造成的
 update public.users set unpaid_ban_month = unpaid_month
  where banned_until > now() and (ban_reason is null or ban_reason = 'unpaid') and unpaid_month is not null;
+
+-- 會員：是不是 BDD 的測試帳號（line_user_id 是 test- 開頭）。正式排程在資料庫端用它排除測試帳號（agy 第 3、4 輪）：
+-- 直接寫 not like 會把已刪除帳號（line_user_id 清空）一起排掉，它們的付款、退款就再也沒人查
+alter table public.users
+  add column is_test boolean generated always as (coalesce(line_user_id, '') like 'test-%') stored;
 
 -- ═════════════════════════════════════ 小工具 ═════════════════════════════════════
 
@@ -606,7 +618,7 @@ begin
   end if;
 
   update public.payments
-     set query_count = query_count + 1, unknown_count = 0, last_queried_at = clock_timestamp(), lease_until = null
+     set query_count = query_count + 1, unknown_count = 0, last_queried_at = clock_timestamp()
    where id = v_payment.id;
 
   if p_query_count + 1 >= 3 and not public.has_waiting_payment(v_booking.id, v_payment.id, v_booking.expires_at) then
@@ -625,7 +637,7 @@ set search_path = ''
 as $$
 begin
   update public.payments
-     set query_count = query_count + 1, unknown_count = 0, last_queried_at = clock_timestamp(), lease_until = null
+     set query_count = query_count + 1, unknown_count = 0, last_queried_at = clock_timestamp()
    where id = p_payment_id and query_count = p_query_count and status = 'pending' and anomaly is null;
   return found;
 end;
@@ -642,7 +654,7 @@ declare
   v_count smallint;
 begin
   update public.payments
-     set unknown_count = unknown_count + 1, last_queried_at = clock_timestamp(), lease_until = null
+     set unknown_count = unknown_count + 1, last_queried_at = clock_timestamp()
    where id = p_payment_id and status = 'pending'
   returning unknown_count into v_count;
   return coalesce(v_count, 0) >= 3;
@@ -651,19 +663,35 @@ $$;
 
 -- F9：一般查詢結束後的對帳（建立後 2 小時、24 小時）。p_reconcile_count 是這次對帳前的次數，一樣只在次數沒變時才加。
 -- 最後一次對帳還是不知道結果（p_unresolved：被導回過、或綠界一直回不認得的代碼），標成要人工對帳。
--- 綠界明確回「還沒付」、也沒被導回過的（顧客進了綠界就關掉），安靜結束，不標（agy 第 2 輪）
+-- 綠界明確回「還沒付」、也沒被導回過的（顧客進了綠界就關掉），安靜結束，不標（agy 第 2 輪）。
+-- 標成需人工對帳時，預約如果因為這筆還在付款確認中，照「確定沒成立」收尾（付款確認逾時、釋放時段），不會一直卡著（Codex 第 4 輪）。
+-- 不清領取（領取 2 分鐘自己過期），逾時的舊一輪寫回才不會清掉新一輪的領取
 create function public.finish_reconcile(p_payment_id bigint, p_reconcile_count int, p_unresolved boolean)
 returns boolean
 language plpgsql
 set search_path = ''
 as $$
+declare
+  v_booking_id bigint;
+  v_flag       boolean := p_reconcile_count + 1 >= 2 and p_unresolved;
 begin
+  select booking_id into v_booking_id from public.payments where id = p_payment_id;
+  if not found then
+    return false;
+  end if;
+  perform 1 from public.bookings where id = v_booking_id for update;
   update public.payments
-     set reconcile_count = reconcile_count + 1, last_queried_at = clock_timestamp(), lease_until = null,
-         anomaly = case when p_reconcile_count + 1 >= 2 and p_unresolved and anomaly is null then 'unresolved' else anomaly end,
-         anomaly_at = case when p_reconcile_count + 1 >= 2 and p_unresolved and anomaly is null then clock_timestamp() else anomaly_at end
+     set reconcile_count = reconcile_count + 1, last_queried_at = clock_timestamp(),
+         anomaly = case when v_flag and anomaly is null then 'unresolved' else anomaly end,
+         anomaly_at = case when v_flag and anomaly is null then clock_timestamp() else anomaly_at end
    where id = p_payment_id and reconcile_count = p_reconcile_count and status in ('pending', 'failed');
-  return found;
+  if not found then
+    return false;
+  end if;
+  if v_flag then
+    perform public.settle_confirming_booking(v_booking_id, p_payment_id);
+  end if;
+  return true;
 end;
 $$;
 
@@ -751,7 +779,7 @@ begin
     update public.payments
        -- 綠界給的金額不是正數（空的、不是整數，後端轉成 -1）就記成實收不明（null）：寫進去會撞 received_amount > 0 的檢查、
        -- 整筆回滾、異常記不下來（agy 第 3 輪）。實收不明的 admin_accept_mismatch 會擋，要管理者去綠界後台核對
-       set anomaly = 'amount_mismatch', received_amount = case when p_amount > 0 then p_amount end, anomaly_at = coalesce(anomaly_at, clock_timestamp()),
+       set anomaly = 'amount_mismatch', received_amount = case when p_amount > 0 then p_amount else received_amount end, anomaly_at = coalesce(anomaly_at, clock_timestamp()),
            ecpay_trade_no = coalesce(nullif(p_ecpay_trade_no, ''), ecpay_trade_no), payment_type = coalesce(nullif(p_payment_type, ''), payment_type),
            ecpay_paid_at = coalesce(p_paid_at, ecpay_paid_at), lease_until = null, last_queried_at = clock_timestamp()
      where id = v_payment.id;
@@ -773,7 +801,9 @@ begin
     update public.payments
        set status = 'paid', extra_reason = 'duplicate', paid_at = v_now, ecpay_paid_at = p_paid_at,
            ecpay_trade_no = nullif(p_ecpay_trade_no, ''), payment_type = p_payment_type,
-           receipt_no = v_receipt_no, receipt_customer_name = v_name, lease_until = null, last_queried_at = v_now
+           receipt_no = v_receipt_no, receipt_customer_name = v_name, lease_until = null, last_queried_at = v_now,
+           -- 以正確金額入帳：之前記過的異常（金額不符、需人工對帳）和舊的實收金額清掉，報表、退款才不會用到舊數字（agy 第 4 輪）
+           anomaly = null, anomaly_at = null, received_amount = null
      where id = v_payment.id;
     return jsonb_build_object('result', 'duplicate_paid', 'booking_id', v_booking_id, 'receipt_no', v_receipt_no);
   end if;
@@ -803,8 +833,9 @@ begin
   elsif v_booking.status in ('pending', 'payment_confirming') then
     -- 一般情況：時段本來就鎖著（7a 留下來的剛過期待付款也是）
     v_result := 'paid';
-    -- 確認中、這筆不是期限內導回的：開場後才入帳要改待退款，拿到收據編號後再確認一次
-    if v_booking.status = 'payment_confirming' and (v_payment.returned_at is null or v_payment.returned_at >= v_booking.expires_at) then
+    -- 待付款（等收據編號的鎖可能跨過期限和開場）、確認中而這筆不是期限內導回的：拿到收據編號後再確認一次開場
+    if v_booking.status = 'pending'
+       or (v_booking.status = 'payment_confirming' and (v_payment.returned_at is null or v_payment.returned_at >= v_booking.expires_at)) then
       v_check_start := true;
     end if;
 
@@ -882,7 +913,9 @@ begin
   update public.payments
      set status = 'paid', paid_at = v_now, ecpay_paid_at = p_paid_at,
          ecpay_trade_no = nullif(p_ecpay_trade_no, ''), payment_type = p_payment_type,
-         receipt_no = v_receipt_no, receipt_customer_name = v_name, lease_until = null, last_queried_at = v_now
+         receipt_no = v_receipt_no, receipt_customer_name = v_name, lease_until = null, last_queried_at = v_now,
+           -- 以正確金額入帳：之前記過的異常（金額不符、需人工對帳）和舊的實收金額清掉，報表、退款才不會用到舊數字（agy 第 4 輪）
+           anomaly = null, anomaly_at = null, received_amount = null
    where id = v_payment.id;
   if v_result = 'paid' then
     update public.bookings set status = 'paid', paid_at = v_now, confirmed_at = coalesce(confirmed_at, v_now) where id = v_booking_id;
@@ -1324,6 +1357,26 @@ begin
   end if;
   return v_new_id;
 end;
+$$;
+
+-- ═════════════════════════════════════ 回填後收尾 ═════════════════════════════════════
+-- 上面回填了舊版的金額不符、需人工對帳。這些付款不會再被查，預約如果因為它們還在付款確認中，
+-- 照「確定沒成立」收尾（期限已過就付款確認逾時、釋放時段；期限還沒到就退回待付款），不會一直卡著（Codex 第 4 輪）
+do $$
+declare
+  r record;
+begin
+  for r in
+    select p.booking_id, min(p.id) as payment_id
+      from public.payments p join public.bookings b on b.id = p.booking_id
+     where p.anomaly is not null and p.status in ('pending', 'failed') and b.status = 'payment_confirming'
+     group by p.booking_id
+     order by p.booking_id
+  loop
+    perform 1 from public.bookings where id = r.booking_id for update;
+    perform public.settle_confirming_booking(r.booking_id, r.payment_id);
+  end loop;
+end
 $$;
 
 notify pgrst, 'reload schema';

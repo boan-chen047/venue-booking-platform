@@ -359,6 +359,44 @@ describe.skipIf(!connectionString)('付款、退款的一致性（第 21 支 mig
       expect(await bookingState(booking)).toMatchObject({ status: 'pending', slot_count: 1 })
     })
 
+    // agy 第 4 輪：以正確金額入帳時清掉舊的異常與實收金額，報表、退款才不會用到舊數字
+    it('先記過金額不符、後來以正確金額入帳，舊的異常和實收金額清掉', async () => {
+      const userId = await newUser()
+      const booking = await book(userId)
+      const payment = await startPayment(userId, booking)
+      await markPaid(db, payment, booking.amount + 500)
+      expect(await markPaid(db, payment, booking.amount)).toMatchObject({ result: 'paid' })
+      expect(await paymentState(payment)).toMatchObject({ status: 'paid', anomaly: null, received_amount: null, extra_reason: null })
+    })
+
+    // Codex 第 4 輪：後到的無效金額不清掉之前記下的有效金額
+    it('記過有效的實收金額後又收到無效金額，保留之前的實收金額', async () => {
+      const userId = await newUser()
+      const booking = await book(userId)
+      const payment = await startPayment(userId, booking)
+      await markPaid(db, payment, booking.amount + 500)
+      await markPaid(db, payment, -1)
+      expect(await paymentState(payment)).toMatchObject({ anomaly: 'amount_mismatch', received_amount: booking.amount + 500 })
+    })
+
+    // Codex 第 4 輪：對帳標需人工對帳時，預約如果因為這筆還在付款確認中，要收尾、釋放時段
+    it('付款確認中的付款對帳後標需人工對帳，預約付款確認逾時、釋放時段、不記未付款', async () => {
+      const userId = await newUser()
+      const booking = await book(userId)
+      const payment = await startPayment(userId, booking)
+      await markReturned(payment)
+      await makeOverdue(booking)
+      await setReturnBeforeDeadline(payment)
+      expect(await bookingState(booking)).toMatchObject({ status: 'payment_confirming' })
+
+      await db.query('select public.finish_reconcile($1, 0, true)', [payment.id])
+      expect(await bookingState(booking)).toMatchObject({ status: 'payment_confirming' })
+      await db.query('select public.finish_reconcile($1, 1, true)', [payment.id])
+      expect(await paymentState(payment)).toMatchObject({ anomaly: 'unresolved' })
+      expect(await bookingState(booking)).toMatchObject({ status: 'expired', slot_count: 0, unpaid_counted: false })
+      expect(await userState(userId)).toMatchObject({ unpaid_count: 0 })
+    })
+
     it('金額不符的付款被導回，只記導回時間，不讓預約進入付款確認中', async () => {
       const userId = await newUser()
       const booking = await book(userId)

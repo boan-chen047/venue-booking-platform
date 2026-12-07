@@ -623,6 +623,8 @@ export type Database = {
           line_display_name: string | null
           line_id_hash: string | null
           line_user_id: string | null
+          /** 021：line_user_id 是 test- 開頭（產生欄位，不能寫） */
+          is_test: boolean
           name: string | null
           phone: string | null
           privacy_agreed_at: string | null

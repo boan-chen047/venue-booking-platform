@@ -38,6 +38,10 @@ const LEASE_MS = 2 * 60e3
 const REPLAY_AFTER_MS = 2 * 60e3
 /** 重播只看最近多久的通知：太舊的（例如找不到訂單的假通知）不要一直重播 */
 const REPLAY_WITHIN_MS = 24 * 3600e3
+/** 重播一輪最多往後讀幾頁（每頁 BATCH 則） */
+const REPLAY_PAGES = 10
+/** 一般查詢（付款確認中、預約已失效等）只查建立 24 小時內的；之後只剩對帳，綠界一直沒回應的才會轉人工（Codex 第 4 輪） */
+const GENERAL_QUERY_WITHIN_MS = 24 * 3600e3
 
 export interface CronScope {
   /** 只處理這幾筆預約。只有開發模式的 BDD 會用：測試自己決定什麼時候跑排程 */
@@ -101,9 +105,9 @@ export function isQueryDue(p: PaymentToQuery, now: number = Date.now()): boolean
   return next !== undefined && now - from >= next * 60e3
 }
 
-/** skipTestAccounts 時，在資料庫就排除測試帳號（關聯到 users 比對 line_user_id）。
- * 以前先讀出所有測試帳號的編號、串進網址，帳號一多網址會太長（agy 第 3 輪） */
-const TEST_ACCOUNT = 'test-%'
+/** skipTestAccounts 時，在資料庫就排除測試帳號（關聯到 users 看 is_test，migration 021）。
+ * 以前先讀出所有測試帳號的編號、串進網址，帳號一多網址會太長（agy 第 3 輪）；
+ * 不直接寫 line_user_id not like：已刪除帳號的 line_user_id 是空的，會被一起排掉（agy 第 4 輪） */
 
 /** 向綠界查詢。開發模式下 BDD 指定了結果就用指定的（server/utils/testDoubles.ts），不然照常問綠界。後台「重新查詢付款」也用 */
 export async function queryEcpay(config: EcpayConfig, p: Pick<PaymentToQuery, 'id' | 'merchant_trade_no' | 'amount'>): Promise<{ status: TradeQueryStatus, result: EcpayResult } | null> {
@@ -132,9 +136,9 @@ export interface RefundJobResult { checked: number, errors: number }
 export async function confirmOpenRefunds(scope: CronScope = {}): Promise<RefundJobResult> {
   const now = Date.now()
   const iso = (ms: number) => new Date(now - ms).toISOString()
-  let q = useDb().from('refunds').select('id, status, amount, created_at, confirming_since, booking_id, booking:bookings!inner(user:users!inner(line_user_id))')
+  let q = useDb().from('refunds').select('id, status, amount, created_at, confirming_since, booking_id, booking:bookings!inner(user:users!inner(is_test))')
     .or(`and(status.eq.processing,created_at.lte.${iso(PROCESSING_STALE_MS)}),and(status.eq.confirming,confirming_since.lte.${iso(CONFIRM_AFTER_MS)},confirming_since.gt.${iso(CONFIRM_GIVE_UP_MS)})`)
-  if (scope.skipTestAccounts) q = q.not('booking.user.line_user_id', 'like', TEST_ACCOUNT)
+  if (scope.skipTestAccounts) q = q.eq('booking.user.is_test', false)
   if (scope.bookingIds) q = q.in('booking_id', scope.bookingIds)
   const { data, error } = await q.order('last_checked_at', { ascending: true, nullsFirst: true }).order('id').limit(BATCH)
   if (error) dbError('cron.refunds', error)
@@ -267,50 +271,66 @@ async function replayNotifications(scope: CronScope, result: PaymentJobResult): 
     if (!tradeNos.length) return
   }
   const now = Date.now()
-  let q = useDb().from('payment_notifications').select('id, payload, merchant_trade_no')
-    .eq('is_valid', true).is('processed_at', null)
-    .lte('received_at', new Date(now - REPLAY_AFTER_MS).toISOString())
-    .gt('received_at', new Date(now - REPLAY_WITHIN_MS).toISOString())
-  if (tradeNos) q = q.in('merchant_trade_no', tradeNos)
-  const { data, error } = await q.order('id').limit(BATCH)
-  if (error) dbError('cron.replay', error)
-  // 正式排程：測試帳號的通知不重播（BDD 自己控制什麼時候處理，agy 第 3 輪）
-  let skip = new Set<string>()
-  if (scope.skipTestAccounts && data.length) {
-    const { data: tests, error: testError } = await useDb().from('payments')
-      .select('merchant_trade_no, booking:bookings!inner(user:users!inner(line_user_id))')
-      .in('merchant_trade_no', [...new Set(data.map(n => n.merchant_trade_no))])
-      .like('booking.user.line_user_id', TEST_ACCOUNT)
-    if (testError) dbError('cron.replay.test-accounts', testError)
-    skip = new Set(tests.map(t => t.merchant_trade_no))
-  }
-  for (const n of data) {
-    if (skip.has(n.merchant_trade_no)) continue
-    try {
-      await processNotification(n.id, n.payload as EcpayParams)
-      result.replayed++
+  // 一頁一頁往後讀（照通知編號）：測試帳號的通知要跳過，只讀第一頁的話，前面全是測試通知時後面的正常通知會一直輪不到（Codex 第 4 輪）。
+  // 一輪最多處理 BATCH 則、最多讀 REPLAY_PAGES 頁
+  let after = 0
+  let handled = 0
+  for (let page = 0; page < REPLAY_PAGES && handled < BATCH; page++) {
+    let q = useDb().from('payment_notifications').select('id, payload, merchant_trade_no')
+      .eq('is_valid', true).is('processed_at', null).gt('id', after)
+      .lte('received_at', new Date(now - REPLAY_AFTER_MS).toISOString())
+      .gt('received_at', new Date(now - REPLAY_WITHIN_MS).toISOString())
+    if (tradeNos) q = q.in('merchant_trade_no', tradeNos)
+    const { data, error } = await q.order('id').limit(BATCH)
+    if (error) dbError('cron.replay', error)
+    if (!data.length) return
+    after = data[data.length - 1]!.id
+    // 正式排程：測試帳號的通知不重播（BDD 自己控制什麼時候處理，agy 第 3 輪）
+    let skip = new Set<string>()
+    if (scope.skipTestAccounts) {
+      const { data: tests, error: testError } = await useDb().from('payments')
+        .select('merchant_trade_no, booking:bookings!inner(user:users!inner(is_test))')
+        .in('merchant_trade_no', [...new Set(data.map(n => n.merchant_trade_no))])
+        .eq('booking.user.is_test', true)
+      if (testError) dbError('cron.replay.test-accounts', testError)
+      skip = new Set(tests.map(t => t.merchant_trade_no))
     }
-    catch (e) {
-      result.errors++
-      console.error('[cron] replay', n.id, e)
+    for (const n of data) {
+      if (skip.has(n.merchant_trade_no) || handled >= BATCH) continue
+      handled++
+      try {
+        await processNotification(n.id, n.payload as EcpayParams)
+        result.replayed++
+      }
+      catch (e) {
+        result.errors++
+        console.error('[cron] replay', n.id, e)
+      }
     }
+    if (data.length < BATCH) return
   }
 }
 
 /** 2 該查的付款：三種一起撈、在程式裡分類，最後用 isQueryDue 看到了查詢時間沒有 */
 async function duePayments(scope: CronScope): Promise<PaymentToQuery[]> {
   const db = useDb()
-  const COLS = 'id, merchant_trade_no, booking_id, amount, status, created_at, returned_at, query_count, reconcile_count, booking:bookings!inner(status, expires_at, user:users!inner(line_user_id))'
+  const COLS = 'id, merchant_trade_no, booking_id, amount, status, created_at, returned_at, query_count, reconcile_count, booking:bookings!inner(status, expires_at, user:users!inner(is_test))'
   const now = Date.now()
   // 付款確認中：被導回過、還沒查滿 3 次。期限內導回的才照付款確認中查（下面 isInTimeReturn 分流）
   const base = () => db.from('payments').select(COLS)
   type Query = ReturnType<typeof base>
   // filter('not.is')：跟 .not() 一樣，但不會把型別收窄，三個查詢才能共用下面的 narrow
-  let confirming: Query = base().eq('status', 'pending').is('anomaly', null).filter('returned_at', 'not.is', null)
+  // 資料庫先篩掉還沒到第一次查詢時間的、建立超過 24 小時的：每輪的 200 筆才不會被還不用查的佔滿（Codex 第 4 輪）
+  const generalSince = new Date(now - GENERAL_QUERY_WITHIN_MS).toISOString()
+  let confirming: Query = base().eq('status', 'pending').is('anomaly', null)
+    .lte('returned_at', new Date(now - CONFIRMING_QUERY_MINUTES[0]! * 60e3).toISOString())
+    .gt('created_at', generalSince)
     .lt('query_count', CONFIRMING_QUERY_MINUTES.length).eq('booking.status', 'payment_confirming')
   // 預約已失效、已取消（F4：取消待付款後才付款、通知沒到）、已由別筆付款成立（F3：兩個分頁都刷了卡、第二筆通知沒到）：
   // 付款還沒結果、還沒查滿 2 次，從付款建立起第 20、40 分鐘查
   let followUp: Query = base().eq('status', 'pending').is('anomaly', null)
+    .lte('created_at', new Date(now - EXPIRED_QUERY_MINUTES[0]! * 60e3).toISOString())
+    .gt('created_at', generalSince)
     .lt('query_count', EXPIRED_QUERY_MINUTES.length)
     .in('booking.status', ['expired', 'cancelled', 'paid', 'cancelling', 'refund_pending'])
   // 對帳：還是待付款或付款失敗、建立 2 小時以上、48 小時以內、還沒對帳滿 2 次
@@ -320,7 +340,7 @@ async function duePayments(scope: CronScope): Promise<PaymentToQuery[]> {
     .gt('created_at', new Date(now - 48 * 3600e3).toISOString())
   const narrow = (q: Query): Query => {
     let r = q
-    if (scope.skipTestAccounts) r = r.not('booking.user.line_user_id', 'like', TEST_ACCOUNT)
+    if (scope.skipTestAccounts) r = r.eq('booking.user.is_test', false)
     if (scope.bookingIds) r = r.in('booking_id', scope.bookingIds)
     return r.order('last_queried_at', { ascending: true, nullsFirst: true }).order('id').limit(BATCH)
   }
@@ -346,12 +366,12 @@ async function duePayments(scope: CronScope): Promise<PaymentToQuery[]> {
     }
   }
   // 同一筆可能被兩個查詢撈到（中間狀態剛好改變）：只留一次，同一輪不重複問綠界。
-  // 一般查詢優先：還沒查完的不用對帳
+  // 先看到了查詢時間沒有，再去重複、一般查詢優先：一般查詢還沒到時間的，不能擋住已經到時間的對帳（Codex 第 4 輪）
   const seen = new Set<number>()
   return [
     ...b.data.map(p => ({ ...strip(p), kind: 'expired' as const })),
     ...inTime.map(p => ({ ...strip(p), kind: 'confirming' as const })),
     ...lateOnConfirming.map(p => ({ ...strip(p), kind: 'expired' as const })),
     ...c.data.map(p => ({ ...strip(p), kind: 'reconcile' as const })),
-  ].filter(p => !seen.has(p.id) && (seen.add(p.id), true)).filter(p => isQueryDue(p))
+  ].filter(p => isQueryDue(p)).filter(p => !seen.has(p.id) && (seen.add(p.id), true))
 }
