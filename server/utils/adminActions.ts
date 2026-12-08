@@ -15,7 +15,7 @@ const STATUS_BY_CODE: Record<string, number> = {
   PHOTO_TYPE: 400,
   PHOTO_SIZE: 400,
   PHOTO_LIMIT: 409,
-  // 核實金額不符、重新查詢退款（migration 021）：狀態已經改變
+  // 重新查詢退款（migration 021）：狀態已經改變（核實金額不符 12/08 起後台不做，資料庫函式留著）
   INVALID_STATE: 409,
 }
 

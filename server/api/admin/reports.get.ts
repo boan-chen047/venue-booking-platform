@@ -23,7 +23,7 @@ export default defineEventHandler(async (event): Promise<AdminReport> => {
   const db = useDb()
 
   const [paid, refunded, refunding, venues, bookings, closures] = await Promise.all([
-    // 金額不符經核實的，收到的是 received_amount（12/07 ACID 檢查 F1）
+    // 金額不符經核實的，收到的是 received_amount（12/07 ACID 檢查 F1；12/08 起後台不做核實，暫時不會出現）
     db.from('payments').select('amount, received_amount').in('status', ['paid', 'refunded']).gte('paid_at', range.from).lt('paid_at', range.to).limit(10000),
     db.from('refunds').select('amount').eq('status', 'succeeded').gte('succeeded_at', range.from).lt('succeeded_at', range.to).limit(10000),
     db.from('refunds').select('amount').in('status', ['processing', 'confirming']).gte('created_at', range.from).lt('created_at', range.to).limit(10000),

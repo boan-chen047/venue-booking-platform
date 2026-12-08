@@ -1,6 +1,6 @@
 // GET /api/admin/payments?month=&status=&q=：付款記錄（04 API 表 D2）。
 // 每一筆付款一列。要管理者處理的異常直接記在付款上（12/07 ACID 檢查 F1、F9，migration 021）：
-//   金額不符（anomaly）、對帳 24 小時還不知道結果（unresolved）標紅；重複付款、核實後的金額不符是等顧客填帳戶退款。
+//   金額不符（anomaly）、對帳 24 小時還不知道結果（unresolved）標紅；重複付款是等顧客填帳戶退款（金額不符 12/08 起只標紅，不做核實退款）。
 // 以前金額不符是另外讀 payment_notifications 再用訂單編號對回去，月底建單、下個月才收到通知的會配不到（Codex 第 1 輪）；
 // 現在照「付款建立的月份」或「發現異常的月份」都列得出來。
 // q 用收據編號或顧客姓名找；姓名是在這裡用程式比對，不放進資料庫查詢條件。
@@ -66,7 +66,7 @@ export default defineEventHandler(async (event): Promise<AdminPayments> => {
         // 金額不符的顯示綠界實際收到的，下面另外寫資料庫的金額
         amount: p.received_amount ?? p.amount,
         expected_amount: mismatch ? p.amount : null,
-        // 金額不符時綠界實收的金額；空的是實收不明（綠界給的金額不是正數），不能直接核實
+        // 金額不符時綠界實收的金額；空的是實收不明（綠界給的金額不是正數）
         received_amount: mismatch ? p.received_amount : null,
         ecpay_trade_no: p.ecpay_trade_no,
         status: shown,
