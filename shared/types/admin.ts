@@ -140,6 +140,32 @@ export interface AdminRefunds {
     /** 確認中超過 30 分鐘，要管理者處理 */
     stale: boolean
   }[]
+  /** 「要處理」分頁（12/08）：不分月份，最舊的在最上面 */
+  todo: AdminRefundTodo[]
+}
+
+/**
+ * 退款記錄「要處理」的一筆（12/08，第 10 週情境與畫面確認）：
+ *   failed     退款失敗（帳號有誤、重轉 3 次都沒成功），等顧客修改帳戶
+ *   pending    待退款：付款晚到預約沒成立、或重複付款，顧客還沒填退款帳戶
+ *   stale      確認中超過 30 分鐘，銀行一直沒回，要管理者按「重新查詢」（標紅）
+ *   mismatch   金額不符：綠界收到的金額跟資料庫不一樣，只標示、不做核實退款（標紅，12/08 決定）
+ */
+export interface AdminRefundTodo {
+  /** 列表的 key：r＋退款編號、b＋預約編號（待退款）、p＋付款編號（重複付款）、m＋付款編號（金額不符） */
+  key: string
+  kind: 'failed' | 'pending' | 'stale' | 'mismatch'
+  /** 退款編號；還沒有退款記錄的（待退款、金額不符）是 null */
+  refund_id: number | null
+  /** 退款的申請時間；待退款是付款入帳時間；金額不符是發現的時間 */
+  time: string
+  customer: string
+  /** 要退（或綠界實收）的金額；金額不符而且實收不明的是 null */
+  amount: number | null
+  /** 金額不符時資料庫的金額，其他是 null */
+  expected_amount: number | null
+  /** 補充說明，例如「帳號有誤，等顧客修改」「重複付款，還沒填退款帳戶」 */
+  note: string
 }
 
 export type AdminUserState = 'normal' | 'suspended' | 'banned' | 'deleting' | 'deleted'
