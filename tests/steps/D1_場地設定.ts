@@ -16,11 +16,19 @@ const names = (list: string) => [...list.matchAll(/「([^」]+)」/g)].map(m => 
 
 // ─────────────── 後台畫面 ───────────────
 
-/** 王經理打開後台的場地設定；有指定場地就打開那一個 */
+/**
+ * 王經理打開後台的場地設定；有指定場地就打開那一個。
+ * 指定場地時先確認畫面上真的是那個場地（場地名稱欄位），不是就停下來：12/07 兩輪 BDD 同時跑，測試場地被另一邊刪掉，
+ * 頁面自動換成第一個場地「羽球 A 場」，測試照片就傳到了正式場地（決策紀錄 12/10）。頁面 12/10 起也不會再自動換
+ */
 async function adminPage(world: World, venue?: string): Promise<Page> {
   await ensureMember(world, '王經理')
   const page = await world.use('王經理')
   await open(page, venue ? `/admin/venues?id=${world.venueId(venue)}` : '/admin/venues')
+  if (venue) {
+    const name = page.locator('#v-name')
+    await expect(name, `後台打開的不是「${venue}」（可能被另一輪測試刪掉了），停下來不動別的場地`).toHaveValue(venue, { timeout: 15_000 })
+  }
   return page
 }
 
@@ -45,6 +53,21 @@ async function act(page: Page, scope: Locator, method: string, path: RegExp, cli
 async function saveVenue(page: Page): Promise<void> {
   await act(page, venueForm(page), 'PATCH', /^\/api\/admin\/venues\/\d+$/, () => page.getByRole('button', { name: '儲存', exact: true }).click())
 }
+
+// ─────────────── 網址裡的場地找不到（12/10） ───────────────
+
+When(re(`${P}用網址打開一個不存在的場地`), async ({ world }, who: string) => {
+  await ensureMember(world, who)
+  const page = await world.use(who)
+  // 編號用一個不會有的大數字（資料表的編號是自動遞增，目前只到幾萬）
+  await open(page, '/admin/venues?id=999999999')
+})
+
+Then('畫面上沒有場地的表單和照片區', async ({ world }) => {
+  const page = world.page
+  await expect(page.locator('#v-name')).toHaveCount(0)
+  await expect(photoRegion(page)).toHaveCount(0)
+})
 
 // ─────────────── 規則 1：新增場地 ───────────────
 

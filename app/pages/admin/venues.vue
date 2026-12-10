@@ -4,7 +4,9 @@
 // 11/30 起可以修改（migration 017）：每個動作在資料庫同一個交易裡檢查、寫入、記操作紀錄（E3）。
 // 停用、縮短開放時間、暫停開放遇到已經有人訂的時段會被擋下，列出這些預約（D1-Q1、Q3）。
 // 照片（12/01，migration 018）：上傳、刪除、用「往前」「往後」調順序，第一張當卡片照片（D1 規則 5、Q7）。
-// 看哪一個場地記在網址上（?id=3）；沒帶就看第一個
+// 看哪一個場地記在網址上（?id=3）；沒帶就看第一個。帶了但找不到（場地刪掉了、網址打錯），顯示「找不到這個場地」，
+// 不自動換成第一個：12/07 兩輪 BDD 同時跑，測試場地被另一邊刪掉，打開的頁面自動換成「羽球 A 場」，
+// 兩張測試照片就傳到了正式場地；管理者拿到過期的連結也一樣會改錯場地（決策紀錄 12/10）
 import type { AdminBookingConflict, AdminVenues } from '#shared/types/admin'
 import { formatHour, formatSlotDate, todayTaipei } from '#shared/utils/slot'
 import { PHOTO_MAX_BYTES, PHOTO_MAX_COUNT, PHOTO_MESSAGES, PHOTO_TYPES, photoName } from '#shared/utils/venuePhotos'
@@ -15,10 +17,18 @@ useHead({ title: '場地設定｜後台' })
 const { data, refresh } = await useFetch<AdminVenues>('/api/admin/venues')
 
 const route = useRoute()
+/** 網址有沒有指定場地（?id=） */
+const wantedId = computed(() => {
+  const id = route.query.id
+  return typeof id === 'string' && id !== '' ? id : null
+})
 const current = computed(() => {
   const venues = data.value?.venues ?? []
-  return venues.find(v => String(v.id) === route.query.id) ?? venues[0] ?? null
+  if (wantedId.value === null) return venues[0] ?? null
+  return venues.find(v => String(v.id) === wantedId.value) ?? null
 })
+/** 網址指定的場地找不到：不顯示任何場地的表單，免得改到別的場地 */
+const notFound = computed(() => !!data.value && wantedId.value !== null && !current.value)
 const closures = computed(() => (data.value?.closures ?? []).filter(c => c.venue_id === current.value?.id))
 
 /** 0～24 點的選項；開門可以選 0～23、關門 1～24 */
@@ -532,6 +542,12 @@ onMounted(() => {
           </section>
         </AppPanel>
       </div>
+      <AppPanel v-else-if="notFound">
+        <NoticeBox tone="warn">
+          找不到這個場地，可能已經刪除或網址打錯了。請從左邊的列表選場地，或
+          <NuxtLink to="/admin/venues" class="font-bold underline">回到場地設定</NuxtLink>。
+        </NoticeBox>
+      </AppPanel>
     </div>
   </div>
 </template>
