@@ -95,6 +95,8 @@ export async function cleanTestData(): Promise<void> {
   const removable = users.filter(u => !keep.has(u.line_user_id)).map(u => u.id)
   if (removable.length) check(await db.from('users').delete().in('id', removable), '刪測試帳號')
   if (venueIds.length) check(await db.from('venues').delete().in('id', venueIds), '刪測試場地')
+  // 測試的備份紀錄（E4，開發模式寫的 is_test，migration 022）；正式的不動
+  check(await db.from('drive_exports').delete().eq('is_test', true), '刪測試的備份紀錄')
 }
 
 /** 情境在後台新增的場地：TEST 帳號的「新增場地」操作紀錄裡、名稱是 CREATED_VENUES 的，而且還在 */

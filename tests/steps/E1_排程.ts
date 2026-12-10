@@ -101,7 +101,9 @@ When('每月 1 日的排程執行', async ({ world }) => {
   const lastMonth = m === 1 ? `${y - 1}-12` : `${y}-${String(m - 1).padStart(2, '0')}`
   check(await db.from('users').update({ unpaid_month: lastMonth }).like('line_user_id', 'test-%').neq('unpaid_count', 0), '當作月份換了')
   check(await db.rpc('reset_unpaid_counts'), '每月 1 日歸零')
-  void world
+  // 每月 1 日也產生上個月的月報表、刪掉超過 5 年的備份檔（E4，12/10）。開發模式寫到假 Drive，不會真的上傳
+  const r = await fetch(`${world.baseURL}/api/cron/backup`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ which: 'monthly' }) })
+  expect(r.status, await r.text()).toBe(200)
 })
 
 // ─────────────── 查詢付款（每 5 分鐘的排程 API /api/cron/query-payments） ───────────────

@@ -58,6 +58,11 @@ export default defineEventHandler(async (event): Promise<AdminAuditLogs> => {
       const c = asObject(l.after) ?? asObject(l.before)
       if (c?.date) return `${c.venue_name ?? ''} ${formatSlotDate(String(c.date))} ${formatHour(Number(c.start_hour))}–${formatHour(Number(c.end_hour))}`.trim()
     }
+    // 重新備份（E4）：顯示備份哪一天（月報表是哪個月）
+    if (l.target_type === 'export') {
+      const period = asObject(l.before)?.period
+      return period ? `備份 ${period}` : '備份'
+    }
     return l.target_id ? `${l.target_type} #${l.target_id}` : l.target_type
   }
 

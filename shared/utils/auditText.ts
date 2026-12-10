@@ -15,6 +15,7 @@ export const AUDIT_ACTIONS: Record<string, string> = {
   'venue.photo_add': '上傳照片',
   'venue.photo_delete': '刪除照片',
   'venue.photo_move': '調整照片順序',
+  'export.retry': '重新備份',
 }
 
 export function auditActionText(action: string): string {
@@ -27,6 +28,7 @@ const FIELD: Record<string, string> = {
   price_per_hour: '價格（每小時）', open_hour: '開門', close_hour: '關門', is_active: '狀態',
   venue_name: '場地', date: '日期', start_hour: '開始', end_hour: '結束', reason: '原因',
   photo: '照片', position: '位置',
+  period: '備份日期', status: '結果', error: '失敗原因',
 }
 
 /** 不顯示的欄位：內部編號、照片的完整網址（留著查問題用，畫面看檔名就好） */
@@ -39,6 +41,7 @@ function show(key: string, value: unknown): string {
   if (key === 'capacity') return `${value} 人`
   if (key === 'is_active') return value ? '啟用' : '停用'
   if (key === 'position') return `第 ${value} 張`
+  if (key === 'status' && (value === 'success' || value === 'failed')) return value === 'success' ? '成功' : '失敗'
   return String(value)
 }
 

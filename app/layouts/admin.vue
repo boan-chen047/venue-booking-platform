@@ -1,13 +1,13 @@
 <script setup lang="ts">
 // 管理後台的版面（設計稿 docs/設計稿/後台_*.html）：左邊深色選單、右邊內容。
 // 平板以下選單改成頂端一排，可以左右滑。
-import { BarChart3, CalendarDays, CreditCard, History, Megaphone, RotateCcw, Settings2, Users } from '@lucide/vue'
+import { BarChart3, CalendarDays, CreditCard, DatabaseBackup, History, Megaphone, RotateCcw, Settings2, Users } from '@lucide/vue'
 
 const GROUPS = [
   { name: '每天', items: [{ to: '/admin', label: '預約總覽', icon: CalendarDays }] },
   { name: '設定', items: [{ to: '/admin/venues', label: '場地設定', icon: Settings2 }, { to: '/admin/announcements', label: '公告', icon: Megaphone }] },
   { name: '金流', items: [{ to: '/admin/payments', label: '付款記錄', icon: CreditCard }, { to: '/admin/refunds', label: '退款記錄', icon: RotateCcw }, { to: '/admin/reports', label: '報表', icon: BarChart3 }] },
-  { name: '管理', items: [{ to: '/admin/users', label: '會員管理', icon: Users }, { to: '/admin/audit-logs', label: '操作紀錄', icon: History }] },
+  { name: '管理', items: [{ to: '/admin/users', label: '會員管理', icon: Users }, { to: '/admin/audit-logs', label: '操作紀錄', icon: History }, { to: '/admin/exports', label: '排程紀錄', icon: DatabaseBackup }] },
 ]
 
 const route = useRoute()

@@ -250,3 +250,24 @@ export interface AdminAuditLogs {
   /** 類型選單：所有操作類型（不只這段期間出現過的） */
   actions: string[]
 }
+
+/** GET /api/admin/exports?month=：排程紀錄（E4 資料備份，後台第 9 頁） */
+export interface AdminExports {
+  month: string
+  items: {
+    id: number
+    /** daily 每日備份、monthly 月報表 */
+    kind: 'daily' | 'monthly'
+    /** 每日是 YYYY-MM-DD（備份哪一天的資料），月報表是 YYYY-MM */
+    period: string
+    file_name: string | null
+    /** 在 Google Drive 開啟的網址；失敗、開發模式的假 Drive 是 null */
+    drive_url: string | null
+    /** 每日：備份了幾筆預約／付款／退款；月報表：幾個場地 */
+    row_count: number | null
+    status: 'success' | 'failed'
+    /** 失敗的原因（儲存空間已滿、授權失效…） */
+    error: string | null
+    updated_at: string
+  }[]
+}

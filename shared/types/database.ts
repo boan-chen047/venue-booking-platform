@@ -285,6 +285,7 @@ export type Database = {
           error: string | null
           file_name: string | null
           id: number
+          is_test: boolean
           period: string
           period_type: string
           row_count: number | null
@@ -297,6 +298,7 @@ export type Database = {
           error?: string | null
           file_name?: string | null
           id?: never
+          is_test?: boolean
           period: string
           period_type: string
           row_count?: number | null
@@ -309,6 +311,7 @@ export type Database = {
           error?: string | null
           file_name?: string | null
           id?: never
+          is_test?: boolean
           period?: string
           period_type?: string
           row_count?: number | null
