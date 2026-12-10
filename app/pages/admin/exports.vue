@@ -61,7 +61,7 @@ const periodText = (kind: 'daily' | 'monthly', period: string) => (kind === 'dai
                 <td class="whitespace-nowrap">{{ e.kind === 'daily' ? '每日備份' : '月報表' }}</td>
                 <td class="text-right">{{ e.kind === 'daily' && e.row_count !== null ? e.row_count : '—' }}</td>
                 <td>
-                  <span :class="['inline-flex h-7 w-16 items-center justify-center rounded-full text-[12px] font-bold', e.status === 'success' ? 'bg-success-bg text-success-fg' : 'bg-destructive text-white']">
+                  <span :class="['inline-flex h-7 w-16 items-center justify-center rounded-full text-[12px] font-bold', e.status === 'success' ? 'bg-success text-success-foreground' : 'bg-destructive text-white']">
                     {{ e.status === 'success' ? '成功' : '失敗' }}
                   </span>
                 </td>
