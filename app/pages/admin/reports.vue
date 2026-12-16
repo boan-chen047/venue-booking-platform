@@ -1,6 +1,7 @@
 <script setup lang="ts">
 // 後台・報表（設計稿 docs/設計稿/後台_報表.html、功能清單 D2）。
-// 可以看某一天或某個月：已收款、已退款（只算轉帳成功）、實收淨額、各場地使用率。
+// 可以看某一天或某個月：收款、已退款（只算轉帳成功）、退款處理中、淨收入、各場地使用率。
+// 12/16 照 D2 情境改成四個數字（退款處理中原本只是一行小字），名稱跟情境一樣；淨收入只扣真的退出去的錢。
 // 看的是哪一段時間記在網址上（?period=day&date=… 或 ?month=…）。
 import type { AdminReport } from '#shared/types/admin'
 import { formatSlotDate, todayTaipei } from '#shared/utils/slot'
@@ -43,12 +44,13 @@ const rangeText = computed(() => (data.value ? (data.value.period === 'day' ? fo
       v-if="data" id="report-panel" class="grid gap-5 rounded-2xl focus-visible:outline-3 focus-visible:outline-offset-4 focus-visible:outline-ring"
       role="tabpanel" tabindex="0" :aria-labelledby="tabId('report-panel', data.period)"
     >
-      <div class="grid gap-[18px] md:grid-cols-3">
-        <AdminKpi label="已收款" :value="money(data.received)" />
-        <AdminKpi label="已退款（轉帳成功）" :value="data.refunded ? `−${money(data.refunded)}` : '$0'" :alert="data.refunded > 0" />
-        <AdminKpi label="實收淨額" :value="money(data.net)" />
+      <div class="grid gap-[18px] sm:grid-cols-2 xl:grid-cols-4">
+        <AdminKpi label="收款" :value="money(data.received)" />
+        <AdminKpi label="已退款" :value="money(data.refunded)" :alert="data.refunded > 0" />
+        <AdminKpi label="退款處理中" :value="money(data.refunding)" />
+        <AdminKpi label="淨收入" :value="money(data.net)" />
       </div>
-      <p v-if="data.refunding" class="text-[13px] text-muted-foreground">另外有 {{ money(data.refunding) }} 的退款還在處理中，轉帳成功後才算進「已退款」。</p>
+      <p class="text-[13px] text-muted-foreground">已退款只算轉帳成功的；退款處理中的錢還沒離開帳戶，不從淨收入扣。收款照入帳時間、已退款照轉帳成功的時間分。</p>
 
       <AppPanel title="各場地使用率" body="white">
         <template #actions><p class="text-[13px] text-muted-foreground">已付款時數 ÷（開放時數 − 暫停開放時數）</p></template>
@@ -64,7 +66,7 @@ const rangeText = computed(() => (data.value ? (data.value.period === 'day' ? fo
         </ul>
       </AppPanel>
 
-      <p class="text-[13px] text-muted-foreground">每月 1 日自動把月報表存到 Google Drive 的功能還沒做。</p>
+      <p class="text-[13px] text-muted-foreground">每月 1 日會自動把上個月的月報表存到 Google 雲端硬碟（排程紀錄看得到結果）。</p>
     </div>
   </div>
 </template>

@@ -19,18 +19,17 @@ export async function buildReport(period: 'day' | 'month', value: string): Promi
   const days = Math.round((Date.parse(range.endDate) - Date.parse(range.firstDate)) / DAY_MS)
   const db = useDb()
 
+  // 加總用的四張表都要讀完：一次最多回 1000 筆（fetchAll）
   const [paid, refunded, refunding, venues, bookings, closures] = await Promise.all([
     // 金額不符經核實的，收到的是 received_amount（12/07 ACID 檢查 F1；12/08 起後台不做核實，暫時不會出現）
-    db.from('payments').select('amount, received_amount').in('status', ['paid', 'refunded']).gte('paid_at', range.from).lt('paid_at', range.to).limit(10000),
-    db.from('refunds').select('amount').eq('status', 'succeeded').gte('succeeded_at', range.from).lt('succeeded_at', range.to).limit(10000),
-    db.from('refunds').select('amount').in('status', ['processing', 'confirming']).gte('created_at', range.from).lt('created_at', range.to).limit(10000),
+    fetchAll('admin.reports.paid', (a, b) => db.from('payments').select('amount, received_amount').in('status', ['paid', 'refunded']).gte('paid_at', range.from).lt('paid_at', range.to).order('id').range(a, b)),
+    fetchAll('admin.reports.refunded', (a, b) => db.from('refunds').select('amount').eq('status', 'succeeded').gte('succeeded_at', range.from).lt('succeeded_at', range.to).order('id').range(a, b)),
+    fetchAll('admin.reports.refunding', (a, b) => db.from('refunds').select('amount').in('status', ['processing', 'confirming']).gte('created_at', range.from).lt('created_at', range.to).order('id').range(a, b)),
     db.from('venues').select('id, name, open_hour, close_hour').eq('is_active', true).order('sort_order').order('id'),
-    db.from('bookings').select('venue_id, hours').eq('status', 'paid').gte('date', range.firstDate).lt('date', range.endDate).limit(10000),
-    db.from('venue_closures').select('venue_id, start_hour, end_hour').gte('date', range.firstDate).lt('date', range.endDate).limit(10000),
+    fetchAll('admin.reports.bookings', (a, b) => db.from('bookings').select('venue_id, hours').eq('status', 'paid').gte('date', range.firstDate).lt('date', range.endDate).order('id').range(a, b)),
+    fetchAll('admin.reports.closures', (a, b) => db.from('venue_closures').select('venue_id, start_hour, end_hour').gte('date', range.firstDate).lt('date', range.endDate).order('id').range(a, b)),
   ])
-  for (const [where, r] of Object.entries({ paid, refunded, refunding, venues, bookings, closures })) {
-    if (r.error) dbError(`admin.reports.${where}`, r.error)
-  }
+  if (venues.error) dbError('admin.reports.venues', venues.error)
 
   const sum = (rows: { amount: number }[] | null) => (rows ?? []).reduce((total, r) => total + r.amount, 0)
   const hoursBy = <T extends { venue_id: number }>(rows: T[] | null, hours: (row: T) => number) => {
@@ -38,22 +37,22 @@ export async function buildReport(period: 'day' | 'month', value: string): Promi
     for (const r of rows ?? []) map.set(r.venue_id, (map.get(r.venue_id) ?? 0) + hours(r))
     return map
   }
-  const paidHours = hoursBy(bookings.data, b => b.hours)
+  const paidHours = hoursBy(bookings, b => b.hours)
   // 暫停開放只扣跟場地目前開放時間重疊的部分（11/30：開放時間可以改了，以前設的暫停可能有一段已經不在開放時間內）
   const hoursOf = new Map((venues.data ?? []).map(v => [v.id, v]))
-  const closedHours = hoursBy(closures.data, (c) => {
+  const closedHours = hoursBy(closures, (c) => {
     const v = hoursOf.get(c.venue_id)
     return v ? overlapHours(c.start_hour, c.end_hour, v.open_hour, v.close_hour) : 0
   })
 
-  const received = sum((paid.data ?? []).map(p => ({ amount: p.received_amount ?? p.amount })))
-  const refundedTotal = sum(refunded.data)
+  const received = sum(paid.map(p => ({ amount: p.received_amount ?? p.amount })))
+  const refundedTotal = sum(refunded)
   return {
     period,
     value,
     received,
     refunded: refundedTotal,
-    refunding: sum(refunding.data),
+    refunding: sum(refunding),
     net: received - refundedTotal,
     venues: (venues.data ?? []).map((v) => {
       const open = (v.close_hour - v.open_hour) * days - (closedHours.get(v.id) ?? 0)
@@ -61,4 +60,12 @@ export async function buildReport(period: 'day' | 'month', value: string): Promi
       return { id: v.id, name: v.name, paid_hours: used, open_hours: Math.max(open, 0), usage_pct: open > 0 ? Math.round((used / open) * 100) : 0 }
     }),
   }
+}
+
+/** 一段時間裡收到的錢和筆數（照入帳時間）。付款記錄的「已收款」用這個，跟報表的「收款」同一套算法，數字才會一樣（決策紀錄 12/10） */
+export async function receivedBetween(from: string, to: string): Promise<{ received: number, count: number }> {
+  const db = useDb()
+  const rows = await fetchAll('admin.payments.received', (a, b) => db.from('payments').select('amount, received_amount')
+    .in('status', ['paid', 'refunded']).gte('paid_at', from).lt('paid_at', to).order('id').range(a, b))
+  return { received: rows.reduce((sum, p) => sum + (p.received_amount ?? p.amount), 0), count: rows.length }
 }

@@ -2,6 +2,9 @@
 // 後台・預約總覽（功能清單 D2；12/06 起畫面照 Stitch 設計稿「管理者後台 — 預約總覽與時間軸」）。
 // 一天裡所有啟用場地的時間軸：橫的是小時、直的是場地，色塊是預約或暫停開放。
 // 看哪一天記在網址上（?date=2026-11-14），重新整理、傳網址給別人都是同一天。
+// 12/16 照第 10 週《情境與畫面確認》畫面一（12/10 你確認）：時間軸上面加「場地」，時間軸、上面三個數字都跟著它；
+// 下面加一張預約清單和「狀態」篩選，狀態只管清單、只看這一天（要追好幾天前沒退完的，看退款記錄的「要處理」）。
+// 場地、狀態也記在網址上（venue_id、status）。
 import type { AdminOverview } from '#shared/types/admin'
 import { formatHour, formatSlotDate, todayTaipei } from '#shared/utils/slot'
 import { ChevronLeft, ChevronRight, CircleCheck, Timer, Zap } from '@lucide/vue'
@@ -11,15 +14,28 @@ useHead({ title: '預約總覽｜後台' })
 
 const route = useRoute()
 const date = computed(() => (typeof route.query.date === 'string' ? route.query.date : todayTaipei()))
-const { data } = await useFetch<AdminOverview>('/api/admin/bookings', { query: { date } })
+const venueQuery = computed(() => route.query.venue_id)
+const { data } = await useFetch<AdminOverview>('/api/admin/bookings', { query: { date, venue_id: venueQuery } })
+
+/** 改一個條件：其他條件留著，空的不放進網址；今天不寫 date */
+function setQuery(patch: Record<string, string>) {
+  const next: Record<string, string> = {}
+  for (const [k, v] of Object.entries({ ...route.query, ...patch })) if (typeof v === 'string' && v) next[k] = v
+  if (next.date === todayTaipei()) delete next.date
+  return navigateTo({ query: next })
+}
 
 const DAY_MS = 24 * 3600e3
 const shift = (days: number) => new Date(Date.parse(`${date.value}T00:00:00Z`) + days * DAY_MS).toISOString().slice(0, 10)
-const go = (d: string) => navigateTo({ query: d === todayTaipei() ? {} : { date: d } })
+const go = (d: string) => setQuery({ date: d })
 
-/** 時間軸要畫哪幾個小時：所有場地裡最早開、最晚關的範圍 */
+/** 時間軸上要畫的場地：選了場地就只剩那一列 */
+const shownVenues = computed(() => (data.value?.venues ?? []).filter(v => data.value?.venue_id == null || v.id === data.value.venue_id))
+const venueName = computed(() => new Map((data.value?.venues ?? []).map(v => [v.id, v.name])))
+
+/** 時間軸要畫哪幾個小時：畫出來的場地裡最早開、最晚關的範圍 */
 const hours = computed(() => {
-  const venues = data.value?.venues ?? []
+  const venues = shownVenues.value
   if (!venues.length) return []
   const from = Math.min(...venues.map(v => v.open_hour))
   const to = Math.max(...venues.map(v => v.close_hour))
@@ -59,6 +75,7 @@ const blocks = computed(() => {
     put(c.venue_id, { key: `c${c.id}`, start, span: end - start, tone: 'closed', title: c.reason || '暫停開放' })
   }
   for (const b of data.value?.bookings ?? []) {
+    if (!b.holds_slots) continue
     const left = Math.max(0, Math.ceil((Date.parse(b.expires_at) - now.value) / 60e3))
     const title = b.status === 'pending' ? `剩 ${left} 分` : b.status === 'payment_confirming' ? '付款確認中' : b.status === 'cancelling' ? '退款中' : b.customer
     put(b.venue_id, { key: `b${b.id}`, start: b.start_hour, span: b.hours, tone: b.status === 'paid' ? 'paid' : b.status === 'cancelling' ? 'cancel' : 'hold', title })
@@ -67,6 +84,22 @@ const blocks = computed(() => {
 })
 
 const LEGEND: [string, string][] = [['已付款', 'bg-success'], ['待付款', 'bg-amber'], ['取消中', 'bg-book'], ['暫停開放', 'bg-surface-high']]
+
+// ─── 預約清單（畫面一下半部） ───
+type Item = AdminOverview['bookings'][number]
+const STATUS_OPTIONS: [Item['status'], string][] = [['paid', '已付款'], ['pending', '待付款'], ['payment_confirming', '付款確認中'], ['cancelling', '取消中']]
+const statusFilter = computed(() => STATUS_OPTIONS.find(([k]) => k === route.query.status)?.[0] ?? null)
+const items = computed(() => (data.value?.bookings ?? []).filter(b => !statusFilter.value || b.status === statusFilter.value))
+const CHIP: Record<Item['status'], string> = {
+  paid: 'bg-free-bg text-free-fg',
+  pending: 'bg-hold-bg text-hold-fg',
+  payment_confirming: 'bg-hold-bg text-hold-fg',
+  cancelling: 'bg-error-container text-error-foreground',
+}
+function statusText(b: Item) {
+  if (b.status === 'pending') return `待付款，剩 ${Math.max(0, Math.ceil((Date.parse(b.expires_at) - now.value) / 60e3))} 分鐘`
+  return STATUS_OPTIONS.find(([k]) => k === b.status)![1]
+}
 </script>
 
 <template>
@@ -99,6 +132,14 @@ const LEGEND: [string, string][] = [['已付款', 'bg-success'], ['待付款', '
         </AdminKpi>
       </div>
 
+      <div class="-mb-4 flex flex-wrap items-center gap-2.5">
+        <label for="overview-venue" class="font-semibold">場地</label>
+        <select id="overview-venue" class="tool-input w-[200px]" aria-label="場地" :value="data.venue_id ?? ''" @change="setQuery({ venue_id: ($event.target as HTMLSelectElement).value })">
+          <option value="">全部場地</option>
+          <option v-for="v in data.venues" :key="v.id" :value="v.id">{{ v.name }}</option>
+        </select>
+      </div>
+
       <AppPanel title="場地 × 小時時間軸" body="white" class="[&>div]:p-0">
         <template #actions>
           <div class="flex flex-wrap gap-4 text-[13px] font-semibold text-muted-foreground">
@@ -112,7 +153,7 @@ const LEGEND: [string, string][] = [['已付款', 'bg-success'], ['待付款', '
             <div class="flex h-10 items-center border-b border-border bg-card px-4 text-[13px] font-semibold text-muted-foreground">場地名稱</div>
             <div v-for="h in hours" :key="h" class="grid h-10 place-items-center border-b border-border bg-card font-mono font-semibold text-muted-foreground tabular-nums">{{ formatHour(h).slice(0, 2) }}</div>
 
-            <template v-for="v in data.venues" :key="v.id">
+            <template v-for="v in shownVenues" :key="v.id">
               <div class="sticky left-0 z-[2] flex h-16 items-center border-b border-border bg-card px-4 font-semibold">{{ v.name }}</div>
               <div
                 v-for="h in hours"
@@ -134,7 +175,34 @@ const LEGEND: [string, string][] = [['已付款', 'bg-success'], ['待付款', '
         </div>
       </AppPanel>
 
-      <p class="text-[13px] text-muted-foreground">灰底的格子是那個場地不開放的時間。顧客姓名只顯示一部分。</p>
+      <div class="-mb-4 flex flex-wrap items-center gap-2.5">
+        <label for="overview-status" class="font-semibold">狀態</label>
+        <select id="overview-status" class="tool-input w-[160px]" aria-label="狀態" :value="statusFilter ?? ''" @change="setQuery({ status: ($event.target as HTMLSelectElement).value })">
+          <option value="">全部</option>
+          <option v-for="[value, label] in STATUS_OPTIONS" :key="value" :value="value">{{ label }}</option>
+        </select>
+      </div>
+
+      <AppPanel title="預約清單" body="white" class="[&>div]:p-0">
+        <p v-if="!items.length" class="p-[22px] text-muted-foreground">{{ formatSlotDate(date) }}沒有符合條件的預約。</p>
+        <div v-else class="overflow-x-auto">
+          <table class="data-table min-w-[640px]" aria-label="預約清單">
+            <thead>
+              <tr><th>時段</th><th>場地</th><th>顧客</th><th>狀態</th></tr>
+            </thead>
+            <tbody>
+              <tr v-for="b in items" :key="b.id">
+                <td class="whitespace-nowrap font-mono tabular-nums">{{ formatHour(b.start_hour) }}–{{ formatHour(b.start_hour + b.hours) }}</td>
+                <td>{{ venueName.get(b.venue_id) }}</td>
+                <td>{{ b.customer }}</td>
+                <td><span :class="['inline-flex h-7 items-center justify-center rounded-full px-3 text-[12px] font-bold whitespace-nowrap', CHIP[b.status]]">{{ statusText(b) }}</span></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </AppPanel>
+
+      <p class="text-[13px] text-muted-foreground">灰底的格子是那個場地不開放的時間。顧客姓名只顯示一部分。狀態篩選只看這一天；要追好幾天前沒退完的退款，看退款記錄的「要處理」。</p>
     </div>
   </div>
 </template>

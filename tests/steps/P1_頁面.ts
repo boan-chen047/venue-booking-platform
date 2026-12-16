@@ -2,7 +2,8 @@
 import { expect, type Page } from '@playwright/test'
 import { Given, Then, When } from './fixtures'
 import { D, H, P, ensureMember, payLatest, startPayment, submitBooking } from './共用'
-import { PEOPLE, check, db, type PersonName } from './support/db'
+import { PEOPLE, check, db, displayName, isPerson, type PersonName } from './support/db'
+import { maskName } from '../../shared/utils/mask'
 import { realDate } from './support/dates'
 import { hourText, open, visibleAction, waitHydrated } from './support/ui'
 
@@ -155,8 +156,13 @@ Then(re(`時間軸上「(.+)」有一格「(.+)」${H}–${H}`), async ({ world 
   await expect(board.getByText(new RegExp(`${label}\\s*${hourText(Number(from))}–${hourText(Number(to))}`))).toBeVisible()
 })
 
-Then(re('付款記錄有一筆「(.+)」\\$(\\d+)，狀態是「(.+)」，有收據編號'), async ({ world }, venue: string, amount: string, status: string) => {
-  const row = world.page.getByRole('row').filter({ hasText: venue })
+// 「＿」可以是場地（P1）或情境裡的人（D2）。寫人的時候：列表上的姓名是遮罩的（小明 → 小＊，小華也是小＊），
+// 所以用這個人最近一次送去綠界的訂單編號找那一列，再確認姓名照遮罩顯示
+Then(re('付款記錄有一筆「(.+)」\\$(\\d+)，狀態是「(.+)」，有收據編號'), async ({ world }, who: string, amount: string, status: string) => {
+  const tradeNo = isPerson(who) ? (await world.actor(who)).checkouts.at(-1)?.MerchantTradeNo : undefined
+  if (isPerson(who) && !tradeNo) throw new Error(`${who}還沒有前往付款`)
+  const row = world.page.getByRole('row').filter({ hasText: tradeNo ?? who })
+  if (isPerson(who)) await expect(row).toContainText(maskName(displayName(who)))
   await expect(row).toHaveCount(1)
   await expect(row).toContainText(`$${Number(amount).toLocaleString('en-US')}`)
   await expect(row).toContainText(status)

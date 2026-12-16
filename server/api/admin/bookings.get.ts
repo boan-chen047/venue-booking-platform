@@ -1,11 +1,13 @@
-// GET /api/admin/bookings?date=：預約總覽（04 API 表 D2）。一天裡所有啟用場地的預約與暫停開放。
-// 只列還占著時段的預約：待付款（還沒過期）、付款確認中、已付款、取消中。
+// GET /api/admin/bookings?date=&venue_id=：預約總覽（04 API 表 D2）。一天裡啟用場地的預約與暫停開放。
+// 列待付款（還沒過期）、付款確認中、已付款、取消中。晚到付款轉成的取消中沒占時段：只放清單、不畫在時間軸（holds_slots）。
+// venue_id 選一個場地時，預約、暫停開放、上面三個數字都只算那個場地（12/16 畫面一，12/07 你指定）。
 import type { AdminOverview } from '#shared/types/admin'
 import { overlapHours } from '#shared/utils/slot'
 
 export default defineEventHandler(async (event): Promise<AdminOverview> => {
   await requireAdmin(event)
-  const date = dateParam(getQuery(event).date)
+  const query = getQuery(event)
+  const date = dateParam(query.date)
   const db = useDb()
 
   const [venues, bookings, closures] = await Promise.all([
@@ -19,12 +21,14 @@ export default defineEventHandler(async (event): Promise<AdminOverview> => {
   if (closures.error) dbError('admin.bookings.closures', closures.error)
 
   const now = Date.now()
-  const active = new Set((venues.data ?? []).map(v => v.id))
+  // 網址上的場地不是啟用中的（停用了、打錯）就當成全部場地
+  const picked = (venues.data ?? []).find(v => v.id === Number(query.venue_id))?.id ?? null
+  const shown = (venues.data ?? []).filter(v => picked === null || v.id === picked)
+  const active = new Set(shown.map(v => v.id))
   const list = (bookings.data ?? [])
     // 過了付款期限的待付款，排程還沒處理：時段其實已經放出來了，不列
     .filter(b => active.has(b.venue_id) && !(b.status === 'pending' && Date.parse(b.expires_at) <= now))
-    // 晚到付款轉退款的「取消中」本來就沒占時段：畫上去會蓋掉同一格別人真正的預約
-    .filter(b => b.status !== 'cancelling' || (b.slots ?? []).length > 0)
+    .sort((a, b) => a.start_hour - b.start_hour || a.venue_id - b.venue_id)
     .map(b => ({
       id: b.id,
       venue_id: b.venue_id,
@@ -33,11 +37,13 @@ export default defineEventHandler(async (event): Promise<AdminOverview> => {
       status: b.status as AdminOverview['bookings'][number]['status'],
       customer: customerLabel(b.user),
       expires_at: new Date(b.expires_at).toISOString(),
+      // 晚到付款轉退款的「取消中」本來就沒占時段：畫上去會蓋掉同一格別人真正的預約
+      holds_slots: b.status !== 'cancelling' || (b.slots ?? []).length > 0,
     }))
   const closed = (closures.data ?? []).filter(c => active.has(c.venue_id))
 
   // 使用率：已付款時數 ÷（開放時數 − 暫停開放時數）
-  const openHours = (venues.data ?? []).reduce((sum, v) => sum + (v.close_hour - v.open_hour), 0)
+  const openHours = shown.reduce((sum, v) => sum + (v.close_hour - v.open_hour), 0)
   // 暫停開放只扣跟場地目前開放時間重疊的部分（11/30：開放時間可以改了，以前設的暫停可能有一段已經不在開放時間內）
   const hoursOf = new Map((venues.data ?? []).map(v => [v.id, v]))
   const closedHours = closed.reduce((sum, c) => {
@@ -51,6 +57,7 @@ export default defineEventHandler(async (event): Promise<AdminOverview> => {
   return {
     date,
     venues: venues.data ?? [],
+    venue_id: picked,
     bookings: list,
     closures: closed,
     kpi: {

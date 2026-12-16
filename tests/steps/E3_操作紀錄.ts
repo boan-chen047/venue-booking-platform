@@ -7,7 +7,7 @@ import type { DataTable } from 'playwright-bdd'
 import { Then, When, type World } from './fixtures'
 import { P, ensureMember } from './共用'
 import { check, db, displayName } from './support/db'
-import { open } from './support/ui'
+import { open, waitHydrated } from './support/ui'
 import { auditActionText } from '../../shared/utils/auditText'
 import type { AdminAuditLogs } from '../../shared/types/admin'
 
@@ -92,7 +92,9 @@ Then('資料庫擋下，這筆操作紀錄沒有改變', async ({ world }) => {
 
 Then('畫面上沒有任何新增、修改或刪除的按鈕', async ({ world }) => {
   const main = world.page.getByRole('main')
-  await expect(main.getByRole('table')).toBeVisible()
+  // 等頁面的內容出來再檢查（報表頁沒有表格，所以等標題、等接手完成；D2 12/16）
+  await expect(main.getByRole('heading', { level: 1 })).toBeVisible()
+  await waitHydrated(world.page)
   await expect(main.getByRole('button', { name: /新增|修改|刪除|儲存|編輯/ })).toHaveCount(0)
   await expect(main.getByRole('link', { name: /新增|修改|刪除|編輯/ })).toHaveCount(0)
 })

@@ -12,7 +12,7 @@ import { Given, Then, When, type World } from './fixtures'
 import { D, H, P, ensureMember, payLatest, startPayment, submitBooking, testDoubles } from './共用'
 import { check, db, type PersonName } from './support/db'
 import { CLOCK_MARGIN_MS, oneMonthLaterTaipei } from './support/dates'
-import { open } from './support/ui'
+import { open, waitHydrated } from './support/ui'
 import type { PaymentJobResult } from '../../server/utils/scheduled'
 import type { AdminPayments } from '../../shared/types/admin'
 import { todayTaipei } from '../../shared/utils/slot'
@@ -195,10 +195,13 @@ type LatePaymentLabel = keyof typeof LATE_PAYMENT_FILTER
 Then(re('這筆付款顯示「(確認中|未查到付款)」，沒有標成紅色'), async ({ world }, label: LatePaymentLabel) => {
   const p = await latestPayment(world)
   const page = world.page
-  // 調整建立時間可能跨到上個月，後台要看該筆付款所在的月份。
-  const month = todayTaipei(new Date(p.created_at)).slice(0, 7)
-  const filter = page.getByRole('combobox', { name: '月份' })
-  if (await filter.inputValue() !== month) await filter.selectOption(month)
+  // 調整建立時間可能跨到上個月，後台要看該筆付款所在的月份（還沒入帳的照建立時間分，12/16 起年、月分開選）。
+  const [year, month] = todayTaipei(new Date(p.created_at)).split('-') as [string, string]
+  await waitHydrated(page)
+  const yearFilter = page.getByRole('combobox', { name: '年' })
+  if (await yearFilter.inputValue() !== year) await yearFilter.selectOption(year)
+  const monthFilter = page.getByRole('combobox', { name: '月' })
+  if (await monthFilter.inputValue() !== month) await monthFilter.selectOption(month)
 
   const order = page.getByRole('cell', { name: p.merchant_trade_no, exact: true })
   const row = page.getByRole('row').filter({ has: order })

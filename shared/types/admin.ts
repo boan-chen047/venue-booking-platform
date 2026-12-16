@@ -4,7 +4,10 @@ import type { BookingStatus, RefundStatus } from './status'
 /** GET /api/admin/bookings?date=：預約總覽，一天所有場地的時間軸 */
 export interface AdminOverview {
   date: string
+  /** 所有啟用的場地（場地下拉用） */
   venues: { id: number, name: string, open_hour: number, close_hour: number }[]
+  /** 選了哪個場地；null 是全部場地（12/16 畫面一：時間軸、上面三個數字、清單都跟著它） */
+  venue_id: number | null
   bookings: {
     id: number
     venue_id: number
@@ -15,6 +18,8 @@ export interface AdminOverview {
     customer: string
     /** 付款期限；只有待付款有意義 */
     expires_at: string
+    /** 還占著時段、畫在時間軸上；晚到付款轉成的取消中沒占時段，只出現在清單 */
+    holds_slots: boolean
   }[]
   closures: { id: number, venue_id: number, start_hour: number, end_hour: number, reason: string }[]
   kpi: { paid_count: number, pending_count: number, usage_pct: number }
@@ -94,7 +99,12 @@ export type AdminPaymentStatus = 'pending' | 'paid' | 'failed' | 'refunded' | 'a
 
 /** GET /api/admin/payments?month=&status=&q= */
 export interface AdminPayments {
-  month: string
+  /** 查的期間（年月日分開查，12/10）；用收據編號查時不看期間 */
+  period: import('#shared/utils/period').Period
+  /** 這次是用收據編號查的：不分年月日、KPI 照期間算 */
+  by_receipt: boolean
+  /** 符合的超過 1000 筆，只列最新的 1000 筆 */
+  truncated: boolean
   kpi: { received: number, count: number, anomalies: number }
   items: {
     /** 列表用的唯一鍵 */
@@ -119,6 +129,8 @@ export interface AdminPayments {
     received_amount: number | null
     /** 綠界的交易編號；還沒有就是 null */
     ecpay_trade_no: string | null
+    /** 付款方式（「信用卡」）；還沒付款是 null */
+    method: string | null
     status: AdminPaymentStatus
   }[]
 }
