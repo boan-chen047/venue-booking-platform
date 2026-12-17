@@ -135,11 +135,19 @@ export interface AdminPayments {
   }[]
 }
 
-/** GET /api/admin/refunds?month=&status= */
+/** GET /api/admin/refunds?y=&m=&d=&status=&q= */
 export interface AdminRefunds {
-  month: string
+  /** 查的期間（年月日分開查，12/16 起付款記錄、退款記錄共用） */
+  period: import('#shared/utils/period').Period
+  /** 打的是收據編號：不看期間，直接找那張 */
+  by_receipt: boolean
+  /** 超過 1000 筆，只列前 1000 筆 */
+  truncated: boolean
   items: {
     id: number
+    /** 退款成功的是轉帳成功的時間，其他是申請時間（期間也是照這個時間分） */
+    time: string
+    /** 申請時間 */
     created_at: string
     customer: string
     payment_receipt_no: string | null

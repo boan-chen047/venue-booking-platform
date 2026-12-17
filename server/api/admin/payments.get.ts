@@ -99,7 +99,8 @@ export default defineEventHandler(async (event): Promise<AdminPayments> => {
   const inPeriod = merge(paidIn.data, unpaidIn.data, flaggedIn.data)
   const rows = byReceipt ? merge(receipts.data) : inPeriod.filter(r => !q || r.names.some(n => n.includes(q)))
   const matched = rows.filter(r => !status || r.item.status === status).map(r => r.item)
-  const capped = [paidIn, unpaidIn, flaggedIn, receipts].some(r => (r.data ?? []).length >= MAX_ROWS)
+  // 只看這次真的拿來列的查詢：打收據編號時，期間裡的筆數再多也不算超過
+  const capped = (byReceipt ? [receipts] : [paidIn, unpaidIn, flaggedIn]).some(r => (r.data ?? []).length >= MAX_ROWS)
 
   return {
     period,

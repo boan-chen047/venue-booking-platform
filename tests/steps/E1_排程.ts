@@ -43,7 +43,7 @@ async function latestPayment(world: World) {
 }
 
 /** 這筆預約最新的一筆退款 */
-async function latestRefund(world: World, who: string) {
+export async function latestRefund(world: World, who: string) {
   const rows = check(await db.from('refunds').select('id, status, confirming_since, created_at')
     .eq('booking_id', world.lastBooking(who as PersonName)).order('id', { ascending: false }).limit(1), '查退款')
   if (!rows[0]) throw new Error(`${who}這筆預約沒有退款`)
@@ -250,6 +250,11 @@ Then(re(`${P}這筆付款標成紅色，註明「(.+)」`), async ({ world }, wh
  * 「處理中、一直沒有寫入結果」：後端在轉帳途中中斷，所以把確認中改回處理中、沒有確認中的時間
  */
 Given(re(`${P}取消已付款的預約「(.+)」${D} ${H}，退款「(確認中|處理中)」已經 ([0-9]+) 分鐘(?:，一直沒有寫入結果)?`), async ({ world }, who: string, venue: string, date: string, hour: string, state: string, min: string) => {
+  await stuckRefund(world, who, venue, date, hour, state as '確認中' | '處理中', Number(min))
+})
+
+/** 取消已付款的預約，退款停在確認中或處理中已經 N 分鐘（D3「有一筆退款確認中已經 31 分鐘」也用） */
+export async function stuckRefund(world: World, who: string, venue: string, date: string, hour: string, state: '確認中' | '處理中', min: number) {
   await ensureMember(world, who)
   expect((await submitBooking(world, who, venue, date, hour, '1')).status).toBe(201)
   await startPayment(world, who)
@@ -259,31 +264,39 @@ Given(re(`${P}取消已付款的預約「(.+)」${D} ${H}，退款「(確認中|
   expect(r.body.refund).toBe('confirming')
 
   const f = await latestRefund(world, who)
-  const back = (iso: string) => new Date(Date.parse(iso) - Number(min) * 60e3 - CLOCK_MARGIN_MS).toISOString()
+  const back = (iso: string) => new Date(Date.parse(iso) - min * 60e3 - CLOCK_MARGIN_MS).toISOString()
   check(await db.from('refunds').update(state === '確認中'
     ? { created_at: back(f.created_at), confirming_since: back(f.confirming_since!) }
     : { created_at: back(f.created_at), status: 'processing', confirming_since: null },
   ).eq('id', f.id), '調整退款時間')
-})
+}
 
 // 模擬銀行裡這筆轉帳改成「已轉出」（逾時，其實錢已經轉過去了）
 Given('銀行現在查得到這筆已經轉出', async ({ world }) => {
   const f = await latestRefund(world, world.lastPayer!)
+  // 前面設了「銀行一直沒有回覆」的話，現在銀行有回覆了
+  await testDoubles(world, { bank_no_answer: { ref: String(f.id), on: false } })
   check(await db.from('mock_bank_transfers').update({ transferred: true, status: 'transferred' }).eq('ref', String(f.id)), '改模擬銀行')
 })
 
 // 998 本來就是這樣：查到沒轉出去，同一個帳戶再轉一次就成功。確認一下模擬銀行裡是這個帳號、沒轉出
 Given('銀行現在查得到這筆沒有轉出去，再轉一次會成功', async ({ world }) => {
   const f = await latestRefund(world, world.lastPayer!)
+  await testDoubles(world, { bank_no_answer: { ref: String(f.id), on: false } })
   const t = check(await db.from('mock_bank_transfers').select('transferred, account_hash').eq('ref', String(f.id)).single(), '查模擬銀行')
   expect(t.transferred).toBe(false)
   expect(t.account_hash).toBe(createHash('sha256').update('123456789998').digest('hex'))
 })
 
 Given('銀行一直沒有回覆', async ({ world }) => {
+  await bankNoAnswer(world)
+})
+
+/** 銀行查這筆退款一直沒有回覆（開發模式的測試替身） */
+export async function bankNoAnswer(world: World) {
   const f = await latestRefund(world, world.lastPayer!)
   await testDoubles(world, { bank_no_answer: { ref: String(f.id), on: true } })
-})
+}
 
 When('每分鐘的退款查詢排程執行', async ({ world }) => {
   await cron(world, 'confirm-refunds')
@@ -311,5 +324,5 @@ Then(re(`${P}在後台的「退款記錄」看到這筆標成紅色`), async ({ 
   await open(page, '/admin/refunds')
   const row = page.locator('tr.alert')
   await expect(row).toHaveCount(1)
-  await expect(row).toContainText('已查 30 分鐘')
+  await expect(row).toContainText('確認中超過 30 分鐘')
 })

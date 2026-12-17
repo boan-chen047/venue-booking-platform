@@ -1,37 +1,59 @@
-// GET /api/admin/refunds?month=&status=：退款記錄（04 API 表 D3）。
+// GET /api/admin/refunds?y=&m=&d=&status=&q=：退款記錄（04 API 表 D3）。
 // 帳號只回遮罩後的；確認中超過 30 分鐘的標記 stale，畫面上標紅請管理者處理。
-// todo 是「要處理」分頁（12/08）：不看月份與狀態篩選，要追的可能是上個月的，照月份篩會漏掉。
+// todo 是「要處理」分頁（12/08）：不看期間與狀態篩選，要追的可能是上個月的，照月份篩會漏掉。
+// 「全部記錄」的期間是年、月、日分開查（12/10 需求方確認，跟付款記錄同一套，shared/utils/period.ts）；照錢真的動的時間分：
+//   退款成功的照轉帳成功的時間，其他（處理中、確認中、失敗）照申請時間。
+// q 打收據編號（退款收據 F、原付款收據 R 開頭）就不管期間，直接找；打姓名是在期間裡用程式比對，不放進資料庫查詢條件。
 import type { AdminRefunds, AdminRefundTodo } from '#shared/types/admin'
 import type { RefundStatus } from '#shared/types/status'
+import { isReceiptQuery, parsePeriod, periodRange } from '#shared/utils/period'
+import { todayTaipei } from '#shared/utils/slot'
 
+type Item = AdminRefunds['items'][number]
 const STATUSES: RefundStatus[] = ['processing', 'confirming', 'succeeded', 'failed']
 const STALE_MS = 30 * 60e3
+const MAX_ROWS = 1000
+const STALE_NOTE = '確認中超過 30 分鐘'
 
 export default defineEventHandler(async (event): Promise<AdminRefunds> => {
   await requireAdmin(event)
   const query = getQuery(event)
-  const month = monthParam(query.month)
+  const period = parsePeriod(query, todayTaipei())
   const status = STATUSES.find(s => s === query.status)
-  const { from, to } = monthRange(month)
+  const q = String(query.q ?? '').trim()
+  const byReceipt = isReceiptQuery(q)
+  const { from, to } = periodRange(period)
   const db = useDb()
 
-  let list = db.from('refunds')
-    .select('id, created_at, amount, status, failure_reason, bank_code, account_masked, refund_receipt_no, confirming_since, payment:payments(receipt_no), booking:bookings(user:users(name, deleted_at))')
-    .gte('created_at', from).lt('created_at', to).order('created_at', { ascending: false }).limit(1000)
-  if (status) list = list.eq('status', status)
-
-  const [refunds, banks] = await Promise.all([list, db.from('banks').select('code, name')])
-  if (refunds.error) dbError('admin.refunds.list', refunds.error)
-  if (banks.error) dbError('admin.refunds.banks', banks.error)
+  const COLS = 'id, created_at, succeeded_at, amount, status, failure_reason, bank_code, account_masked, refund_receipt_no, confirming_since, payment:payments!inner(receipt_no), booking:bookings(user:users(name, deleted_at))'
+  const empty = Promise.resolve({ data: [], error: null })
+  const [succeededIn, othersIn, receipts, banks] = await Promise.all([
+    // 這段期間轉帳成功的
+    db.from('refunds').select(COLS).eq('status', 'succeeded').gte('succeeded_at', from).lt('succeeded_at', to).order('succeeded_at', { ascending: false }).limit(MAX_ROWS),
+    // 還沒成功（處理中、確認中、失敗）、這段期間申請的
+    db.from('refunds').select(COLS).neq('status', 'succeeded').gte('created_at', from).lt('created_at', to).order('created_at', { ascending: false }).limit(MAX_ROWS),
+    // 打收據編號：不管期間（isReceiptQuery 只放行 R／F 開頭的數字和「-」，不會帶進 % 或 _）
+    !byReceipt
+      ? empty
+      : /^[Ff]/.test(q)
+        ? db.from('refunds').select(COLS).ilike('refund_receipt_no', `%${q}%`).order('id', { ascending: false }).limit(MAX_ROWS)
+        : db.from('refunds').select(COLS).ilike('payment.receipt_no', `%${q}%`).order('id', { ascending: false }).limit(MAX_ROWS),
+    db.from('banks').select('code, name'),
+  ])
+  for (const [where, r] of Object.entries({ succeededIn, othersIn, receipts, banks })) {
+    if (r.error) dbError(`admin.refunds.${where}`, r.error)
+  }
 
   const bankName = new Map((banks.data ?? []).map(b => [b.code, b.name]))
   const now = Date.now()
-
-  return {
-    month,
-    todo: await listTodo(now),
-    items: (refunds.data ?? []).map(r => ({
+  type Row = NonNullable<typeof succeededIn.data>[number]
+  const toRow = (r: Row): { item: Item, name: string } => ({
+    // 找顧客姓名用的原始姓名，只留在這個函式裡，不回給前端
+    name: r.booking?.user?.name ?? '',
+    item: {
       id: r.id,
+      // 退款成功的照轉帳成功的時間，其他照申請時間（跟期間的分法一樣）
+      time: new Date((r.status === 'succeeded' ? r.succeeded_at : null) ?? r.created_at).toISOString(),
       created_at: new Date(r.created_at).toISOString(),
       customer: customerLabel(r.booking?.user),
       payment_receipt_no: r.payment?.receipt_no ?? null,
@@ -42,7 +64,26 @@ export default defineEventHandler(async (event): Promise<AdminRefunds> => {
       status: r.status as RefundStatus,
       failure_reason: r.failure_reason,
       stale: r.status === 'confirming' && !!r.confirming_since && now - Date.parse(r.confirming_since) > STALE_MS,
-    })),
+    },
+  })
+  /** 合併幾個查詢的結果：同一筆退款只留一列，新的在上面 */
+  const merge = (...lists: (Row[] | null)[]) => {
+    const seen = new Map<number, Row>()
+    for (const list of lists) for (const r of list ?? []) seen.set(r.id, r)
+    return [...seen.values()].map(toRow).sort((a, b) => Date.parse(b.item.time) - Date.parse(a.item.time) || b.item.id - a.item.id)
+  }
+
+  const rows = byReceipt ? merge(receipts.data) : merge(succeededIn.data, othersIn.data).filter(r => !q || r.name.includes(q))
+  const matched = rows.filter(r => !status || r.item.status === status).map(r => r.item)
+  // 只看這次真的拿來列的查詢：打收據編號時，期間裡的筆數再多也不算超過
+  const capped = (byReceipt ? [receipts] : [succeededIn, othersIn]).some(r => (r.data ?? []).length >= MAX_ROWS)
+
+  return {
+    period,
+    by_receipt: byReceipt,
+    truncated: capped || matched.length > MAX_ROWS,
+    todo: await listTodo(now),
+    items: matched.slice(0, MAX_ROWS),
   }
 })
 
@@ -97,7 +138,7 @@ async function listTodo(now: number): Promise<AdminRefundTodo[]> {
       customer: customerLabel(r.booking?.user),
       amount: r.amount,
       expected_amount: null,
-      note: stale ? '已查 30 分鐘' : FAILURE_NOTE[r.failure_reason ?? ''] ?? '退款失敗',
+      note: stale ? STALE_NOTE : FAILURE_NOTE[r.failure_reason ?? ''] ?? '退款失敗',
     })
   }
   for (const b of pendingBookings.data ?? []) {
