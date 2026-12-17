@@ -1,0 +1,859 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="1800" height="2020" viewBox="0 0 1800 2020" role="img">
+  <title>03 顧客端畫面設計圖（二）：會員、取消退款與收據</title>
+  <defs>
+    <style>
+      .f-sans { font-family: "Microsoft JhengHei", "PingFang TC", "Noto Sans TC", system-ui, -apple-system, sans-serif; }
+      .f-num  { font-family: "Barlow Condensed", "Arial Narrow", "Microsoft JhengHei", sans-serif; font-weight: 800; font-style: italic; }
+      .f-mono { font-family: "Consolas", "SFMono-Regular", monospace; }
+    </style>
+    <filter id="panelShadow" x="-10%" y="-10%" width="120%" height="128%">
+      <feDropShadow dx="0" dy="6" stdDeviation="8" flood-color="#102850" flood-opacity="0.14"/>
+      <feDropShadow dx="0" dy="1" stdDeviation="2" flood-color="#102850" flood-opacity="0.08"/>
+    </filter>
+    <filter id="frameShadow" x="-6%" y="-6%" width="112%" height="116%">
+      <feDropShadow dx="0" dy="12" stdDeviation="16" flood-color="#102850" flood-opacity="0.16"/>
+      <feDropShadow dx="0" dy="2" stdDeviation="4" flood-color="#102850" flood-opacity="0.08"/>
+    </filter>
+    <filter id="softShadow" x="-8%" y="-8%" width="116%" height="122%">
+      <feDropShadow dx="0" dy="3" stdDeviation="4" flood-color="#102850" flood-opacity="0.10"/>
+    </filter>
+    <linearGradient id="gradBrandSpark" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#1D5FA8"/>
+      <stop offset="55%" stop-color="#2894FF"/>
+      <stop offset="100%" stop-color="#FF8A3D"/>
+    </linearGradient>
+    <linearGradient id="gradHero" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#1D5FA8"/>
+      <stop offset="100%" stop-color="#1F6FC4"/>
+    </linearGradient>
+    <linearGradient id="gradAvatar" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#2894FF"/>
+      <stop offset="100%" stop-color="#0A5EB8"/>
+    </linearGradient>
+    <linearGradient id="gradBar" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#1D5FA8"/>
+      <stop offset="100%" stop-color="#2894FF"/>
+    </linearGradient>
+    <linearGradient id="gradBadminton" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#3F7BBF"/><stop offset="100%" stop-color="#64A3DD"/>
+    </linearGradient>
+    <linearGradient id="gradTT" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#2A5285"/><stop offset="100%" stop-color="#4C7FBE"/>
+    </linearGradient>
+    <linearGradient id="gradBasket" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#B57A55"/><stop offset="100%" stop-color="#CFA273"/>
+    </linearGradient>
+    <linearGradient id="gradRoom" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#6870AE"/><stop offset="100%" stop-color="#8B91C8"/>
+    </linearGradient>
+    <linearGradient id="gradPhotoMask" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#0A1E3C" stop-opacity="0"/>
+      <stop offset="45%" stop-color="#0A1E3C" stop-opacity="0.15"/>
+      <stop offset="100%" stop-color="#0A1E3C" stop-opacity="0.72"/>
+    </linearGradient>
+    <radialGradient id="boardGlowBlue" cx="24%" cy="18%" r="48%">
+      <stop offset="0%" stop-color="#2894FF" stop-opacity="0.13"/>
+      <stop offset="100%" stop-color="#2894FF" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="boardGlowSpark" cx="84%" cy="82%" r="42%">
+      <stop offset="0%" stop-color="#FF8A3D" stop-opacity="0.11"/>
+      <stop offset="100%" stop-color="#FF8A3D" stop-opacity="0"/>
+    </radialGradient>
+    <pattern id="patternClosed" width="12" height="12" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+      <rect width="6" height="12" fill="#E1E5EC"/>
+      <rect x="6" width="6" height="12" fill="#D3D9E2"/>
+    </pattern>
+    
+  </defs>
+  <!-- 畫布底色 -->
+  <rect width="1800" height="2020" fill="#EEF3F9"/>
+  <rect width="1800" height="2020" fill="url(#boardGlowBlue)"/>
+  <rect width="1800" height="2020" fill="url(#boardGlowSpark)"/>
+  <g>
+    <rect x="0" y="0" width="1800" height="112" fill="#FFFFFF"/>
+    <rect x="0" y="0" width="1800" height="5" fill="url(#gradBrandSpark)"/>
+    <line x1="0" y1="112" x2="1800" y2="112" stroke="#D8E1EC" stroke-width="1.5"/>
+    <g transform="translate(48,32) scale(1.3125)">
+    <rect x="2" y="6" width="28" height="20" rx="4" fill="#2894FF"/>
+    <path d="M16 6v20M2 16h6M24 16h6M8 10v12M24 10v12" stroke="#FFFFFF" stroke-width="1.8" fill="none"/>
+  </g>
+    <rect x="104" y="34" width="54" height="24" rx="6" fill="#E8F1FC"/>
+    <text x="131" y="51" text-anchor="middle" class="f-mono" font-size="13" font-weight="700" fill="#0A5EB8">03 / 05</text>
+    <text x="168" y="55" class="f-sans" font-size="24" font-weight="900" fill="#12253F">顧客端畫面設計圖（二）：預約管理、取消退款、收據與說明頁</text>
+    <text x="104" y="84" class="f-sans" font-size="14" fill="#4F5D70">涵蓋我的預約、預約明細、取消與退款帳戶、退款結果、付款收據、退款收據、個人資料、使用規則、隱私權說明（共 9 頁）</text>
+    
+      <rect x="1628" y="44" width="124" height="32" rx="16" fill="#E6F5EC" stroke="#3FAE79" stroke-width="1.2"/>
+      <text x="1690" y="65" text-anchor="middle" class="f-sans" font-size="13" font-weight="700" fill="#0B4F33">✅ 核心皆已上線</text>
+      <rect x="1482" y="44" width="136" height="32" rx="16" fill="#E8F1FC" stroke="#9CC7F5" stroke-width="1.2"/>
+      <text x="1550" y="65" text-anchor="middle" class="f-sans" font-size="13" font-weight="700" fill="#0A5EB8">顧客端其餘 9 頁</text>
+  </g><g>
+    <!-- Artboard 頂部標籤列 -->
+    <rect x="48" y="150" width="32" height="24" rx="6" fill="#1C2B40"/>
+      <text x="64" y="166" text-anchor="middle" class="f-mono" font-size="11.5" font-weight="700" fill="#FFFFFF">P6</text>
+    <text x="88" y="167" class="f-sans" font-size="16" font-weight="900" fill="#12253F">我的預約（分區切換・狀態／場地／月份篩選・倒數）</text>
+    <rect x="486" y="151" width="104.4" height="22" rx="6" fill="#FFFFFF" stroke="#D8E1EC" stroke-width="1"/>
+      <text x="495" y="166" class="f-mono" font-size="11" fill="#4F5D70">/my/bookings</text>
+    <rect x="811.5" y="150" width="72.5" height="24" rx="12" fill="#E6F5EC" stroke="#3FAE79" stroke-width="1"/>
+      <text x="847.75" y="166" text-anchor="middle" class="f-sans" font-size="11" font-weight="700" fill="#0B4F33">✅ 已上線</text>
+
+    <!-- 視窗陰影與外框 -->
+    <g filter="url(#frameShadow)">
+      <clipPath id="ab_1"><rect x="48" y="182" width="836" height="476" rx="14"/></clipPath>
+      <g clip-path="url(#ab_1)">
+        <!-- 瀏覽器頂列 -->
+        <rect x="48" y="182" width="836" height="26" fill="#F1F5FA"/>
+        <circle cx="64" cy="195" r="4.5" fill="#F27970"/>
+        <circle cx="78" cy="195" r="4.5" fill="#F6C85F"/>
+        <circle cx="92" cy="195" r="4.5" fill="#73C686"/>
+        <rect x="112" y="187" width="260" height="16" rx="8" fill="#FFFFFF" stroke="#E1E7F0" stroke-width="1"/>
+        <text x="122" y="198" class="f-mono" font-size="9.5" fill="#6B7A90">venue-booking.app/my/bookings</text>
+        <line x1="48" y1="208" x2="884" y2="208" stroke="#D8E1EC" stroke-width="1"/>
+        <!-- 視窗內容區 -->
+        <rect x="48" y="208" width="836" height="450" fill="#D9E4F1"/>
+        <g>
+    <rect x="48" y="208" width="836" height="36" fill="#FFFFFF" fill-opacity="0.92"/>
+    <line x1="48" y1="244" x2="884" y2="244" stroke="#D8E1EC" stroke-width="1"/>
+    <g transform="translate(64,216) scale(0.625)">
+    <rect x="2" y="6" width="28" height="20" rx="4" fill="#2894FF"/>
+    <path d="M16 6v20M2 16h6M24 16h6M8 10v12M24 10v12" stroke="#FFFFFF" stroke-width="1.8" fill="none"/>
+  </g>
+    <text x="89" y="230.5" class="f-sans" font-size="13.5" font-weight="900" fill="#12253F">場地預約</text>
+    <rect x="792" y="214" width="78" height="24" rx="12" fill="#FFFFFF" stroke="#D8E1EC" stroke-width="1"/>
+      <text x="822" y="229.5" text-anchor="middle" class="f-sans" font-size="10" font-weight="700" fill="#12253F">陳小明</text>
+      <circle cx="858" cy="226" r="9" fill="url(#gradAvatar)"/>
+      <text x="858" y="229.2" text-anchor="middle" class="f-sans" font-size="9" font-weight="900" fill="#FFFFFF">陳</text><text x="765" y="229.5" text-anchor="middle" class="f-sans" font-size="10.5" font-weight="700" fill="#12253F">登出</text><text x="712" y="229.5" text-anchor="middle" class="f-sans" font-size="10.5" font-weight="700" fill="#12253F">管理後台</text><text x="648" y="229.5" text-anchor="middle" class="f-sans" font-size="10.5" font-weight="700" fill="#12253F">個人資料</text><rect x="554" y="215" width="60" height="22" rx="11" fill="#E8F1FC"/><text x="584" y="229.5" text-anchor="middle" class="f-sans" font-size="10.5" font-weight="700" fill="#0A5EB8">我的預約</text>
+  </g><text x="76" y="268" class="f-sans" font-size="9.5" fill="#4F5D70">首頁 / 我的預約</text>
+      <text x="76" y="292" class="f-sans" font-size="20" font-weight="900" fill="#12253F">我的預約</text>
+      <text x="76" y="310" class="f-sans" font-size="10" fill="#4F5D70">正在進行的依場次時間排，最近的在最上面。</text><rect x="76" y="324" width="214" height="36" rx="10" fill="#E3ECF7"/>
+      <rect x="80" y="328" width="104" height="28" rx="8" fill="#FFFFFF" filter="url(#softShadow)"/>
+      <text x="132" y="346" text-anchor="middle" class="f-sans" font-size="10.5" font-weight="800" fill="#12253F">正在進行（3）</text>
+      <text x="236" y="346" text-anchor="middle" class="f-sans" font-size="10.5" font-weight="700" fill="#4F5D70">已完成（8）</text><g>
+    
+    <rect x="460" y="324" width="120" height="36" rx="7" fill="#FFFFFF" stroke="#7A8699" stroke-width="1"/>
+    <text x="468" y="345.6" class="f-sans" font-size="10" font-weight="700" fill="#12253F">全部狀態</text>
+    <path d="M566 340 l4 4 l4 -4" fill="none" stroke="#4F5D70" stroke-width="1.4" stroke-linecap="round"/>
+  </g><g>
+    
+    <rect x="588" y="324" width="130" height="36" rx="7" fill="#FFFFFF" stroke="#7A8699" stroke-width="1"/>
+    <text x="596" y="345.6" class="f-sans" font-size="10" font-weight="700" fill="#12253F">全部場地</text>
+    <path d="M704 340 l4 4 l4 -4" fill="none" stroke="#4F5D70" stroke-width="1.4" stroke-linecap="round"/>
+  </g><g>
+    
+    <rect x="726" y="324" width="130" height="36" rx="7" fill="#FFFFFF" stroke="#7A8699" stroke-width="1"/>
+    <text x="734" y="345.6" class="f-sans" font-size="10" font-weight="700" fill="#12253F">2026 年 12 月</text>
+    <path d="M842 340 l4 4 l4 -4" fill="none" stroke="#4F5D70" stroke-width="1.4" stroke-linecap="round"/>
+  </g><rect x="76" y="372" width="780" height="84" rx="14" fill="#FFFFFF" stroke="#D8E1EC" filter="url(#softShadow)"/>
+        <rect x="90" y="382" width="66" height="64" rx="8" fill="#F7F9FC" stroke="#D8E1EC"/>
+        <text x="123" y="396" text-anchor="middle" class="f-sans" font-size="9" fill="#4F5D70">12 月</text>
+        <text x="123" y="422" text-anchor="middle" class="f-num" font-size="24" fill="#12253F">6</text>
+        <text x="123" y="438" text-anchor="middle" class="f-sans" font-size="9" fill="#4F5D70">週日</text>
+        <text x="172" y="404" class="f-sans" font-size="14" font-weight="900" fill="#12253F">羽球 A 場</text>
+        <text x="172" y="422" class="f-sans" font-size="11" fill="#4F5D70">15:00–17:00・$600</text>
+        <text x="172" y="440" class="f-sans" font-size="10.5" font-weight="700" fill="#8A5600">剩 11 分鐘付款</text><g>
+    <rect x="764" y="384" width="78" height="24" rx="12" fill="#FFE4A8"/>
+    <circle cx="776" cy="396" r="2.8000000000000003" fill="#6B4100" opacity="0.72"/>
+    <text x="807" y="399.6" text-anchor="middle" class="f-sans" font-size="10" font-weight="700" fill="#6B4100">待付款</text>
+  </g><g>
+    <rect x="764" y="414" width="78" height="30" rx="7" fill="#0A6FD6" stroke="none" stroke-width="1.2"/>
+    <rect x="764" y="441" width="78" height="3" rx="1.5" fill="rgba(0,0,0,0.18)"/>
+    <text x="803" y="432.78" text-anchor="middle" class="f-sans" font-size="10.5" font-weight="800" fill="#FFFFFF">繼續付款</text>
+  </g><rect x="76" y="468" width="780" height="84" rx="14" fill="#FFFFFF" stroke="#D8E1EC" filter="url(#softShadow)"/>
+        <rect x="90" y="478" width="66" height="64" rx="8" fill="#F7F9FC" stroke="#D8E1EC"/>
+        <text x="123" y="492" text-anchor="middle" class="f-sans" font-size="9" fill="#4F5D70">12 月</text>
+        <text x="123" y="518" text-anchor="middle" class="f-num" font-size="24" fill="#12253F">8</text>
+        <text x="123" y="534" text-anchor="middle" class="f-sans" font-size="9" fill="#4F5D70">週二</text>
+        <text x="172" y="500" class="f-sans" font-size="14" font-weight="900" fill="#12253F">桌球 1 號桌</text>
+        <text x="172" y="518" class="f-sans" font-size="11" fill="#4F5D70">19:00–20:00・$200</text>
+        <g>
+    <rect x="764" y="498" width="78" height="24" rx="12" fill="#B7E6CC"/>
+    <circle cx="776" cy="510" r="2.8000000000000003" fill="#0B4F33" opacity="0.72"/>
+    <text x="807" y="513.6" text-anchor="middle" class="f-sans" font-size="10" font-weight="700" fill="#0B4F33">已付款</text>
+  </g><rect x="76" y="564" width="780" height="84" rx="14" fill="#FFFFFF" stroke="#D8E1EC" filter="url(#softShadow)"/>
+        <rect x="90" y="574" width="66" height="64" rx="8" fill="#F7F9FC" stroke="#D8E1EC"/>
+        <text x="123" y="588" text-anchor="middle" class="f-sans" font-size="9" fill="#4F5D70">12 月</text>
+        <text x="123" y="614" text-anchor="middle" class="f-num" font-size="24" fill="#12253F">10</text>
+        <text x="123" y="630" text-anchor="middle" class="f-sans" font-size="9" fill="#4F5D70">週四</text>
+        <text x="172" y="596" class="f-sans" font-size="14" font-weight="900" fill="#12253F">羽球 B 場</text>
+        <text x="172" y="614" class="f-sans" font-size="11" fill="#4F5D70">18:00–20:00・$600</text>
+        <text x="172" y="632" class="f-sans" font-size="10.5" font-weight="700" fill="#8A5600">退款失敗：帳號有誤，請修改帳戶</text><g>
+    <rect x="764" y="594" width="78" height="24" rx="12" fill="#FFD7BE"/>
+    <circle cx="776" cy="606" r="2.8000000000000003" fill="#7A3A12" opacity="0.72"/>
+    <text x="807" y="609.6" text-anchor="middle" class="f-sans" font-size="10" font-weight="700" fill="#7A3A12">取消中</text>
+  </g>
+      </g>
+      <rect x="48" y="182" width="836" height="476" rx="14" fill="none" stroke="#C5D2E3" stroke-width="1.2"/>
+    </g>
+  </g><g>
+    <!-- Artboard 頂部標籤列 -->
+    <rect x="916" y="150" width="32" height="24" rx="6" fill="#1C2B40"/>
+      <text x="932" y="166" text-anchor="middle" class="f-mono" font-size="11.5" font-weight="700" fill="#FFFFFF">P7</text>
+    <text x="956" y="167" class="f-sans" font-size="16" font-weight="900" fill="#12253F">預約明細（資訊・收據・退款進度・取消／重訂入口）</text>
+    <rect x="1354" y="151" width="140.4" height="22" rx="6" fill="#FFFFFF" stroke="#D8E1EC" stroke-width="1"/>
+      <text x="1363" y="166" class="f-mono" font-size="11" fill="#4F5D70">/my/bookings/[id]</text>
+    <rect x="1679.5" y="150" width="72.5" height="24" rx="12" fill="#E6F5EC" stroke="#3FAE79" stroke-width="1"/>
+      <text x="1715.75" y="166" text-anchor="middle" class="f-sans" font-size="11" font-weight="700" fill="#0B4F33">✅ 已上線</text>
+
+    <!-- 視窗陰影與外框 -->
+    <g filter="url(#frameShadow)">
+      <clipPath id="ab_5"><rect x="916" y="182" width="836" height="476" rx="14"/></clipPath>
+      <g clip-path="url(#ab_5)">
+        <!-- 瀏覽器頂列 -->
+        <rect x="916" y="182" width="836" height="26" fill="#F1F5FA"/>
+        <circle cx="932" cy="195" r="4.5" fill="#F27970"/>
+        <circle cx="946" cy="195" r="4.5" fill="#F6C85F"/>
+        <circle cx="960" cy="195" r="4.5" fill="#73C686"/>
+        <rect x="980" y="187" width="260" height="16" rx="8" fill="#FFFFFF" stroke="#E1E7F0" stroke-width="1"/>
+        <text x="990" y="198" class="f-mono" font-size="9.5" fill="#6B7A90">venue-booking.app/my/bookings/[id]</text>
+        <line x1="916" y1="208" x2="1752" y2="208" stroke="#D8E1EC" stroke-width="1"/>
+        <!-- 視窗內容區 -->
+        <rect x="916" y="208" width="836" height="450" fill="#D9E4F1"/>
+        <g>
+    <rect x="916" y="208" width="836" height="36" fill="#FFFFFF" fill-opacity="0.92"/>
+    <line x1="916" y1="244" x2="1752" y2="244" stroke="#D8E1EC" stroke-width="1"/>
+    <g transform="translate(932,216) scale(0.625)">
+    <rect x="2" y="6" width="28" height="20" rx="4" fill="#2894FF"/>
+    <path d="M16 6v20M2 16h6M24 16h6M8 10v12M24 10v12" stroke="#FFFFFF" stroke-width="1.8" fill="none"/>
+  </g>
+    <text x="957" y="230.5" class="f-sans" font-size="13.5" font-weight="900" fill="#12253F">場地預約</text>
+    <rect x="1660" y="214" width="78" height="24" rx="12" fill="#FFFFFF" stroke="#D8E1EC" stroke-width="1"/>
+      <text x="1690" y="229.5" text-anchor="middle" class="f-sans" font-size="10" font-weight="700" fill="#12253F">陳小明</text>
+      <circle cx="1726" cy="226" r="9" fill="url(#gradAvatar)"/>
+      <text x="1726" y="229.2" text-anchor="middle" class="f-sans" font-size="9" font-weight="900" fill="#FFFFFF">陳</text><text x="1633" y="229.5" text-anchor="middle" class="f-sans" font-size="10.5" font-weight="700" fill="#12253F">登出</text><text x="1580" y="229.5" text-anchor="middle" class="f-sans" font-size="10.5" font-weight="700" fill="#12253F">管理後台</text><text x="1516" y="229.5" text-anchor="middle" class="f-sans" font-size="10.5" font-weight="700" fill="#12253F">個人資料</text><rect x="1422" y="215" width="60" height="22" rx="11" fill="#E8F1FC"/><text x="1452" y="229.5" text-anchor="middle" class="f-sans" font-size="10.5" font-weight="700" fill="#0A5EB8">我的預約</text>
+  </g><text x="944" y="268" class="f-sans" font-size="9.5" fill="#4F5D70">首頁 / 我的預約 / 預約明細</text>
+      <text x="944" y="292" class="f-sans" font-size="20" font-weight="900" fill="#12253F">預約明細</text><g>
+    <rect x="1636" y="272" width="88" height="28" rx="14" fill="#B7E6CC"/>
+    <circle cx="1648" cy="286" r="3.08" fill="#0B4F33" opacity="0.72"/>
+    <text x="1684" y="289.96" text-anchor="middle" class="f-sans" font-size="11" font-weight="700" fill="#0B4F33">已付款</text>
+  </g><g filter="url(#softShadow)">
+    <clipPath id="pn_2"><rect x="944" y="308" width="382" height="232" rx="12"/></clipPath>
+    <rect x="944" y="308" width="382" height="232" rx="12" fill="#FFFFFF" stroke="#D8E1EC" stroke-width="1"/>
+    <g clip-path="url(#pn_2)">
+      
+    </g>
+    <rect x="944" y="308" width="382" height="232" rx="12" fill="none" stroke="#D8E1EC" stroke-width="1"/>
+  </g><text x="960" y="337" class="f-sans" font-size="10.5" fill="#4F5D70">場地</text>
+      <text x="1310" y="337" text-anchor="end" class="f-sans" font-size="10.5" font-weight="800" fill="#12253F">羽球 A 場（羽球場）</text><line x1="960" y1="347" x2="1310" y2="347" stroke="#D8E1EC" stroke-width="0.8"/><text x="960" y="363" class="f-sans" font-size="10.5" fill="#4F5D70">時段</text>
+      <text x="1310" y="363" text-anchor="end" class="f-sans" font-size="10.5" font-weight="800" fill="#12253F">12/06（日）15:00–17:00（2 小時）</text><line x1="960" y1="373" x2="1310" y2="373" stroke="#D8E1EC" stroke-width="0.8"/><text x="960" y="389" class="f-sans" font-size="10.5" fill="#4F5D70">金額</text>
+      <text x="1310" y="389" text-anchor="end" class="f-sans" font-size="10.5" font-weight="800" fill="#12253F">$600</text><line x1="960" y1="399" x2="1310" y2="399" stroke="#D8E1EC" stroke-width="0.8"/><text x="960" y="415" class="f-sans" font-size="10.5" fill="#4F5D70">預約編號</text>
+      <text x="1310" y="415" text-anchor="end" class="f-sans" font-size="10.5" font-weight="800" fill="#12253F">#1042</text><line x1="960" y1="425" x2="1310" y2="425" stroke="#D8E1EC" stroke-width="0.8"/><text x="960" y="441" class="f-sans" font-size="10.5" fill="#4F5D70">送出時間</text>
+      <text x="1310" y="441" text-anchor="end" class="f-sans" font-size="10.5" font-weight="800" fill="#12253F">2026/12/06 14:10</text><g>
+    <rect x="960" y="462" width="350" height="62" rx="10" fill="#E8F1FC" stroke="#9CC7F5" stroke-width="1"/>
+    <circle cx="976" cy="493" r="7.5" fill="none" stroke="#0A5EB8" stroke-width="1.4"/>
+    <text x="976" y="496.5" text-anchor="middle" class="f-sans" font-size="9.5" font-weight="800" fill="#0A5EB8">i</text>
+    <text x="990" y="489.4375" class="f-sans" font-size="9.5" fill="#12253F">待付款時此處顯示 15 分鐘倒數與紅「前往付款」鈕；</text><text x="990" y="503.2125" class="f-sans" font-size="9.5" fill="#12253F">第 13 分鐘起改顯示「取消並重新預約」按鈕。</text>
+  </g><g filter="url(#softShadow)">
+    <clipPath id="pn_3"><rect x="1342" y="308" width="382" height="134" rx="12"/></clipPath>
+    <rect x="1342" y="308" width="382" height="134" rx="12" fill="#FFFFFF" stroke="#D8E1EC" stroke-width="1"/>
+    <g clip-path="url(#pn_3)">
+      <rect x="1342" y="308" width="382" height="32" fill="#FFFFFF"/>
+        <line x1="1342" y1="340" x2="1724" y2="340" stroke="#D8E1EC" stroke-width="1"/>
+        <text x="1356" y="329" class="f-sans" font-size="12" font-weight="900" fill="#12253F">付款收據</text>
+        <text x="1710" y="328" text-anchor="end" class="f-sans" font-size="10" font-weight="700" fill="#0A5EB8">查看與列印</text>
+    </g>
+    <rect x="1342" y="308" width="382" height="134" rx="12" fill="none" stroke="#D8E1EC" stroke-width="1"/>
+  </g><text x="1358" y="361" class="f-sans" font-size="10" fill="#4F5D70">收據編號</text>
+      <text x="1708" y="361" text-anchor="end" class="f-sans" font-size="10" font-weight="800" fill="#12253F">R20261206-0018</text><line x1="1358" y1="371" x2="1708" y2="371" stroke="#D8E1EC" stroke-width="0.8"/><text x="1358" y="387" class="f-sans" font-size="10" fill="#4F5D70">顧客姓名</text>
+      <text x="1708" y="387" text-anchor="end" class="f-sans" font-size="10" font-weight="800" fill="#12253F">陳小明</text><line x1="1358" y1="397" x2="1708" y2="397" stroke="#D8E1EC" stroke-width="0.8"/><text x="1358" y="413" class="f-sans" font-size="10" fill="#4F5D70">付款方式 / 時間</text>
+      <text x="1708" y="413" text-anchor="end" class="f-sans" font-size="10" font-weight="800" fill="#12253F">信用卡・12/06 14:12</text><g filter="url(#softShadow)">
+    <clipPath id="pn_4"><rect x="1342" y="456" width="382" height="152" rx="12"/></clipPath>
+    <rect x="1342" y="456" width="382" height="152" rx="12" fill="#FFFFFF" stroke="#D8E1EC" stroke-width="1"/>
+    <g clip-path="url(#pn_4)">
+      <rect x="1342" y="456" width="382" height="32" fill="#FFFFFF"/>
+        <line x1="1342" y1="488" x2="1724" y2="488" stroke="#D8E1EC" stroke-width="1"/>
+        <text x="1356" y="477" class="f-sans" font-size="12" font-weight="900" fill="#12253F">退款（取消或待退款時顯示）</text>
+        
+    </g>
+    <rect x="1342" y="456" width="382" height="152" rx="12" fill="none" stroke="#D8E1EC" stroke-width="1"/>
+  </g><g>
+    <rect x="1632" y="461" width="78" height="22" rx="11" fill="#F8C9C5"/>
+    <circle cx="1644" cy="472" r="2.66" fill="#7E1F1A" opacity="0.72"/>
+    <text x="1675" y="475.42" text-anchor="middle" class="f-sans" font-size="9.5" font-weight="700" fill="#7E1F1A">退款失敗</text>
+  </g><text x="1358" y="507" class="f-sans" font-size="10" fill="#4F5D70">退款金額</text>
+      <text x="1708" y="507" text-anchor="end" class="f-sans" font-size="10" font-weight="800" fill="#12253F">$600</text><line x1="1358" y1="514" x2="1708" y2="514" stroke="#D8E1EC" stroke-width="0.8"/><text x="1358" y="530" class="f-sans" font-size="10" fill="#4F5D70">退回帳戶</text>
+      <text x="1708" y="530" text-anchor="end" class="f-sans" font-size="10" font-weight="800" fill="#12253F">中國信託 822 ****5678</text><g>
+    <rect x="1358" y="544" width="350" height="34" rx="10" fill="#FDECEA" stroke="#D9645B" stroke-width="1"/>
+    <circle cx="1374" cy="561" r="7.5" fill="none" stroke="#B3261E" stroke-width="1.4"/>
+    <text x="1374" y="564.5" text-anchor="middle" class="f-sans" font-size="9.5" font-weight="800" fill="#B3261E">!</text>
+    <text x="1388" y="564.15" class="f-sans" font-size="9" fill="#12253F">帳號有誤。錢還在場館，修改帳戶後會重新退款。</text>
+  </g><text x="1358" y="598" class="f-sans" font-size="10" font-weight="800" fill="#0A5EB8">查看退款進度　　退款收據</text><g>
+    <rect x="944" y="560" width="146" height="38" rx="8" fill="#FFFFFF" stroke="#D8E1EC" stroke-width="1.2"/>
+    <rect x="944" y="595" width="146" height="3" rx="1.5" fill="rgba(16,40,80,0.06)"/>
+    <text x="1017" y="583.14" text-anchor="middle" class="f-sans" font-size="11.5" font-weight="800" fill="#12253F">取消預約</text>
+  </g><g>
+    <rect x="1102" y="560" width="166" height="38" rx="8" fill="#0A6FD6" stroke="none" stroke-width="1.2"/>
+    <rect x="1102" y="595" width="166" height="3" rx="1.5" fill="rgba(0,0,0,0.18)"/>
+    <text x="1185" y="583.14" text-anchor="middle" class="f-sans" font-size="11.5" font-weight="800" fill="#FFFFFF">取消並重新預約</text>
+  </g>
+      </g>
+      <rect x="916" y="182" width="836" height="476" rx="14" fill="none" stroke="#C5D2E3" stroke-width="1.2"/>
+    </g>
+  </g><g>
+    <!-- Artboard 頂部標籤列 -->
+    <rect x="48" y="696" width="32" height="24" rx="6" fill="#1C2B40"/>
+      <text x="64" y="712" text-anchor="middle" class="f-mono" font-size="11.5" font-weight="700" fill="#FFFFFF">P8</text>
+    <text x="88" y="713" class="f-sans" font-size="16" font-weight="900" fill="#12253F">取消預約與退款帳戶（4 模式合一＋銀行檢核＋禁約提醒）</text>
+    <rect x="534" y="697" width="190.8" height="22" rx="6" fill="#FFFFFF" stroke="#D8E1EC" stroke-width="1"/>
+      <text x="543" y="712" class="f-mono" font-size="11" fill="#4F5D70">/my/bookings/[id]/cancel</text>
+    <rect x="811.5" y="696" width="72.5" height="24" rx="12" fill="#E6F5EC" stroke="#3FAE79" stroke-width="1"/>
+      <text x="847.75" y="712" text-anchor="middle" class="f-sans" font-size="11" font-weight="700" fill="#0B4F33">✅ 已上線</text>
+
+    <!-- 視窗陰影與外框 -->
+    <g filter="url(#frameShadow)">
+      <clipPath id="ab_8"><rect x="48" y="728" width="836" height="442" rx="14"/></clipPath>
+      <g clip-path="url(#ab_8)">
+        <!-- 瀏覽器頂列 -->
+        <rect x="48" y="728" width="836" height="26" fill="#F1F5FA"/>
+        <circle cx="64" cy="741" r="4.5" fill="#F27970"/>
+        <circle cx="78" cy="741" r="4.5" fill="#F6C85F"/>
+        <circle cx="92" cy="741" r="4.5" fill="#73C686"/>
+        <rect x="112" y="733" width="260" height="16" rx="8" fill="#FFFFFF" stroke="#E1E7F0" stroke-width="1"/>
+        <text x="122" y="744" class="f-mono" font-size="9.5" fill="#6B7A90">venue-booking.app/my/bookings/[id]/cancel</text>
+        <line x1="48" y1="754" x2="884" y2="754" stroke="#D8E1EC" stroke-width="1"/>
+        <!-- 視窗內容區 -->
+        <rect x="48" y="754" width="836" height="416" fill="#D9E4F1"/>
+        <g>
+    <rect x="48" y="754" width="836" height="36" fill="#FFFFFF" fill-opacity="0.92"/>
+    <line x1="48" y1="790" x2="884" y2="790" stroke="#D8E1EC" stroke-width="1"/>
+    <g transform="translate(64,762) scale(0.625)">
+    <rect x="2" y="6" width="28" height="20" rx="4" fill="#2894FF"/>
+    <path d="M16 6v20M2 16h6M24 16h6M8 10v12M24 10v12" stroke="#FFFFFF" stroke-width="1.8" fill="none"/>
+  </g>
+    <text x="89" y="776.5" class="f-sans" font-size="13.5" font-weight="900" fill="#12253F">場地預約</text>
+    <rect x="792" y="760" width="78" height="24" rx="12" fill="#FFFFFF" stroke="#D8E1EC" stroke-width="1"/>
+      <text x="822" y="775.5" text-anchor="middle" class="f-sans" font-size="10" font-weight="700" fill="#12253F">陳小明</text>
+      <circle cx="858" cy="772" r="9" fill="url(#gradAvatar)"/>
+      <text x="858" y="775.2" text-anchor="middle" class="f-sans" font-size="9" font-weight="900" fill="#FFFFFF">陳</text><text x="765" y="775.5" text-anchor="middle" class="f-sans" font-size="10.5" font-weight="700" fill="#12253F">登出</text><text x="712" y="775.5" text-anchor="middle" class="f-sans" font-size="10.5" font-weight="700" fill="#12253F">管理後台</text><text x="648" y="775.5" text-anchor="middle" class="f-sans" font-size="10.5" font-weight="700" fill="#12253F">個人資料</text><rect x="554" y="761" width="60" height="22" rx="11" fill="#E8F1FC"/><text x="584" y="775.5" text-anchor="middle" class="f-sans" font-size="10.5" font-weight="700" fill="#0A5EB8">我的預約</text>
+  </g><text x="76" y="814" class="f-sans" font-size="9.5" fill="#4F5D70">我的預約 / 預約明細 / 取消並退款</text>
+      <text x="76" y="836" class="f-sans" font-size="18" font-weight="900" fill="#12253F">取消並退款</text>
+      <text x="180" y="835" class="f-sans" font-size="10.5" fill="#4F5D70">羽球 A 場・12/06（日）15:00–17:00</text><rect x="76" y="850" width="480" height="64" rx="12" fill="#B7E6CC" fill-opacity="0.28" stroke="#3FAE79" stroke-width="1.4"/>
+      <text x="92" y="876" class="f-sans" font-size="12" font-weight="800" fill="#12253F">可退金額</text>
+      <text x="92" y="896" class="f-sans" font-size="10" fill="#4F5D70">開場前 15 分鐘以前取消，全額退款</text>
+      <text x="540" y="894" text-anchor="end" class="f-num" font-size="34" fill="#1B7A4F">$600</text><g filter="url(#softShadow)">
+    <clipPath id="pn_6"><rect x="76" y="926" width="480" height="174" rx="12"/></clipPath>
+    <rect x="76" y="926" width="480" height="174" rx="12" fill="#F7F9FC" stroke="#D8E1EC" stroke-width="1"/>
+    <g clip-path="url(#pn_6)">
+      <rect x="76" y="926" width="480" height="32" fill="#FFFFFF"/>
+        <line x1="76" y1="958" x2="556" y2="958" stroke="#D8E1EC" stroke-width="1"/>
+        <text x="90" y="947" class="f-sans" font-size="12" font-weight="900" fill="#12253F">退款帳戶</text>
+        
+    </g>
+    <rect x="76" y="926" width="480" height="174" rx="12" fill="none" stroke="#D8E1EC" stroke-width="1"/>
+  </g><g>
+    <text x="92" y="977" class="f-sans" font-size="9" font-weight="700" fill="#12253F">銀行（可輸入代號或銀行名稱搜尋）</text>
+    <rect x="92" y="982" width="448" height="34" rx="7" fill="#FFFFFF" stroke="#7A8699" stroke-width="1"/>
+    <text x="100" y="1002.6" class="f-sans" font-size="10" font-weight="700" fill="#12253F">822 中國信託商業銀行</text>
+    <path d="M526 997 l4 4 l4 -4" fill="none" stroke="#4F5D70" stroke-width="1.4" stroke-linecap="round"/>
+  </g><g>
+    <text x="92" y="1039" class="f-sans" font-size="9" font-weight="700" fill="#12253F">銀行帳號（僅數字，依各銀行位數即時檢核）</text>
+    <rect x="92" y="1044" width="448" height="34" rx="7" fill="#FFFFFF" stroke="#7A8699" stroke-width="1"/>
+    <text x="100" y="1064.6" class="f-sans" font-size="10" font-weight="700" fill="#12253F">012345678901</text>
+    
+  </g><g>
+    <rect x="76" y="1112" width="100" height="38" rx="8" fill="#FFFFFF" stroke="#D8E1EC" stroke-width="1.2"/>
+    <rect x="76" y="1147" width="100" height="3" rx="1.5" fill="rgba(16,40,80,0.06)"/>
+    <text x="126" y="1135.14" text-anchor="middle" class="f-sans" font-size="11.5" font-weight="800" fill="#12253F">先不要</text>
+  </g><g>
+    <rect x="378" y="1112" width="178" height="38" rx="8" fill="#C8473F" stroke="none" stroke-width="1.2"/>
+    <rect x="378" y="1147" width="178" height="3" rx="1.5" fill="rgba(0,0,0,0.18)"/>
+    <text x="467" y="1135.32" text-anchor="middle" class="f-sans" font-size="12" font-weight="800" fill="#FFFFFF">確認取消並退款</text>
+  </g><g filter="url(#softShadow)">
+    <clipPath id="pn_7"><rect x="574" y="850" width="282" height="300" rx="12"/></clipPath>
+    <rect x="574" y="850" width="282" height="300" rx="12" fill="#FFFFFF" stroke="#D8E1EC" stroke-width="1"/>
+    <g clip-path="url(#pn_7)">
+      <rect x="574" y="850" width="282" height="32" fill="#FFFFFF"/>
+        <line x1="574" y1="882" x2="856" y2="882" stroke="#D8E1EC" stroke-width="1"/>
+        <text x="588" y="871" class="f-sans" font-size="12" font-weight="900" fill="#12253F">同頁 4 種模式說明</text>
+        
+    </g>
+    <rect x="574" y="850" width="282" height="300" rx="12" fill="none" stroke="#D8E1EC" stroke-width="1"/>
+  </g><text x="588" y="902" class="f-sans" font-size="10.5" font-weight="800" fill="#12253F">1. 待付款取消（免帳戶）</text>
+      <text x="588" y="918" class="f-sans" font-size="9.5" fill="#4F5D70">釋放時段，不算未付款次數</text>
+      <text x="588" y="942" class="f-sans" font-size="10.5" font-weight="800" fill="#12253F">2. 取消並重新預約（?rebook=1）</text>
+      <text x="588" y="958" class="f-sans" font-size="9.5" fill="#4F5D70">第 13 分鐘後重訂同一時段</text>
+      <text x="588" y="982" class="f-sans" font-size="10.5" font-weight="800" fill="#12253F">3. 待退款 / 4. 退款失敗重填</text>
+      <text x="588" y="998" class="f-sans" font-size="9.5" fill="#4F5D70">晚到付款或重轉失敗時補填帳戶</text><g>
+    <rect x="588" y="1018" width="254" height="114" rx="10" fill="#FFF3D6" stroke="#EDB13A" stroke-width="1"/>
+    <circle cx="604" cy="1075" r="7.5" fill="none" stroke="#8A5600" stroke-width="1.4"/>
+    <text x="604" y="1078.5" text-anchor="middle" class="f-sans" font-size="9.5" font-weight="800" fill="#8A5600">▲</text>
+    <text x="618" y="1057.6625000000001" class="f-sans" font-size="9.5" fill="#12253F">第 5 次取消待付款警告：</text><text x="618" y="1071.4375000000002" class="f-sans" font-size="9.5" fill="#12253F">這次取消後，會禁止預約 3 天。</text><text x="618" y="1085.2125" class="f-sans" font-size="9.5" fill="#12253F">你今天已自己取消 4 筆待付款，</text><text x="618" y="1098.9875000000002" class="f-sans" font-size="9.5" fill="#12253F">已付款的預約照常保留。</text>
+  </g>
+      </g>
+      <rect x="48" y="728" width="836" height="442" rx="14" fill="none" stroke="#C5D2E3" stroke-width="1.2"/>
+    </g>
+  </g><g>
+    <!-- Artboard 頂部標籤列 -->
+    <rect x="916" y="696" width="32" height="24" rx="6" fill="#1C2B40"/>
+      <text x="932" y="712" text-anchor="middle" class="f-mono" font-size="11.5" font-weight="700" fill="#FFFFFF">P9</text>
+    <text x="956" y="713" class="f-sans" font-size="16" font-weight="900" fill="#12253F">退款結果（三態並列：成功／確認中／失敗）</text>
+    <rect x="1290" y="697" width="190.8" height="22" rx="6" fill="#FFFFFF" stroke="#D8E1EC" stroke-width="1"/>
+      <text x="1299" y="712" class="f-mono" font-size="11" fill="#4F5D70">/my/bookings/[id]/refund</text>
+    <rect x="1679.5" y="696" width="72.5" height="24" rx="12" fill="#E6F5EC" stroke="#3FAE79" stroke-width="1"/>
+      <text x="1715.75" y="712" text-anchor="middle" class="f-sans" font-size="11" font-weight="700" fill="#0B4F33">✅ 已上線</text>
+
+    <!-- 視窗陰影與外框 -->
+    <g filter="url(#frameShadow)">
+      <clipPath id="ab_12"><rect x="916" y="728" width="836" height="442" rx="14"/></clipPath>
+      <g clip-path="url(#ab_12)">
+        <!-- 瀏覽器頂列 -->
+        <rect x="916" y="728" width="836" height="26" fill="#F1F5FA"/>
+        <circle cx="932" cy="741" r="4.5" fill="#F27970"/>
+        <circle cx="946" cy="741" r="4.5" fill="#F6C85F"/>
+        <circle cx="960" cy="741" r="4.5" fill="#73C686"/>
+        <rect x="980" y="733" width="260" height="16" rx="8" fill="#FFFFFF" stroke="#E1E7F0" stroke-width="1"/>
+        <text x="990" y="744" class="f-mono" font-size="9.5" fill="#6B7A90">venue-booking.app/my/bookings/[id]/refund</text>
+        <line x1="916" y1="754" x2="1752" y2="754" stroke="#D8E1EC" stroke-width="1"/>
+        <!-- 視窗內容區 -->
+        <rect x="916" y="754" width="836" height="416" fill="#D9E4F1"/>
+        <g>
+    <rect x="916" y="754" width="836" height="36" fill="#FFFFFF" fill-opacity="0.92"/>
+    <line x1="916" y1="790" x2="1752" y2="790" stroke="#D8E1EC" stroke-width="1"/>
+    <g transform="translate(932,762) scale(0.625)">
+    <rect x="2" y="6" width="28" height="20" rx="4" fill="#2894FF"/>
+    <path d="M16 6v20M2 16h6M24 16h6M8 10v12M24 10v12" stroke="#FFFFFF" stroke-width="1.8" fill="none"/>
+  </g>
+    <text x="957" y="776.5" class="f-sans" font-size="13.5" font-weight="900" fill="#12253F">場地預約</text>
+    <rect x="1660" y="760" width="78" height="24" rx="12" fill="#FFFFFF" stroke="#D8E1EC" stroke-width="1"/>
+      <text x="1690" y="775.5" text-anchor="middle" class="f-sans" font-size="10" font-weight="700" fill="#12253F">陳小明</text>
+      <circle cx="1726" cy="772" r="9" fill="url(#gradAvatar)"/>
+      <text x="1726" y="775.2" text-anchor="middle" class="f-sans" font-size="9" font-weight="900" fill="#FFFFFF">陳</text><text x="1633" y="775.5" text-anchor="middle" class="f-sans" font-size="10.5" font-weight="700" fill="#12253F">登出</text><text x="1580" y="775.5" text-anchor="middle" class="f-sans" font-size="10.5" font-weight="700" fill="#12253F">管理後台</text><text x="1516" y="775.5" text-anchor="middle" class="f-sans" font-size="10.5" font-weight="700" fill="#12253F">個人資料</text><rect x="1422" y="761" width="60" height="22" rx="11" fill="#E8F1FC"/><text x="1452" y="775.5" text-anchor="middle" class="f-sans" font-size="10.5" font-weight="700" fill="#0A5EB8">我的預約</text>
+  </g><g filter="url(#softShadow)">
+    <clipPath id="pn_9"><rect x="940" y="812" width="252" height="330" rx="12"/></clipPath>
+    <rect x="940" y="812" width="252" height="330" rx="12" fill="#FFFFFF" stroke="#D8E1EC" stroke-width="1"/>
+    <g clip-path="url(#pn_9)">
+      
+    </g>
+    <rect x="940" y="812" width="252" height="330" rx="12" fill="none" stroke="#D8E1EC" stroke-width="1"/>
+  </g><circle cx="1066" cy="864" r="30" fill="#B7E6CC"/>
+      <text x="1066" y="876" text-anchor="middle" class="f-sans" font-size="30" font-weight="900" fill="#0B4F33">✓</text>
+      <text x="1066" y="918" text-anchor="middle" class="f-sans" font-size="16" font-weight="900" fill="#12253F">退款成功</text>
+      <text x="1066" y="936" text-anchor="middle" class="f-sans" font-size="9.5" fill="#4F5D70">$600 已轉到你的帳戶，收據已開好</text>
+      <rect x="956" y="950" width="220" height="96" rx="8" fill="#F7F9FC" stroke="#D8E1EC"/><text x="966" y="973" class="f-sans" font-size="9.5" fill="#4F5D70">退款金額</text>
+      <text x="1166" y="973" text-anchor="end" class="f-sans" font-size="9.5" font-weight="800" fill="#12253F">$600</text><line x1="966" y1="982" x2="1166" y2="982" stroke="#D8E1EC" stroke-width="0.8"/><text x="966" y="998" class="f-sans" font-size="9.5" fill="#4F5D70">退回帳戶</text>
+      <text x="1166" y="998" text-anchor="end" class="f-sans" font-size="9.5" font-weight="800" fill="#12253F">822 ****5678</text><line x1="966" y1="1007" x2="1166" y2="1007" stroke="#D8E1EC" stroke-width="0.8"/><text x="966" y="1023" class="f-sans" font-size="9.5" fill="#4F5D70">退款收據</text>
+      <text x="1166" y="1023" text-anchor="end" class="f-sans" font-size="9.5" font-weight="800" fill="#12253F">RF20261206-04</text><g>
+    <rect x="956" y="1060" width="108" height="34" rx="8" fill="#FFFFFF" stroke="#D8E1EC" stroke-width="1.2"/>
+    <rect x="956" y="1091" width="108" height="3" rx="1.5" fill="rgba(16,40,80,0.06)"/>
+    <text x="1010" y="1080.42" text-anchor="middle" class="f-sans" font-size="9.5" font-weight="800" fill="#12253F">查看退款收據</text>
+  </g><g>
+    <rect x="1072" y="1060" width="104" height="34" rx="8" fill="#0A6FD6" stroke="none" stroke-width="1.2"/>
+    <rect x="1072" y="1091" width="104" height="3" rx="1.5" fill="rgba(0,0,0,0.18)"/>
+    <text x="1124" y="1080.6" text-anchor="middle" class="f-sans" font-size="10" font-weight="800" fill="#FFFFFF">我的預約</text>
+  </g><g filter="url(#softShadow)">
+    <clipPath id="pn_10"><rect x="1208" y="812" width="252" height="330" rx="12"/></clipPath>
+    <rect x="1208" y="812" width="252" height="330" rx="12" fill="#FFFFFF" stroke="#D8E1EC" stroke-width="1"/>
+    <g clip-path="url(#pn_10)">
+      
+    </g>
+    <rect x="1208" y="812" width="252" height="330" rx="12" fill="none" stroke="#D8E1EC" stroke-width="1"/>
+  </g><circle cx="1334" cy="864" r="30" fill="none" stroke="#FFE4A8" stroke-width="6"/>
+      <path d="M1334 834 A 30 30 0 0 1 1364 864" fill="none" stroke="#EDB13A" stroke-width="6" stroke-linecap="round"/>
+      <text x="1334" y="918" text-anchor="middle" class="f-sans" font-size="16" font-weight="900" fill="#12253F">退款確認中</text>
+      <text x="1334" y="942" text-anchor="middle" class="f-sans" font-size="9.5" fill="#4F5D70">銀行還沒回覆轉帳結果，我們正在確認，</text>
+      <text x="1334" y="958" text-anchor="middle" class="f-sans" font-size="9.5" fill="#4F5D70">確認前不會重複轉帳（每 3 秒自動查詢）。</text>
+      <text x="1334" y="978" text-anchor="middle" class="f-sans" font-size="9.5" fill="#4F5D70">你可以先離開，結果顯示在「我的預約」。</text><g>
+    <rect x="1264" y="1060" width="140" height="34" rx="8" fill="#FFFFFF" stroke="#D8E1EC" stroke-width="1.2"/>
+    <rect x="1264" y="1091" width="140" height="3" rx="1.5" fill="rgba(16,40,80,0.06)"/>
+    <text x="1334" y="1080.78" text-anchor="middle" class="f-sans" font-size="10.5" font-weight="800" fill="#12253F">到我的預約</text>
+  </g><g filter="url(#softShadow)">
+    <clipPath id="pn_11"><rect x="1476" y="812" width="252" height="330" rx="12"/></clipPath>
+    <rect x="1476" y="812" width="252" height="330" rx="12" fill="#FFFFFF" stroke="#D8E1EC" stroke-width="1"/>
+    <g clip-path="url(#pn_11)">
+      
+    </g>
+    <rect x="1476" y="812" width="252" height="330" rx="12" fill="none" stroke="#D8E1EC" stroke-width="1"/>
+  </g><circle cx="1602" cy="864" r="30" fill="#F8C9C5"/>
+      <text x="1602" y="876" text-anchor="middle" class="f-sans" font-size="30" font-weight="900" fill="#7E1F1A">!</text>
+      <text x="1602" y="918" text-anchor="middle" class="f-sans" font-size="16" font-weight="900" fill="#12253F">退款沒有成功</text>
+      <text x="1602" y="942" text-anchor="middle" class="f-sans" font-size="9.5" fill="#4F5D70">帳號有誤。錢還在場館，時段也還保留著，</text>
+      <text x="1602" y="958" text-anchor="middle" class="f-sans" font-size="9.5" fill="#4F5D70">修改帳戶後會重新發起自動轉帳退款。</text><g>
+    <rect x="1532" y="1060" width="140" height="34" rx="8" fill="#0A6FD6" stroke="none" stroke-width="1.2"/>
+    <rect x="1532" y="1091" width="140" height="3" rx="1.5" fill="rgba(0,0,0,0.18)"/>
+    <text x="1602" y="1080.78" text-anchor="middle" class="f-sans" font-size="10.5" font-weight="800" fill="#FFFFFF">修改退款帳戶</text>
+  </g>
+      </g>
+      <rect x="916" y="728" width="836" height="442" rx="14" fill="none" stroke="#C5D2E3" stroke-width="1.2"/>
+    </g>
+  </g><g>
+    <!-- Artboard 頂部標籤列 -->
+    <rect x="48" y="1208" width="32" height="24" rx="6" fill="#1C2B40"/>
+      <text x="64" y="1224" text-anchor="middle" class="f-mono" font-size="11.5" font-weight="700" fill="#FFFFFF">P10</text>
+    <text x="88" y="1225" class="f-sans" font-size="16" font-weight="900" fill="#12253F">付款收據</text>
+    <rect x="166" y="1209" width="133.2" height="22" rx="6" fill="#FFFFFF" stroke="#D8E1EC" stroke-width="1"/>
+      <text x="175" y="1224" class="f-mono" font-size="11" fill="#4F5D70">.../[id]/receipt</text>
+    <rect x="385.5" y="1208" width="72.5" height="24" rx="12" fill="#E6F5EC" stroke="#3FAE79" stroke-width="1"/>
+      <text x="421.75" y="1224" text-anchor="middle" class="f-sans" font-size="11" font-weight="700" fill="#0B4F33">✅ 已上線</text>
+
+    <!-- 視窗陰影與外框 -->
+    <g filter="url(#frameShadow)">
+      <clipPath id="ab_13"><rect x="48" y="1240" width="410" height="406" rx="14"/></clipPath>
+      <g clip-path="url(#ab_13)">
+        <!-- 瀏覽器頂列 -->
+        <rect x="48" y="1240" width="410" height="26" fill="#F1F5FA"/>
+        <circle cx="64" cy="1253" r="4.5" fill="#F27970"/>
+        <circle cx="78" cy="1253" r="4.5" fill="#F6C85F"/>
+        <circle cx="92" cy="1253" r="4.5" fill="#73C686"/>
+        <rect x="112" y="1245" width="260" height="16" rx="8" fill="#FFFFFF" stroke="#E1E7F0" stroke-width="1"/>
+        <text x="122" y="1256" class="f-mono" font-size="9.5" fill="#6B7A90">venue-booking.app.../[id]/receipt</text>
+        <line x1="48" y1="1266" x2="458" y2="1266" stroke="#D8E1EC" stroke-width="1"/>
+        <!-- 視窗內容區 -->
+        <rect x="48" y="1266" width="410" height="380" fill="#D9E4F1"/>
+        <g>
+    <rect x="48" y="1266" width="410" height="34" fill="#FFFFFF" fill-opacity="0.92"/>
+    <line x1="48" y1="1300" x2="458" y2="1300" stroke="#D8E1EC" stroke-width="1"/>
+    <g transform="translate(64,1273) scale(0.625)">
+    <rect x="2" y="6" width="28" height="20" rx="4" fill="#2894FF"/>
+    <path d="M16 6v20M2 16h6M24 16h6M8 10v12M24 10v12" stroke="#FFFFFF" stroke-width="1.8" fill="none"/>
+  </g>
+    <text x="89" y="1287.5" class="f-sans" font-size="13.5" font-weight="900" fill="#12253F">場地預約</text>
+    <rect x="376" y="1271" width="68" height="24" rx="12" fill="#FFFFFF" stroke="#D8E1EC" stroke-width="1"/>
+      <text x="401" y="1286.5" text-anchor="middle" class="f-sans" font-size="9" font-weight="700" fill="#12253F">陳小明</text>
+      <circle cx="432" cy="1283" r="9" fill="url(#gradAvatar)"/>
+      <text x="432" y="1286.2" text-anchor="middle" class="f-sans" font-size="9" font-weight="900" fill="#FFFFFF">陳</text><text x="356.5" y="1286.5" text-anchor="middle" class="f-sans" font-size="9.5" font-weight="700" fill="#12253F">登出</text><text x="314" y="1286.5" text-anchor="middle" class="f-sans" font-size="9.5" font-weight="700" fill="#12253F">個人資料</text><rect x="237" y="1272" width="50" height="22" rx="11" fill="#E8F1FC"/><text x="262" y="1286.5" text-anchor="middle" class="f-sans" font-size="9.5" font-weight="700" fill="#0A5EB8">我的預約</text>
+  </g><text x="72" y="1328" class="f-sans" font-size="16" font-weight="900" fill="#12253F">付款收據</text><g>
+    <rect x="360" y="1310" width="74" height="28" rx="7" fill="#0A6FD6" stroke="none" stroke-width="1.2"/>
+    <rect x="360" y="1335" width="74" height="3" rx="1.5" fill="rgba(0,0,0,0.18)"/>
+    <text x="397" y="1327.78" text-anchor="middle" class="f-sans" font-size="10.5" font-weight="800" fill="#FFFFFF">列印</text>
+  </g><g filter="url(#panelShadow)">
+      <rect x="72" y="1346" width="362" height="282" rx="5" fill="#FFFFFF"/>
+      <rect x="72" y="1346" width="362" height="6" fill="url(#gradBrandSpark)"/>
+      <text x="94" y="1384" class="f-sans" font-size="18" font-weight="900" fill="#16202E" letter-spacing="2">付款收據</text>
+      <text x="94" y="1400" class="f-sans" font-size="9.5" fill="#5B6878">場地預約平台</text>
+      <text x="412" y="1378" text-anchor="end" class="f-sans" font-size="8.5" fill="#5B6878">收據編號</text>
+      <text x="412" y="1396" text-anchor="end" class="f-mono" font-size="12.5" font-weight="700" fill="#16202E">R20261206-0018</text>
+      <line x1="94" y1="1410" x2="412" y2="1410" stroke="#16202E" stroke-width="1.6"/><text x="94" y="1430" class="f-sans" font-size="9.5" fill="#5B6878">顧客姓名</text>
+        <text x="176" y="1430" class="f-sans" font-size="10" font-weight="700" fill="#16202E">陳小明</text><text x="94" y="1451" class="f-sans" font-size="9.5" fill="#5B6878">場地</text>
+        <text x="176" y="1451" class="f-sans" font-size="10" font-weight="700" fill="#16202E">羽球 A 場</text><text x="94" y="1472" class="f-sans" font-size="9.5" fill="#5B6878">日期與時段</text>
+        <text x="176" y="1472" class="f-sans" font-size="10" font-weight="700" fill="#16202E">12/06（日）15:00–17:00</text><text x="94" y="1493" class="f-sans" font-size="9.5" fill="#5B6878">付款方式</text>
+        <text x="176" y="1493" class="f-sans" font-size="10" font-weight="700" fill="#16202E">信用卡（綠界）</text><text x="94" y="1514" class="f-sans" font-size="9.5" fill="#5B6878">付款時間</text>
+        <text x="176" y="1514" class="f-sans" font-size="10" font-weight="700" fill="#16202E">2026/12/06 14:12</text><line x1="94" y1="1558" x2="412" y2="1558" stroke="#9DA8B8" stroke-dasharray="4 3"/>
+      <text x="94" y="1588" class="f-sans" font-size="11.5" font-weight="800" fill="#16202E">金額</text>
+      <text x="412" y="1592" text-anchor="end" class="f-num" font-size="28" fill="#16202E">$600</text>
+      <!-- 紅色旋轉印章 -->
+      <g transform="translate(346, 1524) rotate(-12)" opacity="0.78">
+        <circle cx="0" cy="0" r="32" fill="none" stroke="#C8473F" stroke-width="2.4"/>
+        <text x="0" y="5" text-anchor="middle" class="f-sans" font-size="13" font-weight="900" fill="#C8473F">已付款</text>
+      </g>
+      <text x="94" y="1614" class="f-sans" font-size="8.5" fill="#5B6878">本收據為本平台的付款證明，不是統一發票。</text>
+    </g>
+      </g>
+      <rect x="48" y="1240" width="410" height="406" rx="14" fill="none" stroke="#C5D2E3" stroke-width="1.2"/>
+    </g>
+  </g><g>
+    <!-- Artboard 頂部標籤列 -->
+    <rect x="476" y="1208" width="32" height="24" rx="6" fill="#1C2B40"/>
+      <text x="492" y="1224" text-anchor="middle" class="f-mono" font-size="11.5" font-weight="700" fill="#FFFFFF">P11</text>
+    <text x="516" y="1225" class="f-sans" font-size="16" font-weight="900" fill="#12253F">退款收據</text>
+    <rect x="594" y="1209" width="147.6" height="22" rx="6" fill="#FFFFFF" stroke="#D8E1EC" stroke-width="1"/>
+      <text x="603" y="1224" class="f-mono" font-size="11" fill="#4F5D70">.../refund-receipt</text>
+    <rect x="811.5" y="1208" width="72.5" height="24" rx="12" fill="#E6F5EC" stroke="#3FAE79" stroke-width="1"/>
+      <text x="847.75" y="1224" text-anchor="middle" class="f-sans" font-size="11" font-weight="700" fill="#0B4F33">✅ 已上線</text>
+
+    <!-- 視窗陰影與外框 -->
+    <g filter="url(#frameShadow)">
+      <clipPath id="ab_14"><rect x="476" y="1240" width="408" height="406" rx="14"/></clipPath>
+      <g clip-path="url(#ab_14)">
+        <!-- 瀏覽器頂列 -->
+        <rect x="476" y="1240" width="408" height="26" fill="#F1F5FA"/>
+        <circle cx="492" cy="1253" r="4.5" fill="#F27970"/>
+        <circle cx="506" cy="1253" r="4.5" fill="#F6C85F"/>
+        <circle cx="520" cy="1253" r="4.5" fill="#73C686"/>
+        <rect x="540" y="1245" width="260" height="16" rx="8" fill="#FFFFFF" stroke="#E1E7F0" stroke-width="1"/>
+        <text x="550" y="1256" class="f-mono" font-size="9.5" fill="#6B7A90">venue-booking.app.../refund-receipt</text>
+        <line x1="476" y1="1266" x2="884" y2="1266" stroke="#D8E1EC" stroke-width="1"/>
+        <!-- 視窗內容區 -->
+        <rect x="476" y="1266" width="408" height="380" fill="#D9E4F1"/>
+        <g>
+    <rect x="476" y="1266" width="408" height="34" fill="#FFFFFF" fill-opacity="0.92"/>
+    <line x1="476" y1="1300" x2="884" y2="1300" stroke="#D8E1EC" stroke-width="1"/>
+    <g transform="translate(492,1273) scale(0.625)">
+    <rect x="2" y="6" width="28" height="20" rx="4" fill="#2894FF"/>
+    <path d="M16 6v20M2 16h6M24 16h6M8 10v12M24 10v12" stroke="#FFFFFF" stroke-width="1.8" fill="none"/>
+  </g>
+    <text x="517" y="1287.5" class="f-sans" font-size="13.5" font-weight="900" fill="#12253F">場地預約</text>
+    <rect x="802" y="1271" width="68" height="24" rx="12" fill="#FFFFFF" stroke="#D8E1EC" stroke-width="1"/>
+      <text x="827" y="1286.5" text-anchor="middle" class="f-sans" font-size="9" font-weight="700" fill="#12253F">陳小明</text>
+      <circle cx="858" cy="1283" r="9" fill="url(#gradAvatar)"/>
+      <text x="858" y="1286.2" text-anchor="middle" class="f-sans" font-size="9" font-weight="900" fill="#FFFFFF">陳</text><text x="782.5" y="1286.5" text-anchor="middle" class="f-sans" font-size="9.5" font-weight="700" fill="#12253F">登出</text><text x="740" y="1286.5" text-anchor="middle" class="f-sans" font-size="9.5" font-weight="700" fill="#12253F">個人資料</text><rect x="663" y="1272" width="50" height="22" rx="11" fill="#E8F1FC"/><text x="688" y="1286.5" text-anchor="middle" class="f-sans" font-size="9.5" font-weight="700" fill="#0A5EB8">我的預約</text>
+  </g><text x="500" y="1328" class="f-sans" font-size="16" font-weight="900" fill="#12253F">退款收據</text><g>
+    <rect x="786" y="1310" width="74" height="28" rx="7" fill="#0A6FD6" stroke="none" stroke-width="1.2"/>
+    <rect x="786" y="1335" width="74" height="3" rx="1.5" fill="rgba(0,0,0,0.18)"/>
+    <text x="823" y="1327.78" text-anchor="middle" class="f-sans" font-size="10.5" font-weight="800" fill="#FFFFFF">列印</text>
+  </g><g filter="url(#panelShadow)">
+      <rect x="500" y="1346" width="360" height="282" rx="5" fill="#FFFFFF"/>
+      <rect x="500" y="1346" width="360" height="6" fill="url(#gradBrandSpark)"/>
+      <text x="522" y="1384" class="f-sans" font-size="18" font-weight="900" fill="#16202E" letter-spacing="2">退款收據</text>
+      <text x="522" y="1400" class="f-sans" font-size="9.5" fill="#5B6878">場地預約平台</text>
+      <text x="838" y="1378" text-anchor="end" class="f-sans" font-size="8.5" fill="#5B6878">退款收據編號</text>
+      <text x="838" y="1396" text-anchor="end" class="f-mono" font-size="12.5" font-weight="700" fill="#16202E">RF20261206-0004</text>
+      <line x1="522" y1="1410" x2="838" y2="1410" stroke="#16202E" stroke-width="1.6"/><text x="522" y="1430" class="f-sans" font-size="9.5" fill="#5B6878">原付款收據</text>
+        <text x="604" y="1430" class="f-sans" font-size="10" font-weight="700" fill="#16202E">R20261206-0018</text><text x="522" y="1451" class="f-sans" font-size="9.5" fill="#5B6878">顧客姓名</text>
+        <text x="604" y="1451" class="f-sans" font-size="10" font-weight="700" fill="#16202E">陳小明</text><text x="522" y="1472" class="f-sans" font-size="9.5" fill="#5B6878">場地與時段</text>
+        <text x="604" y="1472" class="f-sans" font-size="10" font-weight="700" fill="#16202E">羽球 A 場・12/06 15:00–17:00</text><text x="522" y="1493" class="f-sans" font-size="9.5" fill="#5B6878">退回帳戶</text>
+        <text x="604" y="1493" class="f-sans" font-size="10" font-weight="700" fill="#16202E">中國信託 822 ****5678</text><text x="522" y="1514" class="f-sans" font-size="9.5" fill="#5B6878">退款時間</text>
+        <text x="604" y="1514" class="f-sans" font-size="10" font-weight="700" fill="#16202E">2026/12/06 14:40</text><line x1="522" y1="1558" x2="838" y2="1558" stroke="#9DA8B8" stroke-dasharray="4 3"/>
+      <text x="522" y="1588" class="f-sans" font-size="11.5" font-weight="800" fill="#16202E">退款金額</text>
+      <text x="838" y="1592" text-anchor="end" class="f-num" font-size="28" fill="#16202E">$600</text>
+      <!-- 紅色旋轉印章 -->
+      <g transform="translate(772, 1524) rotate(-12)" opacity="0.78">
+        <circle cx="0" cy="0" r="32" fill="none" stroke="#C8473F" stroke-width="2.4"/>
+        <text x="0" y="5" text-anchor="middle" class="f-sans" font-size="13" font-weight="900" fill="#C8473F">已退款</text>
+      </g>
+      <text x="522" y="1614" class="f-sans" font-size="8.5" fill="#5B6878">本收據為本平台的退款證明。</text>
+    </g>
+      </g>
+      <rect x="476" y="1240" width="408" height="406" rx="14" fill="none" stroke="#C5D2E3" stroke-width="1.2"/>
+    </g>
+  </g><g>
+    <!-- Artboard 頂部標籤列 -->
+    <rect x="916" y="1208" width="32" height="24" rx="6" fill="#1C2B40"/>
+      <text x="932" y="1224" text-anchor="middle" class="f-mono" font-size="11.5" font-weight="700" fill="#FFFFFF">P12</text>
+    <text x="956" y="1225" class="f-sans" font-size="16" font-weight="900" fill="#12253F">個人資料（基本資料編輯・LINE 提醒・刪除帳號）</text>
+    <rect x="1370" y="1209" width="97.2" height="22" rx="6" fill="#FFFFFF" stroke="#D8E1EC" stroke-width="1"/>
+      <text x="1379" y="1224" class="f-mono" font-size="11" fill="#4F5D70">/my/profile</text>
+    <rect x="1679.5" y="1208" width="72.5" height="24" rx="12" fill="#E6F5EC" stroke="#3FAE79" stroke-width="1"/>
+      <text x="1715.75" y="1224" text-anchor="middle" class="f-sans" font-size="11" font-weight="700" fill="#0B4F33">✅ 已上線</text>
+
+    <!-- 視窗陰影與外框 -->
+    <g filter="url(#frameShadow)">
+      <clipPath id="ab_19"><rect x="916" y="1240" width="836" height="406" rx="14"/></clipPath>
+      <g clip-path="url(#ab_19)">
+        <!-- 瀏覽器頂列 -->
+        <rect x="916" y="1240" width="836" height="26" fill="#F1F5FA"/>
+        <circle cx="932" cy="1253" r="4.5" fill="#F27970"/>
+        <circle cx="946" cy="1253" r="4.5" fill="#F6C85F"/>
+        <circle cx="960" cy="1253" r="4.5" fill="#73C686"/>
+        <rect x="980" y="1245" width="260" height="16" rx="8" fill="#FFFFFF" stroke="#E1E7F0" stroke-width="1"/>
+        <text x="990" y="1256" class="f-mono" font-size="9.5" fill="#6B7A90">venue-booking.app/my/profile</text>
+        <line x1="916" y1="1266" x2="1752" y2="1266" stroke="#D8E1EC" stroke-width="1"/>
+        <!-- 視窗內容區 -->
+        <rect x="916" y="1266" width="836" height="380" fill="#D9E4F1"/>
+        <g>
+    <rect x="916" y="1266" width="836" height="34" fill="#FFFFFF" fill-opacity="0.92"/>
+    <line x1="916" y1="1300" x2="1752" y2="1300" stroke="#D8E1EC" stroke-width="1"/>
+    <g transform="translate(932,1273) scale(0.625)">
+    <rect x="2" y="6" width="28" height="20" rx="4" fill="#2894FF"/>
+    <path d="M16 6v20M2 16h6M24 16h6M8 10v12M24 10v12" stroke="#FFFFFF" stroke-width="1.8" fill="none"/>
+  </g>
+    <text x="957" y="1287.5" class="f-sans" font-size="13.5" font-weight="900" fill="#12253F">場地預約</text>
+    <rect x="1660" y="1271" width="78" height="24" rx="12" fill="#FFFFFF" stroke="#D8E1EC" stroke-width="1"/>
+      <text x="1690" y="1286.5" text-anchor="middle" class="f-sans" font-size="10" font-weight="700" fill="#12253F">陳小明</text>
+      <circle cx="1726" cy="1283" r="9" fill="url(#gradAvatar)"/>
+      <text x="1726" y="1286.2" text-anchor="middle" class="f-sans" font-size="9" font-weight="900" fill="#FFFFFF">陳</text><text x="1633" y="1286.5" text-anchor="middle" class="f-sans" font-size="10.5" font-weight="700" fill="#12253F">登出</text><text x="1580" y="1286.5" text-anchor="middle" class="f-sans" font-size="10.5" font-weight="700" fill="#12253F">管理後台</text><rect x="1486" y="1272" width="60" height="22" rx="11" fill="#E8F1FC"/><text x="1516" y="1286.5" text-anchor="middle" class="f-sans" font-size="10.5" font-weight="700" fill="#0A5EB8">個人資料</text><text x="1452" y="1286.5" text-anchor="middle" class="f-sans" font-size="10.5" font-weight="700" fill="#12253F">我的預約</text>
+  </g><text x="944" y="1334" class="f-sans" font-size="18" font-weight="900" fill="#12253F">個人資料</text><g>
+    <rect x="944" y="1346" width="382" height="42" rx="10" fill="#FFF3D6" stroke="#EDB13A" stroke-width="1"/>
+    <circle cx="960" cy="1367" r="7.5" fill="none" stroke="#8A5600" stroke-width="1.4"/>
+    <text x="960" y="1370.5" text-anchor="middle" class="f-sans" font-size="9.5" font-weight="800" fill="#8A5600">▲</text>
+    <text x="974" y="1370.325" class="f-sans" font-size="9.5" fill="#12253F">停權或禁約時會顯示於最上方，列出到期日與原因。</text>
+  </g><g filter="url(#softShadow)">
+    <clipPath id="pn_15"><rect x="944" y="1398" width="382" height="64" rx="12"/></clipPath>
+    <rect x="944" y="1398" width="382" height="64" rx="12" fill="#FFFFFF" stroke="#D8E1EC" stroke-width="1"/>
+    <g clip-path="url(#pn_15)">
+      
+    </g>
+    <rect x="944" y="1398" width="382" height="64" rx="12" fill="none" stroke="#D8E1EC" stroke-width="1"/>
+  </g><circle cx="980" cy="1430" r="20" fill="url(#gradAvatar)"/>
+      <text x="980" y="1436" text-anchor="middle" class="f-sans" font-size="16" font-weight="900" fill="#FFFFFF">陳</text>
+      <text x="1012" y="1426" class="f-sans" font-size="14" font-weight="900" fill="#12253F">陳小明</text>
+      <text x="1012" y="1444" class="f-sans" font-size="10" fill="#4F5D70">用 LINE 登入</text><g filter="url(#softShadow)">
+    <clipPath id="pn_16"><rect x="944" y="1472" width="382" height="160" rx="12"/></clipPath>
+    <rect x="944" y="1472" width="382" height="160" rx="12" fill="#F7F9FC" stroke="#D8E1EC" stroke-width="1"/>
+    <g clip-path="url(#pn_16)">
+      <rect x="944" y="1472" width="382" height="32" fill="#FFFFFF"/>
+        <line x1="944" y1="1504" x2="1326" y2="1504" stroke="#D8E1EC" stroke-width="1"/>
+        <text x="958" y="1493" class="f-sans" font-size="12" font-weight="900" fill="#12253F">基本資料</text>
+        
+    </g>
+    <rect x="944" y="1472" width="382" height="160" rx="12" fill="none" stroke="#D8E1EC" stroke-width="1"/>
+  </g><g>
+    <rect x="1254" y="1476" width="58" height="24" rx="6" fill="#FFFFFF" stroke="#D8E1EC" stroke-width="1.2"/>
+    <rect x="1254" y="1497" width="58" height="3" rx="1.5" fill="rgba(16,40,80,0.06)"/>
+    <text x="1283" y="1491.6" text-anchor="middle" class="f-sans" font-size="10" font-weight="800" fill="#12253F">編輯</text>
+  </g><text x="960" y="1526" class="f-sans" font-size="9.5" font-weight="700" fill="#4F5D70">姓名</text>
+      <text x="960" y="1548" class="f-sans" font-size="16" font-weight="900" fill="#12253F">陳小明</text>
+      <text x="1140" y="1526" class="f-sans" font-size="9.5" font-weight="700" fill="#4F5D70">手機號碼</text>
+      <text x="1140" y="1548" class="f-num" font-size="18" fill="#12253F">0912-345-678</text><g>
+    <rect x="960" y="1572" width="350" height="44" rx="10" fill="#E8F1FC" stroke="#9CC7F5" stroke-width="1"/>
+    <circle cx="976" cy="1594" r="7.5" fill="none" stroke="#0A5EB8" stroke-width="1.4"/>
+    <text x="976" y="1597.5" text-anchor="middle" class="f-sans" font-size="9.5" font-weight="800" fill="#0A5EB8">i</text>
+    <text x="990" y="1597.22" class="f-sans" font-size="9.2" fill="#12253F">點「編輯」就地切換輸入框；更新後僅影響之後開立的收據。</text>
+  </g><g filter="url(#softShadow)">
+    <clipPath id="pn_17"><rect x="1342" y="1346" width="382" height="134" rx="12"/></clipPath>
+    <rect x="1342" y="1346" width="382" height="134" rx="12" fill="#F7F9FC" stroke="#D8E1EC" stroke-width="1"/>
+    <g clip-path="url(#pn_17)">
+      <rect x="1342" y="1346" width="382" height="32" fill="#FFFFFF"/>
+        <line x1="1342" y1="1378" x2="1724" y2="1378" stroke="#D8E1EC" stroke-width="1"/>
+        <text x="1356" y="1367" class="f-sans" font-size="12" font-weight="900" fill="#12253F">LINE 提醒</text>
+        
+    </g>
+    <rect x="1342" y="1346" width="382" height="134" rx="12" fill="none" stroke="#D8E1EC" stroke-width="1"/>
+  </g><text x="1358" y="1400" class="f-sans" font-size="11.5" font-weight="800" fill="#12253F">還沒加入官方帳號</text>
+      <text x="1358" y="1418" class="f-sans" font-size="9.5" fill="#4F5D70">加入後，每天 21:00 提醒你隔天的場次。</text><g>
+    <rect x="1616" y="1390" width="92" height="32" rx="8" fill="#C3CCD8" stroke="none" stroke-width="1.2"/>
+    
+    <text x="1662" y="1409.78" text-anchor="middle" class="f-sans" font-size="10.5" font-weight="800" fill="#FFFFFF">加入好友</text>
+  </g><g>
+    <rect x="1358" y="1434" width="350" height="34" rx="10" fill="#E8F1FC" stroke="#9CC7F5" stroke-width="1"/>
+    <circle cx="1374" cy="1451" r="7.5" fill="none" stroke="#0A5EB8" stroke-width="1.4"/>
+    <text x="1374" y="1454.5" text-anchor="middle" class="f-sans" font-size="9.5" font-weight="800" fill="#0A5EB8">i</text>
+    <text x="1388" y="1454.325" class="f-sans" font-size="9.5" fill="#12253F">尚未開放：LINE 官方帳號串接中。</text>
+  </g><g filter="url(#softShadow)">
+    <clipPath id="pn_18"><rect x="1342" y="1492" width="382" height="140" rx="12"/></clipPath>
+    <rect x="1342" y="1492" width="382" height="140" rx="12" fill="#FFFFFF" stroke="#E9B3AE" stroke-width="1"/>
+    <g clip-path="url(#pn_18)">
+      <rect x="1342" y="1492" width="382" height="32" fill="#FFFFFF"/>
+        <line x1="1342" y1="1524" x2="1724" y2="1524" stroke="#D8E1EC" stroke-width="1"/>
+        <text x="1356" y="1513" class="f-sans" font-size="12" font-weight="900" fill="#12253F">刪除帳號</text>
+        
+    </g>
+    <rect x="1342" y="1492" width="382" height="140" rx="12" fill="none" stroke="#E9B3AE" stroke-width="1"/>
+  </g><text x="1358" y="1542" class="f-sans" font-size="9.5" fill="#12253F">刪除後立即登出所有裝置，30 天內重登可取消；</text>
+      <text x="1358" y="1558" class="f-sans" font-size="9.5" fill="#4F5D70">滿 30 天刪除個資，收據依法保存 5 年。</text><g>
+    <rect x="1608" y="1582" width="100" height="34" rx="8" fill="#C3CCD8" stroke="none" stroke-width="1.2"/>
+    
+    <text x="1658" y="1602.78" text-anchor="middle" class="f-sans" font-size="10.5" font-weight="800" fill="#FFFFFF">刪除帳號</text>
+  </g>
+      </g>
+      <rect x="916" y="1240" width="836" height="406" rx="14" fill="none" stroke="#C5D2E3" stroke-width="1.2"/>
+    </g>
+  </g><g>
+    <!-- Artboard 頂部標籤列 -->
+    <rect x="48" y="1684" width="32" height="24" rx="6" fill="#1C2B40"/>
+      <text x="64" y="1700" text-anchor="middle" class="f-mono" font-size="11.5" font-weight="700" fill="#FFFFFF">P13</text>
+    <text x="88" y="1701" class="f-sans" font-size="16" font-weight="900" fill="#12253F">使用規則與取消退款（公開頁・5 張規則面板）</text>
+    <rect x="454" y="1685" width="61.2" height="22" rx="6" fill="#FFFFFF" stroke="#D8E1EC" stroke-width="1"/>
+      <text x="463" y="1700" class="f-mono" font-size="11" fill="#4F5D70">/rules</text>
+    <rect x="811.5" y="1684" width="72.5" height="24" rx="12" fill="#E6F5EC" stroke="#3FAE79" stroke-width="1"/>
+      <text x="847.75" y="1700" text-anchor="middle" class="f-sans" font-size="11" font-weight="700" fill="#0B4F33">✅ 已上線</text>
+
+    <!-- 視窗陰影與外框 -->
+    <g filter="url(#frameShadow)">
+      <clipPath id="ab_24"><rect x="48" y="1716" width="836" height="276" rx="14"/></clipPath>
+      <g clip-path="url(#ab_24)">
+        <!-- 瀏覽器頂列 -->
+        <rect x="48" y="1716" width="836" height="26" fill="#F1F5FA"/>
+        <circle cx="64" cy="1729" r="4.5" fill="#F27970"/>
+        <circle cx="78" cy="1729" r="4.5" fill="#F6C85F"/>
+        <circle cx="92" cy="1729" r="4.5" fill="#73C686"/>
+        <rect x="112" y="1721" width="260" height="16" rx="8" fill="#FFFFFF" stroke="#E1E7F0" stroke-width="1"/>
+        <text x="122" y="1732" class="f-mono" font-size="9.5" fill="#6B7A90">venue-booking.app/rules</text>
+        <line x1="48" y1="1742" x2="884" y2="1742" stroke="#D8E1EC" stroke-width="1"/>
+        <!-- 視窗內容區 -->
+        <rect x="48" y="1742" width="836" height="250" fill="#D9E4F1"/>
+        <g>
+    <rect x="48" y="1742" width="836" height="34" fill="#FFFFFF" fill-opacity="0.92"/>
+    <line x1="48" y1="1776" x2="884" y2="1776" stroke="#D8E1EC" stroke-width="1"/>
+    <g transform="translate(64,1749) scale(0.625)">
+    <rect x="2" y="6" width="28" height="20" rx="4" fill="#2894FF"/>
+    <path d="M16 6v20M2 16h6M24 16h6M8 10v12M24 10v12" stroke="#FFFFFF" stroke-width="1.8" fill="none"/>
+  </g>
+    <text x="89" y="1763.5" class="f-sans" font-size="13.5" font-weight="900" fill="#12253F">場地預約</text>
+    <g>
+    <rect x="818" y="1747" width="54" height="24" rx="12" fill="#12253F" stroke="none" stroke-width="1.2"/>
+    <rect x="818" y="1768" width="54" height="3" rx="1.5" fill="rgba(0,0,0,0.18)"/>
+    <text x="845" y="1762.78" text-anchor="middle" class="f-sans" font-size="10.5" font-weight="800" fill="#FFFFFF">登入</text>
+  </g>
+  </g><text x="76" y="1806" class="f-sans" font-size="16" font-weight="900" fill="#12253F">使用規則與取消退款</text>
+      <text x="238" y="1805" class="f-sans" font-size="10" fill="#4F5D70">數字直接取自程式常數（開放時間依場地、連訂 1–3hr、30 天內、前 15 分截止）</text><g filter="url(#softShadow)">
+    <clipPath id="pn_20"><rect x="76" y="1820" width="382" height="76" rx="10"/></clipPath>
+    <rect x="76" y="1820" width="382" height="76" rx="10" fill="#FFFFFF" stroke="#D8E1EC" stroke-width="1"/>
+    <g clip-path="url(#pn_20)">
+      <rect x="76" y="1820" width="382" height="32" fill="#FFFFFF"/>
+        <line x1="76" y1="1852" x2="458" y2="1852" stroke="#D8E1EC" stroke-width="1"/>
+        <text x="90" y="1841" class="f-sans" font-size="12" font-weight="900" fill="#12253F">預約規則</text>
+        
+    </g>
+    <rect x="76" y="1820" width="382" height="76" rx="10" fill="none" stroke="#D8E1EC" stroke-width="1"/>
+  </g><text x="90" y="1870" class="f-sans" font-size="9.5" fill="#12253F">• 開放時間依各場地（預設 09:00–21:00）</text>
+        <text x="90" y="1886" class="f-sans" font-size="9.5" fill="#4F5D70">• 連訂 1–3 小時、30 天內、開場前 15 分截止</text><g filter="url(#softShadow)">
+    <clipPath id="pn_21"><rect x="474" y="1820" width="382" height="76" rx="10"/></clipPath>
+    <rect x="474" y="1820" width="382" height="76" rx="10" fill="#FFFFFF" stroke="#D8E1EC" stroke-width="1"/>
+    <g clip-path="url(#pn_21)">
+      <rect x="474" y="1820" width="382" height="32" fill="#FFFFFF"/>
+        <line x1="474" y1="1852" x2="856" y2="1852" stroke="#D8E1EC" stroke-width="1"/>
+        <text x="488" y="1841" class="f-sans" font-size="12" font-weight="900" fill="#12253F">付款規範</text>
+        
+    </g>
+    <rect x="474" y="1820" width="382" height="76" rx="10" fill="none" stroke="#D8E1EC" stroke-width="1"/>
+  </g><text x="488" y="1870" class="f-sans" font-size="9.5" fill="#12253F">• 送出保留 15 分鐘；同時最多 2 筆待付款</text>
+        <text x="488" y="1886" class="f-sans" font-size="9.5" fill="#4F5D70">• 付款成功開收據（非發票），價格以送出為準</text><g filter="url(#softShadow)">
+    <clipPath id="pn_22"><rect x="76" y="1906" width="382" height="76" rx="10"/></clipPath>
+    <rect x="76" y="1906" width="382" height="76" rx="10" fill="#FFFFFF" stroke="#D8E1EC" stroke-width="1"/>
+    <g clip-path="url(#pn_22)">
+      <rect x="76" y="1906" width="382" height="32" fill="#FFFFFF"/>
+        <line x1="76" y1="1938" x2="458" y2="1938" stroke="#D8E1EC" stroke-width="1"/>
+        <text x="90" y="1927" class="f-sans" font-size="12" font-weight="900" fill="#12253F">取消與退款</text>
+        
+    </g>
+    <rect x="76" y="1906" width="382" height="76" rx="10" fill="none" stroke="#D8E1EC" stroke-width="1"/>
+  </g><text x="90" y="1956" class="f-sans" font-size="9.5" fill="#12253F">• 開場前 15 分前全額退款；同日取消待付 5 次禁 3 天</text>
+        <text x="90" y="1972" class="f-sans" font-size="9.5" fill="#4F5D70">• 轉帳至填寫帳戶，失敗可修改帳戶重試</text><g filter="url(#softShadow)">
+    <clipPath id="pn_23"><rect x="474" y="1906" width="382" height="76" rx="10"/></clipPath>
+    <rect x="474" y="1906" width="382" height="76" rx="10" fill="#FFFFFF" stroke="#D8E1EC" stroke-width="1"/>
+    <g clip-path="url(#pn_23)">
+      <rect x="474" y="1906" width="382" height="32" fill="#FFFFFF"/>
+        <line x1="474" y1="1938" x2="856" y2="1938" stroke="#D8E1EC" stroke-width="1"/>
+        <text x="488" y="1927" class="f-sans" font-size="12" font-weight="900" fill="#12253F">未付款與提醒</text>
+        
+    </g>
+    <rect x="474" y="1906" width="382" height="76" rx="10" fill="none" stroke="#D8E1EC" stroke-width="1"/>
+  </g><text x="488" y="1956" class="f-sans" font-size="9.5" fill="#12253F">• 同月未付 3 次禁約 1 月（每月 1 日歸零）</text>
+        <text x="488" y="1972" class="f-sans" font-size="9.5" fill="#4F5D70">• 加 LINE 官方帳號後每晚 21:00 推播隔日場次</text>
+      </g>
+      <rect x="48" y="1716" width="836" height="276" rx="14" fill="none" stroke="#C5D2E3" stroke-width="1.2"/>
+    </g>
+  </g><g>
+    <!-- Artboard 頂部標籤列 -->
+    <rect x="916" y="1684" width="32" height="24" rx="6" fill="#1C2B40"/>
+      <text x="932" y="1700" text-anchor="middle" class="f-mono" font-size="11.5" font-weight="700" fill="#FFFFFF">P14</text>
+    <text x="956" y="1701" class="f-sans" font-size="16" font-weight="900" fill="#12253F">隱私權說明（公開頁・共用 PrivacyContent）</text>
+    <rect x="1418" y="1685" width="75.6" height="22" rx="6" fill="#FFFFFF" stroke="#D8E1EC" stroke-width="1"/>
+      <text x="1427" y="1700" class="f-mono" font-size="11" fill="#4F5D70">/privacy</text>
+    <rect x="1679.5" y="1684" width="72.5" height="24" rx="12" fill="#E6F5EC" stroke="#3FAE79" stroke-width="1"/>
+      <text x="1715.75" y="1700" text-anchor="middle" class="f-sans" font-size="11" font-weight="700" fill="#0B4F33">✅ 已上線</text>
+
+    <!-- 視窗陰影與外框 -->
+    <g filter="url(#frameShadow)">
+      <clipPath id="ab_26"><rect x="916" y="1716" width="836" height="276" rx="14"/></clipPath>
+      <g clip-path="url(#ab_26)">
+        <!-- 瀏覽器頂列 -->
+        <rect x="916" y="1716" width="836" height="26" fill="#F1F5FA"/>
+        <circle cx="932" cy="1729" r="4.5" fill="#F27970"/>
+        <circle cx="946" cy="1729" r="4.5" fill="#F6C85F"/>
+        <circle cx="960" cy="1729" r="4.5" fill="#73C686"/>
+        <rect x="980" y="1721" width="260" height="16" rx="8" fill="#FFFFFF" stroke="#E1E7F0" stroke-width="1"/>
+        <text x="990" y="1732" class="f-mono" font-size="9.5" fill="#6B7A90">venue-booking.app/privacy</text>
+        <line x1="916" y1="1742" x2="1752" y2="1742" stroke="#D8E1EC" stroke-width="1"/>
+        <!-- 視窗內容區 -->
+        <rect x="916" y="1742" width="836" height="250" fill="#D9E4F1"/>
+        <g>
+    <rect x="916" y="1742" width="836" height="34" fill="#FFFFFF" fill-opacity="0.92"/>
+    <line x1="916" y1="1776" x2="1752" y2="1776" stroke="#D8E1EC" stroke-width="1"/>
+    <g transform="translate(932,1749) scale(0.625)">
+    <rect x="2" y="6" width="28" height="20" rx="4" fill="#2894FF"/>
+    <path d="M16 6v20M2 16h6M24 16h6M8 10v12M24 10v12" stroke="#FFFFFF" stroke-width="1.8" fill="none"/>
+  </g>
+    <text x="957" y="1763.5" class="f-sans" font-size="13.5" font-weight="900" fill="#12253F">場地預約</text>
+    <g>
+    <rect x="1686" y="1747" width="54" height="24" rx="12" fill="#12253F" stroke="none" stroke-width="1.2"/>
+    <rect x="1686" y="1768" width="54" height="3" rx="1.5" fill="rgba(0,0,0,0.18)"/>
+    <text x="1713" y="1762.78" text-anchor="middle" class="f-sans" font-size="10.5" font-weight="800" fill="#FFFFFF">登入</text>
+  </g>
+  </g><text x="944" y="1806" class="f-sans" font-size="16" font-weight="900" fill="#12253F">隱私權說明</text>
+      <text x="1038" y="1805" class="f-sans" font-size="10" fill="#4F5D70">與第一次登入步驟 1 共用同一份 PrivacyContent 元件</text><g filter="url(#softShadow)">
+    <clipPath id="pn_25"><rect x="944" y="1820" width="780" height="162" rx="10"/></clipPath>
+    <rect x="944" y="1820" width="780" height="162" rx="10" fill="#FFFFFF" stroke="#D8E1EC" stroke-width="1"/>
+    <g clip-path="url(#pn_25)">
+      
+    </g>
+    <rect x="944" y="1820" width="780" height="162" rx="10" fill="none" stroke="#D8E1EC" stroke-width="1"/>
+  </g><text x="960" y="1842" class="f-sans" font-size="10.5" font-weight="800" fill="#12253F">1. 蒐集項目與目的</text>
+        <text x="960" y="1857" class="f-sans" font-size="9.5" fill="#4F5D70">LINE 識別碼、姓名與手機號碼，用於會員識別、收據開立、場次提醒與聯絡異常訂單。</text><text x="960" y="1876" class="f-sans" font-size="10.5" font-weight="800" fill="#12253F">2. 金流與退款帳戶安全</text>
+        <text x="960" y="1891" class="f-sans" font-size="9.5" fill="#4F5D70">付款導向綠界金流，本平台不儲存信用卡號；退款帳號僅用於當筆轉帳，介面與收據全面遮罩。</text><text x="960" y="1910" class="f-sans" font-size="10.5" font-weight="800" fill="#12253F">3. 帳號刪除與保存年限</text>
+        <text x="960" y="1925" class="f-sans" font-size="9.5" fill="#4F5D70">顧客可申請刪除帳號，30 天猶豫期滿後匿名化個人資料；付款與退款收據依稅務與稽核規範保存 5 年。</text><text x="960" y="1944" class="f-sans" font-size="10.5" font-weight="800" fill="#12253F">4. 查詢與聯絡管道</text>
+        <text x="960" y="1959" class="f-sans" font-size="9.5" fill="#4F5D70">顧客可於個人資料頁修改姓名與電話，或透過頁尾場館電話聯繫管理者。</text>
+      </g>
+      <rect x="916" y="1716" width="836" height="276" rx="14" fill="none" stroke="#C5D2E3" stroke-width="1.2"/>
+    </g>
+  </g>
+</svg>

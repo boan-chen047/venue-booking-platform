@@ -1,0 +1,660 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="1800" height="1340" viewBox="0 0 1800 1340" role="img">
+  <title>00 全站畫面設計總覽（共 22 頁）</title>
+  <defs>
+    <style>
+      .f-sans { font-family: "Microsoft JhengHei", "PingFang TC", "Noto Sans TC", system-ui, -apple-system, sans-serif; }
+      .f-num  { font-family: "Barlow Condensed", "Arial Narrow", "Microsoft JhengHei", sans-serif; font-weight: 800; font-style: italic; }
+      .f-mono { font-family: "Consolas", "SFMono-Regular", monospace; }
+    </style>
+    <filter id="panelShadow" x="-10%" y="-10%" width="120%" height="128%">
+      <feDropShadow dx="0" dy="6" stdDeviation="8" flood-color="#102850" flood-opacity="0.14"/>
+      <feDropShadow dx="0" dy="1" stdDeviation="2" flood-color="#102850" flood-opacity="0.08"/>
+    </filter>
+    <filter id="frameShadow" x="-6%" y="-6%" width="112%" height="116%">
+      <feDropShadow dx="0" dy="12" stdDeviation="16" flood-color="#102850" flood-opacity="0.16"/>
+      <feDropShadow dx="0" dy="2" stdDeviation="4" flood-color="#102850" flood-opacity="0.08"/>
+    </filter>
+    <filter id="softShadow" x="-8%" y="-8%" width="116%" height="122%">
+      <feDropShadow dx="0" dy="3" stdDeviation="4" flood-color="#102850" flood-opacity="0.10"/>
+    </filter>
+    <linearGradient id="gradBrandSpark" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#1D5FA8"/>
+      <stop offset="55%" stop-color="#2894FF"/>
+      <stop offset="100%" stop-color="#FF8A3D"/>
+    </linearGradient>
+    <linearGradient id="gradHero" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#1D5FA8"/>
+      <stop offset="100%" stop-color="#1F6FC4"/>
+    </linearGradient>
+    <linearGradient id="gradAvatar" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#2894FF"/>
+      <stop offset="100%" stop-color="#0A5EB8"/>
+    </linearGradient>
+    <linearGradient id="gradBar" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#1D5FA8"/>
+      <stop offset="100%" stop-color="#2894FF"/>
+    </linearGradient>
+    <linearGradient id="gradBadminton" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#3F7BBF"/><stop offset="100%" stop-color="#64A3DD"/>
+    </linearGradient>
+    <linearGradient id="gradTT" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#2A5285"/><stop offset="100%" stop-color="#4C7FBE"/>
+    </linearGradient>
+    <linearGradient id="gradBasket" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#B57A55"/><stop offset="100%" stop-color="#CFA273"/>
+    </linearGradient>
+    <linearGradient id="gradRoom" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#6870AE"/><stop offset="100%" stop-color="#8B91C8"/>
+    </linearGradient>
+    <linearGradient id="gradPhotoMask" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#0A1E3C" stop-opacity="0"/>
+      <stop offset="45%" stop-color="#0A1E3C" stop-opacity="0.15"/>
+      <stop offset="100%" stop-color="#0A1E3C" stop-opacity="0.72"/>
+    </linearGradient>
+    <radialGradient id="boardGlowBlue" cx="24%" cy="18%" r="48%">
+      <stop offset="0%" stop-color="#2894FF" stop-opacity="0.13"/>
+      <stop offset="100%" stop-color="#2894FF" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="boardGlowSpark" cx="84%" cy="82%" r="42%">
+      <stop offset="0%" stop-color="#FF8A3D" stop-opacity="0.11"/>
+      <stop offset="100%" stop-color="#FF8A3D" stop-opacity="0"/>
+    </radialGradient>
+    <pattern id="patternClosed" width="12" height="12" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+      <rect width="6" height="12" fill="#E1E5EC"/>
+      <rect x="6" width="6" height="12" fill="#D3D9E2"/>
+    </pattern>
+    
+    <marker id="arrowBlue" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#0A6FD6"/>
+    </marker>
+    <marker id="arrowOrange" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#E67324"/>
+    </marker>
+    <marker id="arrowDark" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#4F5D70"/>
+    </marker>
+  
+  </defs>
+  <!-- 畫布底色 -->
+  <rect width="1800" height="1340" fill="#EEF3F9"/>
+  <rect width="1800" height="1340" fill="url(#boardGlowBlue)"/>
+  <rect width="1800" height="1340" fill="url(#boardGlowSpark)"/>
+  <g>
+    <rect x="0" y="0" width="1800" height="112" fill="#FFFFFF"/>
+    <rect x="0" y="0" width="1800" height="5" fill="url(#gradBrandSpark)"/>
+    <line x1="0" y1="112" x2="1800" y2="112" stroke="#D8E1EC" stroke-width="1.5"/>
+    <g transform="translate(48,32) scale(1.3125)">
+    <rect x="2" y="6" width="28" height="20" rx="4" fill="#2894FF"/>
+    <path d="M16 6v20M2 16h6M24 16h6M8 10v12M24 10v12" stroke="#FFFFFF" stroke-width="1.8" fill="none"/>
+  </g>
+    <rect x="104" y="34" width="54" height="24" rx="6" fill="#E8F1FC"/>
+    <text x="131" y="51" text-anchor="middle" class="f-mono" font-size="13" font-weight="700" fill="#0A5EB8">00 / 05</text>
+    <text x="168" y="55" class="f-sans" font-size="24" font-weight="900" fill="#12253F">全站畫面設計總覽與導覽動線（共 22 頁）</text>
+    <text x="104" y="84" class="f-sans" font-size="14" fill="#4F5D70">以「晨跑橘」視覺系統呈現全站所有頁面之層級、實作進度與跳轉關係｜細部大圖請對照 01～04 號設計圖</text>
+    
+      <rect x="1568" y="44" width="184" height="32" rx="16" fill="#FFFFFF" stroke="#D8E1EC" stroke-width="1.2"/>
+      <text x="1660" y="65" text-anchor="middle" class="f-sans" font-size="13" font-weight="700" fill="#12253F">2026-12-06 現況</text>
+      <rect x="1422" y="44" width="136" height="32" rx="16" fill="#1C2B40" stroke="#1C2B40" stroke-width="1.2"/>
+      <text x="1490" y="65" text-anchor="middle" class="f-sans" font-size="13" font-weight="700" fill="#FFFFFF">管理者後台 8 頁</text>
+      <rect x="1288" y="44" width="124" height="32" rx="16" fill="#E8F1FC" stroke="#9CC7F5" stroke-width="1.2"/>
+      <text x="1350" y="65" text-anchor="middle" class="f-sans" font-size="13" font-weight="700" fill="#0A5EB8">顧客端 14 頁</text>
+  </g>
+    <rect x="48" y="136" width="1704" height="294" rx="18" fill="#FFFFFF" stroke="#B8D4F4" stroke-width="1.4" stroke-dasharray="6 4"/>
+    <rect x="64" y="150" width="8" height="20" rx="4" fill="#0A6FD6"/>
+    <text x="80" y="166" class="f-sans" font-size="16" font-weight="900" fill="#12253F">顧客端・公開瀏覽與預約付款主線</text>
+    <text x="334" y="165" class="f-sans" font-size="12" fill="#4F5D70">免登入看空場 → 詳情換日期 → 選 1–3hr 連段（需 LINE 登入／首次註冊）→ 綠界線上付款 → 付款結果（詳見 02 號圖）</text>
+  <g filter="url(#softShadow)">
+      <rect x="72" y="186" width="240" height="224" rx="12" fill="#FFFFFF" stroke="#D8E1EC" stroke-width="1.2"/>
+      <!-- 頂條 -->
+      <path d="M72 198 Q72 186 84 186 H300 Q312 186 312 198 V214 H72 Z" fill="#F1F5FA"/>
+      <rect x="80" y="192" width="30" height="16" rx="4" fill="#0A6FD6"/>
+      <text x="95" y="203.5" text-anchor="middle" class="f-mono" font-size="9.5" font-weight="700" fill="#FFFFFF">P1</text>
+      <text x="116" y="204" class="f-sans" font-size="11.5" font-weight="900" fill="#12253F">首頁</text>
+      <rect x="258" y="192" width="46" height="16" rx="8" fill="#E6F5EC"/>
+      <text x="281" y="203" text-anchor="middle" class="f-sans" font-size="8.5" font-weight="700" fill="#0B4F33">已上線</text>
+      <!-- 微縮視覺預覽區 -->
+      <rect x="80" y="220" width="224" height="166" rx="6" fill="#D9E4F1"/>
+      
+      <rect x="80" y="220" width="224" height="12" fill="#1C2B40"/>
+      <rect x="80" y="232" width="224" height="44" fill="url(#gradHero)"/>
+      <text x="90" y="250" class="f-sans" font-size="10" font-weight="900" fill="#FFFFFF">找個空場，今天就上場</text>
+      <rect x="88" y="258" width="208" height="14" rx="4" fill="#FFFFFF"/>
+      <g>
+    <clipPath id="va_1"><rect x="86" y="282" width="66" height="36" rx="4"/></clipPath>
+    <g clip-path="url(#va_1)">
+      <rect x="86" y="282" width="66" height="36" fill="url(#gradBadminton)"/>
+      <g transform="translate(86,282) scale(0.165,0.18)" fill="none" stroke="#FFFFFF" stroke-opacity="0.82" stroke-width="2.2">
+        <rect x="40" y="30" width="320" height="140"/>
+      <path d="M40 42H360M40 158H360M200 30V170M152 30V170M248 30V170M56 30V170M344 30V170M56 100H152M248 100H344"/>
+      </g>
+      
+      
+    </g>
+  </g>
+      <g>
+    <clipPath id="va_2"><rect x="159" y="282" width="66" height="36" rx="4"/></clipPath>
+    <g clip-path="url(#va_2)">
+      <rect x="159" y="282" width="66" height="36" fill="url(#gradTT)"/>
+      <g transform="translate(159,282) scale(0.165,0.18)" fill="none" stroke="#FFFFFF" stroke-opacity="0.82" stroke-width="2.2">
+        <rect x="80" y="45" width="240" height="110" rx="3"/>
+      <line x1="200" y1="38" x2="200" y2="162" stroke-width="4"/>
+      <line x1="80" y1="100" x2="320" y2="100" stroke-dasharray="6 6"/>
+      </g>
+      
+      
+    </g>
+  </g>
+      <g>
+    <clipPath id="va_3"><rect x="232" y="282" width="66" height="36" rx="4"/></clipPath>
+    <g clip-path="url(#va_3)">
+      <rect x="232" y="282" width="66" height="36" fill="url(#gradBasket)"/>
+      <g transform="translate(232,282) scale(0.165,0.18)" fill="none" stroke="#FFFFFF" stroke-opacity="0.82" stroke-width="2.2">
+        <rect x="30" y="20" width="340" height="160"/>
+      <rect x="30" y="68" width="80" height="64"/>
+      <circle cx="110" cy="100" r="32"/>
+      <line x1="200" y1="20" x2="200" y2="180"/>
+      <circle cx="200" cy="100" r="30"/>
+      </g>
+      <rect x="232" y="282" width="66" height="36" fill="#8A96A8" opacity="0.52"/>
+      
+    </g>
+  </g>
+      <rect x="86" y="320" width="66" height="44" rx="4" fill="#FFFFFF"/>
+      <rect x="159" y="320" width="66" height="44" rx="4" fill="#FFFFFF"/>
+      <rect x="232" y="320" width="66" height="44" rx="4" fill="#FFFFFF"/>
+      <rect x="120" y="346" width="28" height="12" rx="3" fill="#C8473F"/>
+      <rect x="193" y="346" width="28" height="12" rx="3" fill="#0A6FD6"/>
+    
+      <!-- 底部路由 -->
+      <text x="82" y="401" class="f-mono" font-size="9.5" fill="#4F5D70">/</text>
+    </g><g filter="url(#softShadow)">
+      <rect x="356" y="186" width="240" height="224" rx="12" fill="#FFFFFF" stroke="#D8E1EC" stroke-width="1.2"/>
+      <!-- 頂條 -->
+      <path d="M356 198 Q356 186 368 186 H584 Q596 186 596 198 V214 H356 Z" fill="#F1F5FA"/>
+      <rect x="364" y="192" width="30" height="16" rx="4" fill="#0A6FD6"/>
+      <text x="379" y="203.5" text-anchor="middle" class="f-mono" font-size="9.5" font-weight="700" fill="#FFFFFF">P2</text>
+      <text x="400" y="204" class="f-sans" font-size="11.5" font-weight="900" fill="#12253F">場地詳細頁</text>
+      <rect x="542" y="192" width="46" height="16" rx="8" fill="#E6F5EC"/>
+      <text x="565" y="203" text-anchor="middle" class="f-sans" font-size="8.5" font-weight="700" fill="#0B4F33">已上線</text>
+      <!-- 微縮視覺預覽區 -->
+      <rect x="364" y="220" width="224" height="166" rx="6" fill="#D9E4F1"/>
+      
+      <g>
+    <clipPath id="va_4"><rect x="364" y="220" width="224" height="58" rx="4"/></clipPath>
+    <g clip-path="url(#va_4)">
+      <rect x="364" y="220" width="224" height="58" fill="url(#gradBadminton)"/>
+      <g transform="translate(364,220) scale(0.56,0.29)" fill="none" stroke="#FFFFFF" stroke-opacity="0.82" stroke-width="2.2">
+        <rect x="40" y="30" width="320" height="140"/>
+      <path d="M40 42H360M40 158H360M200 30V170M152 30V170M248 30V170M56 30V170M344 30V170M56 100H152M248 100H344"/>
+      </g>
+      
+      
+    </g>
+  </g>
+      <text x="372" y="270" class="f-sans" font-size="11" font-weight="900" fill="#FFFFFF">羽球 A 場</text>
+      <rect x="370" y="284" width="126" height="24" rx="5" fill="#FFFFFF"/>
+      <rect x="370" y="314" width="126" height="58" rx="5" fill="#FFFFFF"/>
+      <rect x="502" y="284" width="80" height="88" rx="5" fill="#FFFFFF"/>
+      <rect x="508" y="294" width="68" height="12" rx="3" fill="#EEF5FF"/>
+      <rect x="508" y="312" width="30" height="16" rx="3" fill="#BDD8FF"/>
+      <rect x="542" y="312" width="30" height="16" rx="3" fill="#F7F9FC" stroke="#D8E1EC"/>
+      <rect x="508" y="352" width="68" height="14" rx="4" fill="#C8473F"/>
+    
+      <!-- 底部路由 -->
+      <text x="366" y="401" class="f-mono" font-size="9.5" fill="#4F5D70">/venues/[id]</text>
+    </g><g filter="url(#softShadow)">
+      <rect x="640" y="186" width="240" height="224" rx="12" fill="#FFFFFF" stroke="#D8E1EC" stroke-width="1.2"/>
+      <!-- 頂條 -->
+      <path d="M640 198 Q640 186 652 186 H868 Q880 186 880 198 V214 H640 Z" fill="#F1F5FA"/>
+      <rect x="648" y="192" width="30" height="16" rx="4" fill="#0A6FD6"/>
+      <text x="663" y="203.5" text-anchor="middle" class="f-mono" font-size="9.5" font-weight="700" fill="#FFFFFF">P3</text>
+      <text x="684" y="204" class="f-sans" font-size="11.5" font-weight="900" fill="#12253F">選時段與確認預約</text>
+      <rect x="826" y="192" width="46" height="16" rx="8" fill="#E6F5EC"/>
+      <text x="849" y="203" text-anchor="middle" class="f-sans" font-size="8.5" font-weight="700" fill="#0B4F33">已上線</text>
+      <!-- 微縮視覺預覽區 -->
+      <rect x="648" y="220" width="224" height="166" rx="6" fill="#D9E4F1"/>
+      
+      <rect x="654" y="228" width="128" height="32" rx="5" fill="#FFFFFF"/>
+      <rect x="660" y="234" width="22" height="20" rx="4" fill="#0A6FD6"/>
+      <rect x="686" y="234" width="22" height="20" rx="4" fill="#F7F9FC" stroke="#D8E1EC"/>
+      <rect x="712" y="234" width="22" height="20" rx="4" fill="#F7F9FC" stroke="#D8E1EC"/>
+      <rect x="654" y="266" width="128" height="106" rx="5" fill="#FFFFFF"/>
+      <rect x="662" y="278" width="34" height="22" rx="4" fill="#E1E5EC"/>
+      <rect x="701" y="278" width="34" height="22" rx="4" fill="#BDD8FF" stroke="#4F9DFF"/>
+      <rect x="740" y="278" width="34" height="22" rx="4" fill="#BDD8FF" stroke="#4F9DFF"/>
+      <rect x="662" y="308" width="34" height="22" rx="4" fill="#FFF3D6"/>
+      <rect x="701" y="308" width="34" height="22" rx="4" fill="#FFFFFF" stroke="#D8E1EC"/>
+      <rect x="788" y="228" width="78" height="144" rx="5" fill="#FFFFFF"/>
+      <text x="827" y="316" text-anchor="middle" class="f-num" font-size="18" fill="#12253F">$600</text>
+      <rect x="794" y="346" width="66" height="18" rx="4" fill="#C8473F"/>
+    
+      <!-- 底部路由 -->
+      <text x="650" y="401" class="f-mono" font-size="9.5" fill="#4F5D70">/venues/[id]/book</text>
+    </g><g filter="url(#softShadow)">
+      <rect x="924" y="186" width="224" height="224" rx="12" fill="#FFFFFF" stroke="#D8E1EC" stroke-width="1.2"/>
+      <!-- 頂條 -->
+      <path d="M924 198 Q924 186 936 186 H1136 Q1148 186 1148 198 V214 H924 Z" fill="#F1F5FA"/>
+      <rect x="932" y="192" width="30" height="16" rx="4" fill="#6D28D9"/>
+      <text x="947" y="203.5" text-anchor="middle" class="f-mono" font-size="9.5" font-weight="700" fill="#FFFFFF">P5</text>
+      <text x="968" y="204" class="f-sans" font-size="11.5" font-weight="900" fill="#12253F">第一次登入</text>
+      <rect x="1094" y="192" width="46" height="16" rx="8" fill="#E6F5EC"/>
+      <text x="1117" y="203" text-anchor="middle" class="f-sans" font-size="8.5" font-weight="700" fill="#0B4F33">已上線</text>
+      <!-- 微縮視覺預覽區 -->
+      <rect x="932" y="220" width="208" height="166" rx="6" fill="#D9E4F1"/>
+      
+      <rect x="940" y="232" width="192" height="140" rx="6" fill="#FFFFFF"/>
+      <rect x="952" y="244" width="80" height="4" rx="2" fill="#0A6FD6"/>
+      <rect x="1038" y="244" width="80" height="4" rx="2" fill="#E1E5EC"/>
+      <text x="952" y="262" class="f-sans" font-size="9" font-weight="800" fill="#12253F">1. 隱私權同意 → 2. 基本資料</text>
+      <rect x="952" y="272" width="168" height="54" rx="4" fill="#F7F9FC" stroke="#D8E1EC"/>
+      <text x="960" y="294" class="f-sans" font-size="8.5" fill="#4F5D70">LINE 登入後僅首次填寫</text>
+      <text x="960" y="310" class="f-sans" font-size="8.5" fill="#4F5D70">姓名＋10 碼手機（不留多餘資料）</text>
+      <rect x="1064" y="340" width="56" height="20" rx="5" fill="#0A6FD6"/>
+    
+      <!-- 底部路由 -->
+      <text x="934" y="401" class="f-mono" font-size="9.5" fill="#4F5D70">/welcome</text>
+    </g><g filter="url(#softShadow)">
+      <rect x="1192" y="186" width="240" height="224" rx="12" fill="#FFFFFF" stroke="#D8E1EC" stroke-width="1.2"/>
+      <!-- 頂條 -->
+      <path d="M1192 198 Q1192 186 1204 186 H1420 Q1432 186 1432 198 V214 H1192 Z" fill="#F1F5FA"/>
+      <rect x="1200" y="192" width="30" height="16" rx="4" fill="#0A6FD6"/>
+      <text x="1215" y="203.5" text-anchor="middle" class="f-mono" font-size="9.5" font-weight="700" fill="#FFFFFF">P4</text>
+      <text x="1236" y="204" class="f-sans" font-size="11.5" font-weight="900" fill="#12253F">付款結果</text>
+      <rect x="1378" y="192" width="46" height="16" rx="8" fill="#E6F5EC"/>
+      <text x="1401" y="203" text-anchor="middle" class="f-sans" font-size="8.5" font-weight="700" fill="#0B4F33">已上線</text>
+      <!-- 微縮視覺預覽區 -->
+      <rect x="1200" y="220" width="224" height="166" rx="6" fill="#D9E4F1"/>
+      
+      <rect x="1216" y="232" width="192" height="140" rx="6" fill="#FFFFFF"/>
+      <text x="1312" y="258" text-anchor="middle" class="f-sans" font-size="12" font-weight="900" fill="#12253F">預約完成 / 付款確認中</text>
+      <rect x="1264" y="266" width="96" height="4" rx="2" fill="#E1E5EC"/>
+      <rect x="1286" y="266" width="38" height="4" rx="2" fill="#0A6FD6"/>
+      <rect x="1232" y="280" width="160" height="50" rx="4" fill="#F7F9FC" stroke="#D8E1EC"/>
+      <text x="1312" y="302" text-anchor="middle" class="f-sans" font-size="8.5" fill="#4F5D70">綠界導回每 2 秒輪詢</text>
+      <text x="1312" y="318" text-anchor="middle" class="f-sans" font-size="8.5" fill="#4F5D70">含晚到付款自動處理</text>
+      <rect x="1244" y="342" width="64" height="18" rx="4" fill="#0A6FD6"/>
+      <rect x="1316" y="342" width="64" height="18" rx="4" fill="#FFFFFF" stroke="#D8E1EC"/>
+    
+      <!-- 底部路由 -->
+      <text x="1202" y="401" class="f-mono" font-size="9.5" fill="#4F5D70">/my/bookings/[id]/result</text>
+    </g><g filter="url(#softShadow)">
+      <rect x="1476" y="186" width="252" height="104" rx="12" fill="#FFFFFF" stroke="#D8E1EC" stroke-width="1.2"/>
+      <!-- 頂條 -->
+      <path d="M1476 198 Q1476 186 1488 186 H1716 Q1728 186 1728 198 V214 H1476 Z" fill="#F1F5FA"/>
+      <rect x="1484" y="192" width="33" height="16" rx="4" fill="#4F5D70"/>
+      <text x="1500.5" y="203.5" text-anchor="middle" class="f-mono" font-size="9.5" font-weight="700" fill="#FFFFFF">P13</text>
+      <text x="1523" y="204" class="f-sans" font-size="11.5" font-weight="900" fill="#12253F">使用規則與取消退款</text>
+      <rect x="1674" y="192" width="46" height="16" rx="8" fill="#E6F5EC"/>
+      <text x="1697" y="203" text-anchor="middle" class="f-sans" font-size="8.5" font-weight="700" fill="#0B4F33">已上線</text>
+      <!-- 微縮視覺預覽區 -->
+      <rect x="1484" y="220" width="236" height="46" rx="6" fill="#D9E4F1"/>
+      <text x="1494" y="252" class="f-sans" font-size="9" fill="#12253F">5 張規則卡・直接連動程式常數</text>
+      <!-- 底部路由 -->
+      <text x="1486" y="281" class="f-mono" font-size="9.5" fill="#4F5D70">/rules</text>
+    </g><g filter="url(#softShadow)">
+      <rect x="1476" y="306" width="252" height="104" rx="12" fill="#FFFFFF" stroke="#D8E1EC" stroke-width="1.2"/>
+      <!-- 頂條 -->
+      <path d="M1476 318 Q1476 306 1488 306 H1716 Q1728 306 1728 318 V334 H1476 Z" fill="#F1F5FA"/>
+      <rect x="1484" y="312" width="33" height="16" rx="4" fill="#4F5D70"/>
+      <text x="1500.5" y="323.5" text-anchor="middle" class="f-mono" font-size="9.5" font-weight="700" fill="#FFFFFF">P14</text>
+      <text x="1523" y="324" class="f-sans" font-size="11.5" font-weight="900" fill="#12253F">隱私權說明</text>
+      <rect x="1674" y="312" width="46" height="16" rx="8" fill="#E6F5EC"/>
+      <text x="1697" y="323" text-anchor="middle" class="f-sans" font-size="8.5" font-weight="700" fill="#0B4F33">已上線</text>
+      <!-- 微縮視覺預覽區 -->
+      <rect x="1484" y="340" width="236" height="46" rx="6" fill="#D9E4F1"/>
+      <text x="1494" y="372" class="f-sans" font-size="9" fill="#12253F">與 P5 共用 PrivacyContent 元件</text>
+      <!-- 底部路由 -->
+      <text x="1486" y="401" class="f-mono" font-size="9.5" fill="#4F5D70">/privacy</text>
+    </g><path d="M312 298 H350" stroke="#0A6FD6" stroke-width="2.2" marker-end="url(#arrowBlue)"/>
+    <path d="M596 298 H634" stroke="#0A6FD6" stroke-width="2.2" marker-end="url(#arrowBlue)"/>
+    <path d="M880 298 H918" stroke="#0A6FD6" stroke-width="2.2" stroke-dasharray="4 3" marker-end="url(#arrowBlue)"/>
+    <path d="M1148 298 H1186" stroke="#0A6FD6" stroke-width="2.2" marker-end="url(#arrowBlue)"/>
+    <text x="1168" y="286" text-anchor="middle" class="f-sans" font-size="9" font-weight="700" fill="#0A5EB8">綠界</text>
+    <rect x="48" y="458" width="1704" height="286" rx="18" fill="#FFFFFF" stroke="#F0B68A" stroke-width="1.4" stroke-dasharray="6 4"/>
+    <rect x="64" y="472" width="8" height="20" rx="4" fill="#FF8A3D"/>
+    <text x="80" y="488" class="f-sans" font-size="16" font-weight="900" fill="#12253F">顧客端・預約管理、取消退款、列印收據與個人資料</text>
+    <text x="462" y="487" class="f-sans" font-size="12" fill="#4F5D70">登入後由頁首進入「我的預約」與「個人資料」；所有狀態、收據、退款重試皆於網站內閉環完成（詳見 03 號圖）</text>
+  <g filter="url(#softShadow)">
+      <rect x="72" y="506" width="232" height="214" rx="12" fill="#FFFFFF" stroke="#D8E1EC" stroke-width="1.2"/>
+      <!-- 頂條 -->
+      <path d="M72 518 Q72 506 84 506 H292 Q304 506 304 518 V534 H72 Z" fill="#F1F5FA"/>
+      <rect x="80" y="512" width="30" height="16" rx="4" fill="#E67324"/>
+      <text x="95" y="523.5" text-anchor="middle" class="f-mono" font-size="9.5" font-weight="700" fill="#FFFFFF">P6</text>
+      <text x="116" y="524" class="f-sans" font-size="11.5" font-weight="900" fill="#12253F">我的預約</text>
+      <rect x="250" y="512" width="46" height="16" rx="8" fill="#E6F5EC"/>
+      <text x="273" y="523" text-anchor="middle" class="f-sans" font-size="8.5" font-weight="700" fill="#0B4F33">已上線</text>
+      <!-- 微縮視覺預覽區 -->
+      <rect x="80" y="540" width="216" height="156" rx="6" fill="#D9E4F1"/>
+      <rect x="86" y="548" width="100" height="16" rx="4" fill="#E3ECF7"/>
+        <rect x="86" y="570" width="204" height="32" rx="6" fill="#FFFFFF"/>
+        <rect x="86" y="608" width="204" height="32" rx="6" fill="#FFFFFF"/>
+        <rect x="86" y="646" width="204" height="28" rx="6" fill="#FFFFFF"/>
+        <text x="94" y="590" class="f-sans" font-size="9" font-weight="700" fill="#12253F">羽球 A 場・待付款</text>
+        <text x="94" y="628" class="f-sans" font-size="9" font-weight="700" fill="#12253F">桌球 1 號桌・已付款</text>
+      <!-- 底部路由 -->
+      <text x="82" y="711" class="f-mono" font-size="9.5" fill="#4F5D70">/my/bookings</text>
+    </g><g filter="url(#softShadow)">
+      <rect x="344" y="506" width="232" height="214" rx="12" fill="#FFFFFF" stroke="#D8E1EC" stroke-width="1.2"/>
+      <!-- 頂條 -->
+      <path d="M344 518 Q344 506 356 506 H564 Q576 506 576 518 V534 H344 Z" fill="#F1F5FA"/>
+      <rect x="352" y="512" width="30" height="16" rx="4" fill="#E67324"/>
+      <text x="367" y="523.5" text-anchor="middle" class="f-mono" font-size="9.5" font-weight="700" fill="#FFFFFF">P7</text>
+      <text x="388" y="524" class="f-sans" font-size="11.5" font-weight="900" fill="#12253F">預約明細</text>
+      <rect x="522" y="512" width="46" height="16" rx="8" fill="#E6F5EC"/>
+      <text x="545" y="523" text-anchor="middle" class="f-sans" font-size="8.5" font-weight="700" fill="#0B4F33">已上線</text>
+      <!-- 微縮視覺預覽區 -->
+      <rect x="352" y="540" width="216" height="156" rx="6" fill="#D9E4F1"/>
+      <rect x="358" y="548" width="204" height="74" rx="6" fill="#FFFFFF"/>
+        <text x="366" y="570" class="f-sans" font-size="9.5" font-weight="800" fill="#12253F">場地・時段・金額・倒數</text>
+        <rect x="366" y="594" width="188" height="18" rx="4" fill="#C8473F"/>
+        <rect x="358" y="628" width="204" height="46" rx="6" fill="#FFFFFF"/>
+        <text x="366" y="654" class="f-sans" font-size="9" fill="#0A5EB8">查看收據 ・ 退款進度 ・ 取消</text>
+      <!-- 底部路由 -->
+      <text x="354" y="711" class="f-mono" font-size="9.5" fill="#4F5D70">/my/bookings/[id]</text>
+    </g><g filter="url(#softShadow)">
+      <rect x="616" y="506" width="232" height="214" rx="12" fill="#FFFFFF" stroke="#D8E1EC" stroke-width="1.2"/>
+      <!-- 頂條 -->
+      <path d="M616 518 Q616 506 628 506 H836 Q848 506 848 518 V534 H616 Z" fill="#F1F5FA"/>
+      <rect x="624" y="512" width="30" height="16" rx="4" fill="#E67324"/>
+      <text x="639" y="523.5" text-anchor="middle" class="f-mono" font-size="9.5" font-weight="700" fill="#FFFFFF">P8</text>
+      <text x="660" y="524" class="f-sans" font-size="11.5" font-weight="900" fill="#12253F">取消與退款帳戶</text>
+      <rect x="794" y="512" width="46" height="16" rx="8" fill="#E6F5EC"/>
+      <text x="817" y="523" text-anchor="middle" class="f-sans" font-size="8.5" font-weight="700" fill="#0B4F33">已上線</text>
+      <!-- 微縮視覺預覽區 -->
+      <rect x="624" y="540" width="216" height="156" rx="6" fill="#D9E4F1"/>
+      <rect x="630" y="548" width="204" height="36" rx="6" fill="#B7E6CC" fill-opacity="0.35" stroke="#3FAE79"/>
+        <text x="640" y="570" class="f-sans" font-size="9.5" font-weight="800" fill="#1B7A4F">可退金額 $600</text>
+        <rect x="630" y="592" width="204" height="52" rx="6" fill="#FFFFFF"/>
+        <text x="640" y="614" class="f-sans" font-size="8.5" fill="#4F5D70">銀行代號＋帳號即時檢核</text>
+        <rect x="740" y="652" width="90" height="20" rx="5" fill="#C8473F"/>
+      <!-- 底部路由 -->
+      <text x="626" y="711" class="f-mono" font-size="9.5" fill="#4F5D70">.../[id]/cancel</text>
+    </g><g filter="url(#softShadow)">
+      <rect x="888" y="506" width="232" height="214" rx="12" fill="#FFFFFF" stroke="#D8E1EC" stroke-width="1.2"/>
+      <!-- 頂條 -->
+      <path d="M888 518 Q888 506 900 506 H1108 Q1120 506 1120 518 V534 H888 Z" fill="#F1F5FA"/>
+      <rect x="896" y="512" width="30" height="16" rx="4" fill="#E67324"/>
+      <text x="911" y="523.5" text-anchor="middle" class="f-mono" font-size="9.5" font-weight="700" fill="#FFFFFF">P9</text>
+      <text x="932" y="524" class="f-sans" font-size="11.5" font-weight="900" fill="#12253F">退款結果</text>
+      <rect x="1066" y="512" width="46" height="16" rx="8" fill="#E6F5EC"/>
+      <text x="1089" y="523" text-anchor="middle" class="f-sans" font-size="8.5" font-weight="700" fill="#0B4F33">已上線</text>
+      <!-- 微縮視覺預覽區 -->
+      <rect x="896" y="540" width="216" height="156" rx="6" fill="#D9E4F1"/>
+      <circle cx="944" cy="594" r="18" fill="#B7E6CC"/><text x="944" y="600" text-anchor="middle" class="f-sans" font-size="16" font-weight="900" fill="#0B4F33">✓</text>
+        <circle cx="1004" cy="594" r="18" fill="none" stroke="#EDB13A" stroke-width="3.5"/>
+        <circle cx="1064" cy="594" r="18" fill="#F8C9C5"/><text x="1064" y="600" text-anchor="middle" class="f-sans" font-size="16" font-weight="900" fill="#7E1F1A">!</text>
+        <text x="1004" y="638" text-anchor="middle" class="f-sans" font-size="9.5" font-weight="700" fill="#12253F">成功 ／ 確認中 ／ 失敗</text>
+        <text x="1004" y="658" text-anchor="middle" class="f-sans" font-size="8.5" fill="#4F5D70">失敗可回 P8 修改帳戶重試</text>
+      <!-- 底部路由 -->
+      <text x="898" y="711" class="f-mono" font-size="9.5" fill="#4F5D70">.../[id]/refund</text>
+    </g><g filter="url(#softShadow)">
+      <rect x="1160" y="506" width="276" height="214" rx="12" fill="#FFFFFF" stroke="#D8E1EC" stroke-width="1.2"/>
+      <!-- 頂條 -->
+      <path d="M1160 518 Q1160 506 1172 506 H1424 Q1436 506 1436 518 V534 H1160 Z" fill="#F1F5FA"/>
+      <rect x="1168" y="512" width="54" height="16" rx="4" fill="#E67324"/>
+      <text x="1195" y="523.5" text-anchor="middle" class="f-mono" font-size="9.5" font-weight="700" fill="#FFFFFF">P10/11</text>
+      <text x="1228" y="524" class="f-sans" font-size="11.5" font-weight="900" fill="#12253F">付款與退款收據</text>
+      <rect x="1382" y="512" width="46" height="16" rx="8" fill="#E6F5EC"/>
+      <text x="1405" y="523" text-anchor="middle" class="f-sans" font-size="8.5" font-weight="700" fill="#0B4F33">已上線</text>
+      <!-- 微縮視覺預覽區 -->
+      <rect x="1168" y="540" width="260" height="156" rx="6" fill="#D9E4F1"/>
+      <rect x="1176" y="548" width="114" height="126" rx="4" fill="#FFFFFF"/>
+        <rect x="1176" y="548" width="114" height="4" fill="url(#gradBrandSpark)"/>
+        <text x="1184" y="570" class="f-sans" font-size="10" font-weight="900" fill="#12253F">付款收據</text>
+        <circle cx="1260" cy="642" r="16" fill="none" stroke="#C8473F" stroke-width="1.5"/>
+        <text x="1260" y="645" text-anchor="middle" class="f-sans" font-size="7.5" font-weight="800" fill="#C8473F">已付款</text>
+        <rect x="1304" y="548" width="114" height="126" rx="4" fill="#FFFFFF"/>
+        <rect x="1304" y="548" width="114" height="4" fill="url(#gradBrandSpark)"/>
+        <text x="1312" y="570" class="f-sans" font-size="10" font-weight="900" fill="#12253F">退款收據</text>
+        <circle cx="1388" cy="642" r="16" fill="none" stroke="#C8473F" stroke-width="1.5"/>
+        <text x="1388" y="645" text-anchor="middle" class="f-sans" font-size="7.5" font-weight="800" fill="#C8473F">已退款</text>
+      <!-- 底部路由 -->
+      <text x="1170" y="711" class="f-mono" font-size="9.5" fill="#4F5D70">.../receipt · refund-receipt</text>
+    </g><g filter="url(#softShadow)">
+      <rect x="1476" y="506" width="252" height="214" rx="12" fill="#FFFFFF" stroke="#D8E1EC" stroke-width="1.2"/>
+      <!-- 頂條 -->
+      <path d="M1476 518 Q1476 506 1488 506 H1716 Q1728 506 1728 518 V534 H1476 Z" fill="#F1F5FA"/>
+      <rect x="1484" y="512" width="33" height="16" rx="4" fill="#E67324"/>
+      <text x="1500.5" y="523.5" text-anchor="middle" class="f-mono" font-size="9.5" font-weight="700" fill="#FFFFFF">P12</text>
+      <text x="1523" y="524" class="f-sans" font-size="11.5" font-weight="900" fill="#12253F">個人資料</text>
+      <rect x="1674" y="512" width="46" height="16" rx="8" fill="#E6F5EC"/>
+      <text x="1697" y="523" text-anchor="middle" class="f-sans" font-size="8.5" font-weight="700" fill="#0B4F33">已上線</text>
+      <!-- 微縮視覺預覽區 -->
+      <rect x="1484" y="540" width="236" height="156" rx="6" fill="#D9E4F1"/>
+      <rect x="1490" y="548" width="224" height="38" rx="6" fill="#FFFFFF"/>
+        <circle cx="1510" cy="567" r="11" fill="url(#gradAvatar)"/>
+        <text x="1528" y="571" class="f-sans" font-size="10" font-weight="800" fill="#12253F">陳小明・LINE 登入</text>
+        <rect x="1490" y="594" width="224" height="34" rx="6" fill="#FFFFFF"/>
+        <text x="1500" y="615" class="f-sans" font-size="9" fill="#12253F">姓名・手機就地編輯</text>
+        <rect x="1490" y="636" width="224" height="34" rx="6" fill="#FFFFFF" stroke="#E9B3AE"/>
+        <text x="1500" y="657" class="f-sans" font-size="9" fill="#4F5D70">LINE 提醒・刪除帳號（待開放）</text>
+      <!-- 底部路由 -->
+      <text x="1486" y="711" class="f-mono" font-size="9.5" fill="#4F5D70">/my/profile</text>
+    </g><path d="M304 612 H338" stroke="#E67324" stroke-width="2.2" marker-end="url(#arrowOrange)"/>
+    <path d="M576 612 H610" stroke="#E67324" stroke-width="2.2" marker-end="url(#arrowOrange)"/>
+    <path d="M848 612 H882" stroke="#E67324" stroke-width="2.2" marker-end="url(#arrowOrange)"/>
+    <path d="M1120 612 H1154" stroke="#E67324" stroke-width="2.2" marker-end="url(#arrowOrange)"/>
+    <path d="M1312 410 V444 H1448 V492 H460 V500" fill="none" stroke="#0A6FD6" stroke-width="1.8" stroke-dasharray="5 3" marker-end="url(#arrowBlue)"/>
+    <rect x="48" y="772" width="1704" height="520" rx="18" fill="#F7FAFE" stroke="#93A5BE" stroke-width="1.4" stroke-dasharray="6 4"/>
+    <rect x="64" y="786" width="8" height="20" rx="4" fill="#1C2B40"/>
+    <text x="80" y="802" class="f-sans" font-size="16" font-weight="900" fill="#12253F">管理者後台（8 頁・共用 240px 深藍側欄・非管理者一律 404）</text>
+    <text x="654" y="801" class="f-sans" font-size="12" fill="#4F5D70">依日常管理動線分 4 群組（每天／設定／金流／管理）；✅ 場地設定、操作紀錄已完整上線，其餘 6 頁唯讀查詢（詳見 04 號圖）</text>
+  <g filter="url(#softShadow)">
+      <rect x="72" y="824" width="398" height="198" rx="12" fill="#FFFFFF" stroke="#D8E1EC" stroke-width="1.2"/>
+      <!-- 頂條 -->
+      <path d="M72 836 Q72 824 84 824 H458 Q470 824 470 836 V852 H72 Z" fill="#1C2B40"/>
+      <rect x="80" y="830" width="30" height="16" rx="4" fill="#1877E0"/>
+      <text x="95" y="841.5" text-anchor="middle" class="f-mono" font-size="9.5" font-weight="700" fill="#FFFFFF">A1</text>
+      <text x="116" y="842" class="f-sans" font-size="11.5" font-weight="900" fill="#FFFFFF">預約總覽</text>
+      <rect x="416" y="830" width="46" height="16" rx="8" fill="#FFF3D6"/>
+      <text x="439" y="841" text-anchor="middle" class="f-sans" font-size="8.5" font-weight="700" fill="#6B4100">唯讀查詢</text>
+      <!-- 微縮視覺預覽區 -->
+      <rect x="80" y="858" width="382" height="140" rx="6" fill="#D9E4F1"/>
+      
+      <rect x="80" y="858" width="62" height="140" rx="4" fill="#1C2B40"/>
+      <text x="111" y="876" text-anchor="middle" class="f-sans" font-size="8.5" font-weight="700" fill="#93A5BE">每天</text>
+      <rect x="86" y="886" width="50" height="14" rx="4" fill="#1877E0"/>
+      <rect x="150" y="866" width="302" height="32" rx="6" fill="#FFFFFF" stroke="#D8E1EC"/>
+      <text x="160" y="886" class="f-sans" font-size="10.5" font-weight="800" fill="#12253F">當日 KPI＋場地×小時時間軸</text>
+      <rect x="150" y="906" width="96" height="44" rx="6" fill="#FFFFFF" stroke="#D8E1EC"/>
+      <rect x="253" y="906" width="96" height="44" rx="6" fill="#FFFFFF" stroke="#D8E1EC"/>
+      <rect x="356" y="906" width="96" height="44" rx="6" fill="#FFFFFF" stroke="#D8E1EC"/>
+      <rect x="150" y="958" width="302" height="32" rx="6" fill="#FFFFFF" stroke="#D8E1EC"/>
+      
+      
+      <rect x="162" y="966" width="84" height="16" rx="4" fill="#B7E6CC"/><rect x="256" y="966" width="64" height="16" rx="4" fill="#FFE4A8"/>
+    
+      <!-- 底部路由 -->
+      <text x="82" y="1013" class="f-mono" font-size="9.5" fill="#4F5D70">/admin</text>
+    </g><g filter="url(#softShadow)">
+      <rect x="490" y="824" width="398" height="198" rx="12" fill="#FFFFFF" stroke="#D8E1EC" stroke-width="1.2"/>
+      <!-- 頂條 -->
+      <path d="M490 836 Q490 824 502 824 H876 Q888 824 888 836 V852 H490 Z" fill="#1C2B40"/>
+      <rect x="498" y="830" width="30" height="16" rx="4" fill="#16A34A"/>
+      <text x="513" y="841.5" text-anchor="middle" class="f-mono" font-size="9.5" font-weight="700" fill="#FFFFFF">A2</text>
+      <text x="534" y="842" class="f-sans" font-size="11.5" font-weight="900" fill="#FFFFFF">場地設定</text>
+      <rect x="834" y="830" width="46" height="16" rx="8" fill="#E6F5EC"/>
+      <text x="857" y="841" text-anchor="middle" class="f-sans" font-size="8.5" font-weight="700" fill="#0B4F33">已上線</text>
+      <!-- 微縮視覺預覽區 -->
+      <rect x="498" y="858" width="382" height="140" rx="6" fill="#D9E4F1"/>
+      
+      <rect x="498" y="858" width="62" height="140" rx="4" fill="#1C2B40"/>
+      <text x="529" y="876" text-anchor="middle" class="f-sans" font-size="8.5" font-weight="700" fill="#93A5BE">設定</text>
+      <rect x="504" y="886" width="50" height="14" rx="4" fill="#1877E0"/>
+      <rect x="568" y="866" width="302" height="32" rx="6" fill="#FFFFFF" stroke="#D8E1EC"/>
+      <text x="578" y="886" class="f-sans" font-size="10.5" font-weight="800" fill="#12253F">新增修改・照片排序・暫停開放</text>
+      <rect x="568" y="906" width="96" height="44" rx="6" fill="#FFFFFF" stroke="#D8E1EC"/>
+      <rect x="671" y="906" width="96" height="44" rx="6" fill="#FFFFFF" stroke="#D8E1EC"/>
+      <rect x="774" y="906" width="96" height="44" rx="6" fill="#FFFFFF" stroke="#D8E1EC"/>
+      <rect x="568" y="958" width="302" height="32" rx="6" fill="#FFFFFF" stroke="#D8E1EC"/>
+      
+      
+      
+    
+      <!-- 底部路由 -->
+      <text x="500" y="1013" class="f-mono" font-size="9.5" fill="#4F5D70">/admin/venues</text>
+    </g><g filter="url(#softShadow)">
+      <rect x="908" y="824" width="398" height="198" rx="12" fill="#FFFFFF" stroke="#D8E1EC" stroke-width="1.2"/>
+      <!-- 頂條 -->
+      <path d="M908 836 Q908 824 920 824 H1294 Q1306 824 1306 836 V852 H908 Z" fill="#1C2B40"/>
+      <rect x="916" y="830" width="30" height="16" rx="4" fill="#1877E0"/>
+      <text x="931" y="841.5" text-anchor="middle" class="f-mono" font-size="9.5" font-weight="700" fill="#FFFFFF">A6</text>
+      <text x="952" y="842" class="f-sans" font-size="11.5" font-weight="900" fill="#FFFFFF">公告</text>
+      <rect x="1252" y="830" width="46" height="16" rx="8" fill="#FFF3D6"/>
+      <text x="1275" y="841" text-anchor="middle" class="f-sans" font-size="8.5" font-weight="700" fill="#6B4100">唯讀查詢</text>
+      <!-- 微縮視覺預覽區 -->
+      <rect x="916" y="858" width="382" height="140" rx="6" fill="#D9E4F1"/>
+      
+      <rect x="916" y="858" width="62" height="140" rx="4" fill="#1C2B40"/>
+      <text x="947" y="876" text-anchor="middle" class="f-sans" font-size="8.5" font-weight="700" fill="#93A5BE">設定</text>
+      <rect x="922" y="886" width="50" height="14" rx="4" fill="#1877E0"/>
+      <rect x="986" y="866" width="302" height="32" rx="6" fill="#FFFFFF" stroke="#D8E1EC"/>
+      <text x="996" y="886" class="f-sans" font-size="10.5" font-weight="800" fill="#12253F">公告清單＋即時首頁跑馬燈預覽</text>
+      <rect x="986" y="906" width="96" height="44" rx="6" fill="#FFFFFF" stroke="#D8E1EC"/>
+      <rect x="1089" y="906" width="96" height="44" rx="6" fill="#FFFFFF" stroke="#D8E1EC"/>
+      <rect x="1192" y="906" width="96" height="44" rx="6" fill="#FFFFFF" stroke="#D8E1EC"/>
+      <rect x="986" y="958" width="302" height="32" rx="6" fill="#FFFFFF" stroke="#D8E1EC"/>
+      
+      
+      
+    
+      <!-- 底部路由 -->
+      <text x="918" y="1013" class="f-mono" font-size="9.5" fill="#4F5D70">/admin/announcements</text>
+    </g><g filter="url(#softShadow)">
+      <rect x="1326" y="824" width="398" height="198" rx="12" fill="#FFFFFF" stroke="#D8E1EC" stroke-width="1.2"/>
+      <!-- 頂條 -->
+      <path d="M1326 836 Q1326 824 1338 824 H1712 Q1724 824 1724 836 V852 H1326 Z" fill="#1C2B40"/>
+      <rect x="1334" y="830" width="30" height="16" rx="4" fill="#1877E0"/>
+      <text x="1349" y="841.5" text-anchor="middle" class="f-mono" font-size="9.5" font-weight="700" fill="#FFFFFF">A3</text>
+      <text x="1370" y="842" class="f-sans" font-size="11.5" font-weight="900" fill="#FFFFFF">付款記錄</text>
+      <rect x="1670" y="830" width="46" height="16" rx="8" fill="#FFF3D6"/>
+      <text x="1693" y="841" text-anchor="middle" class="f-sans" font-size="8.5" font-weight="700" fill="#6B4100">唯讀查詢</text>
+      <!-- 微縮視覺預覽區 -->
+      <rect x="1334" y="858" width="382" height="140" rx="6" fill="#D9E4F1"/>
+      
+      <rect x="1334" y="858" width="62" height="140" rx="4" fill="#1C2B40"/>
+      <text x="1365" y="876" text-anchor="middle" class="f-sans" font-size="8.5" font-weight="700" fill="#93A5BE">金流</text>
+      <rect x="1340" y="886" width="50" height="14" rx="4" fill="#1877E0"/>
+      <rect x="1404" y="866" width="302" height="32" rx="6" fill="#FFFFFF" stroke="#D8E1EC"/>
+      <text x="1414" y="886" class="f-sans" font-size="10.5" font-weight="800" fill="#12253F">月收款對帳・異常與逾時標紅列</text>
+      <rect x="1404" y="906" width="96" height="44" rx="6" fill="#FFFFFF" stroke="#D8E1EC"/>
+      <rect x="1507" y="906" width="96" height="44" rx="6" fill="#FFFFFF" stroke="#D8E1EC"/>
+      <rect x="1610" y="906" width="96" height="44" rx="6" fill="#FFFFFF" stroke="#D8E1EC"/>
+      <rect x="1404" y="958" width="302" height="32" rx="6" fill="#FFFFFF" stroke="#D8E1EC"/>
+      <rect x="1404" y="972" width="302" height="16" fill="#FDECEA"/><rect x="1404" y="972" width="4" height="16" fill="#D9645B"/>
+      
+      
+    
+      <!-- 底部路由 -->
+      <text x="1336" y="1013" class="f-mono" font-size="9.5" fill="#4F5D70">/admin/payments</text>
+    </g><g filter="url(#softShadow)">
+      <rect x="72" y="1044" width="398" height="198" rx="12" fill="#FFFFFF" stroke="#D8E1EC" stroke-width="1.2"/>
+      <!-- 頂條 -->
+      <path d="M72 1056 Q72 1044 84 1044 H458 Q470 1044 470 1056 V1072 H72 Z" fill="#1C2B40"/>
+      <rect x="80" y="1050" width="30" height="16" rx="4" fill="#1877E0"/>
+      <text x="95" y="1061.5" text-anchor="middle" class="f-mono" font-size="9.5" font-weight="700" fill="#FFFFFF">A4</text>
+      <text x="116" y="1062" class="f-sans" font-size="11.5" font-weight="900" fill="#FFFFFF">退款記錄</text>
+      <rect x="416" y="1050" width="46" height="16" rx="8" fill="#FFF3D6"/>
+      <text x="439" y="1061" text-anchor="middle" class="f-sans" font-size="8.5" font-weight="700" fill="#6B4100">唯讀查詢</text>
+      <!-- 微縮視覺預覽區 -->
+      <rect x="80" y="1078" width="382" height="140" rx="6" fill="#D9E4F1"/>
+      
+      <rect x="80" y="1078" width="62" height="140" rx="4" fill="#1C2B40"/>
+      <text x="111" y="1096" text-anchor="middle" class="f-sans" font-size="8.5" font-weight="700" fill="#93A5BE">金流</text>
+      <rect x="86" y="1106" width="50" height="14" rx="4" fill="#1877E0"/>
+      <rect x="150" y="1086" width="302" height="32" rx="6" fill="#FFFFFF" stroke="#D8E1EC"/>
+      <text x="160" y="1106" class="f-sans" font-size="10.5" font-weight="800" fill="#12253F">遮罩帳號・逾 30 分鐘標紅列</text>
+      <rect x="150" y="1126" width="96" height="44" rx="6" fill="#FFFFFF" stroke="#D8E1EC"/>
+      <rect x="253" y="1126" width="96" height="44" rx="6" fill="#FFFFFF" stroke="#D8E1EC"/>
+      <rect x="356" y="1126" width="96" height="44" rx="6" fill="#FFFFFF" stroke="#D8E1EC"/>
+      <rect x="150" y="1178" width="302" height="32" rx="6" fill="#FFFFFF" stroke="#D8E1EC"/>
+      <rect x="150" y="1192" width="302" height="16" fill="#FDECEA"/><rect x="150" y="1192" width="4" height="16" fill="#D9645B"/>
+      
+      
+    
+      <!-- 底部路由 -->
+      <text x="82" y="1233" class="f-mono" font-size="9.5" fill="#4F5D70">/admin/refunds</text>
+    </g><g filter="url(#softShadow)">
+      <rect x="490" y="1044" width="398" height="198" rx="12" fill="#FFFFFF" stroke="#D8E1EC" stroke-width="1.2"/>
+      <!-- 頂條 -->
+      <path d="M490 1056 Q490 1044 502 1044 H876 Q888 1044 888 1056 V1072 H490 Z" fill="#1C2B40"/>
+      <rect x="498" y="1050" width="30" height="16" rx="4" fill="#1877E0"/>
+      <text x="513" y="1061.5" text-anchor="middle" class="f-mono" font-size="9.5" font-weight="700" fill="#FFFFFF">A7</text>
+      <text x="534" y="1062" class="f-sans" font-size="11.5" font-weight="900" fill="#FFFFFF">報表</text>
+      <rect x="834" y="1050" width="46" height="16" rx="8" fill="#FFF3D6"/>
+      <text x="857" y="1061" text-anchor="middle" class="f-sans" font-size="8.5" font-weight="700" fill="#6B4100">唯讀查詢</text>
+      <!-- 微縮視覺預覽區 -->
+      <rect x="498" y="1078" width="382" height="140" rx="6" fill="#D9E4F1"/>
+      
+      <rect x="498" y="1078" width="62" height="140" rx="4" fill="#1C2B40"/>
+      <text x="529" y="1096" text-anchor="middle" class="f-sans" font-size="8.5" font-weight="700" fill="#93A5BE">金流</text>
+      <rect x="504" y="1106" width="50" height="14" rx="4" fill="#1877E0"/>
+      <rect x="568" y="1086" width="302" height="32" rx="6" fill="#FFFFFF" stroke="#D8E1EC"/>
+      <text x="578" y="1106" class="f-sans" font-size="10.5" font-weight="800" fill="#12253F">日／月收支 KPI・使用率長條圖</text>
+      <rect x="568" y="1126" width="96" height="44" rx="6" fill="#FFFFFF" stroke="#D8E1EC"/>
+      <rect x="671" y="1126" width="96" height="44" rx="6" fill="#FFFFFF" stroke="#D8E1EC"/>
+      <rect x="774" y="1126" width="96" height="44" rx="6" fill="#FFFFFF" stroke="#D8E1EC"/>
+      <rect x="568" y="1178" width="302" height="32" rx="6" fill="#FFFFFF" stroke="#D8E1EC"/>
+      
+      <rect x="580" y="1190" width="180" height="8" rx="4" fill="url(#gradBar)"/>
+      
+    
+      <!-- 底部路由 -->
+      <text x="500" y="1233" class="f-mono" font-size="9.5" fill="#4F5D70">/admin/reports</text>
+    </g><g filter="url(#softShadow)">
+      <rect x="908" y="1044" width="398" height="198" rx="12" fill="#FFFFFF" stroke="#D8E1EC" stroke-width="1.2"/>
+      <!-- 頂條 -->
+      <path d="M908 1056 Q908 1044 920 1044 H1294 Q1306 1044 1306 1056 V1072 H908 Z" fill="#1C2B40"/>
+      <rect x="916" y="1050" width="30" height="16" rx="4" fill="#1877E0"/>
+      <text x="931" y="1061.5" text-anchor="middle" class="f-mono" font-size="9.5" font-weight="700" fill="#FFFFFF">A5</text>
+      <text x="952" y="1062" class="f-sans" font-size="11.5" font-weight="900" fill="#FFFFFF">會員管理</text>
+      <rect x="1252" y="1050" width="46" height="16" rx="8" fill="#FFF3D6"/>
+      <text x="1275" y="1061" text-anchor="middle" class="f-sans" font-size="8.5" font-weight="700" fill="#6B4100">唯讀查詢</text>
+      <!-- 微縮視覺預覽區 -->
+      <rect x="916" y="1078" width="382" height="140" rx="6" fill="#D9E4F1"/>
+      
+      <rect x="916" y="1078" width="62" height="140" rx="4" fill="#1C2B40"/>
+      <text x="947" y="1096" text-anchor="middle" class="f-sans" font-size="8.5" font-weight="700" fill="#93A5BE">管理</text>
+      <rect x="922" y="1106" width="50" height="14" rx="4" fill="#1877E0"/>
+      <rect x="986" y="1086" width="302" height="32" rx="6" fill="#FFFFFF" stroke="#D8E1EC"/>
+      <text x="996" y="1106" class="f-sans" font-size="10.5" font-weight="800" fill="#12253F">遮罩清單・未付款點・右側詳情</text>
+      <rect x="986" y="1126" width="96" height="44" rx="6" fill="#FFFFFF" stroke="#D8E1EC"/>
+      <rect x="1089" y="1126" width="96" height="44" rx="6" fill="#FFFFFF" stroke="#D8E1EC"/>
+      <rect x="1192" y="1126" width="96" height="44" rx="6" fill="#FFFFFF" stroke="#D8E1EC"/>
+      <rect x="986" y="1178" width="302" height="32" rx="6" fill="#FFFFFF" stroke="#D8E1EC"/>
+      
+      
+      
+    
+      <!-- 底部路由 -->
+      <text x="918" y="1233" class="f-mono" font-size="9.5" fill="#4F5D70">/admin/users</text>
+    </g><g filter="url(#softShadow)">
+      <rect x="1326" y="1044" width="398" height="198" rx="12" fill="#FFFFFF" stroke="#D8E1EC" stroke-width="1.2"/>
+      <!-- 頂條 -->
+      <path d="M1326 1056 Q1326 1044 1338 1044 H1712 Q1724 1044 1724 1056 V1072 H1326 Z" fill="#1C2B40"/>
+      <rect x="1334" y="1050" width="30" height="16" rx="4" fill="#16A34A"/>
+      <text x="1349" y="1061.5" text-anchor="middle" class="f-mono" font-size="9.5" font-weight="700" fill="#FFFFFF">A8</text>
+      <text x="1370" y="1062" class="f-sans" font-size="11.5" font-weight="900" fill="#FFFFFF">操作紀錄</text>
+      <rect x="1670" y="1050" width="46" height="16" rx="8" fill="#E6F5EC"/>
+      <text x="1693" y="1061" text-anchor="middle" class="f-sans" font-size="8.5" font-weight="700" fill="#0B4F33">已上線</text>
+      <!-- 微縮視覺預覽區 -->
+      <rect x="1334" y="1078" width="382" height="140" rx="6" fill="#D9E4F1"/>
+      
+      <rect x="1334" y="1078" width="62" height="140" rx="4" fill="#1C2B40"/>
+      <text x="1365" y="1096" text-anchor="middle" class="f-sans" font-size="8.5" font-weight="700" fill="#93A5BE">管理</text>
+      <rect x="1340" y="1106" width="50" height="14" rx="4" fill="#1877E0"/>
+      <rect x="1404" y="1086" width="302" height="32" rx="6" fill="#FFFFFF" stroke="#D8E1EC"/>
+      <text x="1414" y="1106" class="f-sans" font-size="10.5" font-weight="800" fill="#12253F">防篡改稽核・前後值變更明細</text>
+      <rect x="1404" y="1126" width="96" height="44" rx="6" fill="#FFFFFF" stroke="#D8E1EC"/>
+      <rect x="1507" y="1126" width="96" height="44" rx="6" fill="#FFFFFF" stroke="#D8E1EC"/>
+      <rect x="1610" y="1126" width="96" height="44" rx="6" fill="#FFFFFF" stroke="#D8E1EC"/>
+      <rect x="1404" y="1178" width="302" height="32" rx="6" fill="#FFFFFF" stroke="#D8E1EC"/>
+      
+      
+      
+    
+      <!-- 底部路由 -->
+      <text x="1336" y="1233" class="f-mono" font-size="9.5" fill="#4F5D70">/admin/audit-logs</text>
+    </g><text x="72" y="1276" class="f-sans" font-size="12" fill="#4F5D70">※ 另預定第 9 頁後台「排程紀錄 (/admin/jobs)」及 2 頁開發專用頁面（/dev/login、/dev/components，正式環境為 404）未計入正式 22 頁。</text>
+</svg>
