@@ -87,7 +87,7 @@ const iconColor = computed(() => ({ ok: 'text-success', refund: 'text-book', clo
 type StepState = 'done' | 'active' | 'todo'
 const steps = computed(() => {
   const v = view.value
-  // 待付款但保留期限已過：時段不一定還是你的，不顯示「時段已鎖定」
+  // 待付款但保留期限已過：時段不一定還是顧客的，不顯示「時段已鎖定」
   if (v === 'refund' || v === 'closed' || v === 'late_check' || (booking.value.status === 'pending' && !held.value)) return []
   const pay: StepState = v === 'ok' ? 'done' : v === 'unpaid' ? 'todo' : 'active'
   return [

@@ -1,7 +1,7 @@
 // Google Drive（E4 資料備份，04 循序圖 6）。
 //
 // 授權：用場館的 Google 帳號（12/10 決定用使用者自己的 Gmail）授權一次拿到 refresh token，存在環境變數
-// GOOGLE_CLIENT_ID、GOOGLE_CLIENT_SECRET、GOOGLE_REFRESH_TOKEN（由你設定，程式裡不寫值）；每次用它換 access token。
+// GOOGLE_CLIENT_ID、GOOGLE_CLIENT_SECRET、GOOGLE_REFRESH_TOKEN（由需求方設定，程式裡不寫值）；每次用它換 access token。
 // 權限只有 drive.file：只碰得到這個程式自己建立的資料夾和檔案，看不到雲端硬碟裡原本的東西。
 //
 // 放在哪：我的雲端硬碟／場地預約平台備份／2026／11／2026-11-05.csv（月報表放在那個月的資料夾）。
@@ -11,7 +11,7 @@
 //   每日備份 venueBackup=daily、period=2026-11-05；月報表 venueBackup=monthly、period=2026-11
 // 同一天（同一個月）已經有檔案就覆蓋內容，Drive 上只有一份（重新備份，E4 情境）。
 //
-// 開發模式（BDD）一律用記憶體裡的假 Drive（server/utils/testDoubles.ts），不會真的上傳到你的雲端硬碟。
+// 開發模式（BDD）一律用記憶體裡的假 Drive（server/utils/testDoubles.ts），不會真的上傳到正式的雲端硬碟。
 
 const API = 'https://www.googleapis.com/drive/v3'
 const UPLOAD = 'https://www.googleapis.com/upload/drive/v3'

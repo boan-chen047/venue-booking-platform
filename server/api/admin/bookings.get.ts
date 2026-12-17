@@ -1,6 +1,6 @@
 // GET /api/admin/bookings?date=&venue_id=：預約總覽（04 API 表 D2）。一天裡啟用場地的預約與暫停開放。
 // 列待付款（還沒過期）、付款確認中、已付款、取消中。晚到付款轉成的取消中沒占時段：只放清單、不畫在時間軸（holds_slots）。
-// venue_id 選一個場地時，預約、暫停開放、上面三個數字都只算那個場地（12/16 畫面一，12/07 你指定）。
+// venue_id 選一個場地時，預約、暫停開放、上面三個數字都只算那個場地（12/16 畫面一，12/07 需求方指定）。
 import type { AdminOverview } from '#shared/types/admin'
 import { overlapHours } from '#shared/utils/slot'
 

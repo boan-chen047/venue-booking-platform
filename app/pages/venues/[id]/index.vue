@@ -78,7 +78,7 @@ const bookTo = computed(() => ({
   <div v-if="venue">
     <!-- 高度至少 clamp(300px,46vh,460px)；名稱很長、畫面又矮（例如橫拿手機）時跟著標題長高，標題不會被切掉 -->
     <section class="relative flex min-h-[clamp(300px,46vh,460px)] flex-col overflow-clip text-white">
-      <!-- 兩張以上照片是自動輪播的幻燈片（12/01 你決定），一張以下照原本顯示一張 -->
+      <!-- 兩張以上照片是自動輪播的幻燈片（12/01 需求方決定），一張以下照原本顯示一張 -->
       <VenuePhotoCarousel :photo-urls="venue.photo_urls" :type="venue.type" :name="venue.name" />
       <!-- 漸層和標題蓋在照片上，但不能擋住滑動照片：這兩層不接收點擊，只有麵包屑的連結可以按。
            手機版標題下面多留一點（52px），幻燈片的圓點放在這裡 -->

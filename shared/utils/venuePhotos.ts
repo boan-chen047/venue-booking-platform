@@ -10,7 +10,7 @@
 export const PHOTO_BUCKET = 'venue-photos'
 /**
  * 每張最大 4.5MB：4.5 × 1024 × 1024 = 4718592 位元組，跟儲存空間的 file_size_limit 一樣（migration 020）。
- * D1-Q2 原本是 5MB，12/01 你決定改成 4.5MB，跟 Vercel 一次請求的上限一樣
+ * D1-Q2 原本是 5MB，12/01 需求方決定改成 4.5MB，跟 Vercel 一次請求的上限一樣
  */
 export const PHOTO_MAX_BYTES = 4.5 * 1024 * 1024
 /** 每個場地最多幾張（D1-Q2，資料表的 check 也是 5） */

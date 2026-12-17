@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { isReceiptQuery, parsePeriod, paymentMethodText, periodDates, periodRange, periodText } from '#shared/utils/period'
 
-// 規則來源：第 10 週《情境與畫面確認》畫面六（12/10 你確認）：年、月、日分開填，小的可以不填、大的不能不填；
+// 規則來源：第 10 週《情境與畫面確認》畫面六（12/10 需求方確認）：年、月、日分開填，小的可以不填、大的不能不填；
 // 付款記錄也用同一套（決策紀錄 12/10）。
 
 const TODAY = '2026-11-06'
