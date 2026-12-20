@@ -10,7 +10,7 @@ export default defineEventHandler(async (event): Promise<ExtraPaymentDetail> => 
   if (!Number.isInteger(id) || id <= 0) throw notFound()
 
   const { data: p, error } = await useDb().from('payments')
-    .select('id, booking_id, amount, received_amount, extra_reason, paid_at, receipt_no, booking:bookings!inner(user_id, date, start_hour, hours, venue:venues(id, name, type)), refunds(id, status, amount, bank_code, account_masked, refund_receipt_no, succeeded_at, failure_reason, reason, receipt_customer_name, created_at)')
+    .select('id, booking_id, amount, received_amount, extra_reason, paid_at, receipt_no, booking:bookings!inner(user_id, date, start_hour, hours, venue:venues(id, name, type)), refunds(id, status, amount, bank_code, account_masked, refund_receipt_no, succeeded_at, failure_reason, reason, receipt_customer_name, created_at, confirming_since)')
     .eq('id', id).maybeSingle()
   if (error) dbError('payment.get', error)
   if (!p || p.booking.user_id !== user.id || !p.extra_reason || !p.booking.venue) throw notFound()
@@ -33,6 +33,7 @@ export default defineEventHandler(async (event): Promise<ExtraPaymentDetail> => 
       reason: latest.reason as RefundInfo['reason'],
       customer_name: latest.receipt_customer_name ?? '',
       created_at: new Date(latest.created_at).toISOString(),
+      auto_check_stopped: autoCheckStopped(latest),
     }
   }
 

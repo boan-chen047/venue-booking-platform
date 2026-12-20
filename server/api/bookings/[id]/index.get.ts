@@ -72,6 +72,7 @@ export default defineEventHandler(async (event): Promise<BookingDetail> => {
       reason: latest.reason as RefundInfo['reason'],
       customer_name: latest.receipt_customer_name ?? '',
       created_at: new Date(latest.created_at).toISOString(),
+      auto_check_stopped: autoCheckStopped(latest, now),
     }
   }
 

@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { RefundStatus } from '#shared/types/status'
 import type { QueryResult } from '../../server/utils/bank'
-import { confirmRefund, shouldConfirm } from '../../server/utils/refunds'
+import { autoCheckStopped, confirmRefund, shouldConfirm } from '../../server/utils/refunds'
 import { confirmOpenRefunds } from '../../server/utils/scheduled'
 
 const { queryTransferMock, transferMock } = vi.hoisted(() => ({
@@ -155,6 +155,7 @@ function setupGlobals(db: ReturnType<typeof createFakeDb>['db'], bookingId = BOO
     throw new Error(`${where}: ${JSON.stringify(error)}`)
   })
   vi.stubGlobal('shouldConfirm', shouldConfirm)
+  vi.stubGlobal('autoCheckStopped', autoCheckStopped)
   vi.stubGlobal('confirmRefund', confirmRefund)
 }
 

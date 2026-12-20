@@ -5,11 +5,13 @@
 // 同一頁依狀態有三種樣子：
 //   還沒退款、或退款失敗（帳號有誤、重轉 3 次都沒成功）→ 填（修改）退款帳戶
 //   處理中、確認中 → 等待畫面，每 3 秒先請後端向銀行查一次（POST /api/payments/{id}/refund-check）再重新讀，最多 1 分鐘
+//   確認中滿 30 分鐘 → 系統已經不再自動向銀行查，不再詢問、不轉圈，請顧客稍後再看（12/17，同退款結果頁）
 //   退款成功       → 金額、退回帳戶、退款收據編號
 // 跟預約的取消與退款頁（/my/bookings/{id}/cancel、refund）分開：那兩頁會改預約的狀態，這裡的退款不動預約。
 import type { ExtraPaymentDetail } from '#shared/types/booking'
 import { formatHour, formatSlotDate } from '#shared/utils/slot'
 import { useIntervalFn } from '@vueuse/core'
+import { Hourglass } from '@lucide/vue'
 
 definePageMeta({ middleware: 'member' })
 
@@ -27,6 +29,8 @@ const why = computed(() => (p.value.reason === 'duplicate'
   : '綠界收到的金額跟預約的金額不一樣，所以這筆付款沒有讓預約成立。場館已經核對過，會退回綠界實際收到的金額。'))
 const refund = computed(() => p.value.refund_info)
 const waiting = computed(() => refund.value?.status === 'processing' || refund.value?.status === 'confirming')
+// 確認中滿 30 分鐘：後端不會再向銀行查，再問也是一樣的結果
+const stopped = computed(() => !!refund.value?.auto_check_stopped)
 
 // ── 填帳戶送出 ──
 const accountValid = ref(false)
@@ -62,7 +66,7 @@ const POLL_MS = 3000
 const MAX_WAIT_MS = 60_000
 const waited = ref(0)
 const { pause, resume } = useIntervalFn(async () => {
-  if (!waiting.value || waited.value >= MAX_WAIT_MS) return pause()
+  if (!waiting.value || stopped.value || waited.value >= MAX_WAIT_MS) return pause()
   waited.value += POLL_MS
   await $fetch(`/api/payments/${id}/refund-check`, { method: 'POST' }).catch(() => {})
   await refresh({ dedupe: 'defer' })
@@ -108,6 +112,17 @@ const summary = computed(() => {
           <div class="mx-auto mt-5 max-w-[460px] rounded-lg border border-border bg-soft px-5 py-[18px] text-left">
             <InfoList :items="summary" />
           </div>
+        </div>
+      </AppPanel>
+
+      <!-- 確認中滿 30 分鐘：不再自動查詢 -->
+      <AppPanel v-else-if="waiting && stopped" body="white" class="text-center">
+        <div aria-live="polite" class="px-2 py-4">
+          <div class="mx-auto mb-4 grid size-24 place-items-center rounded-full bg-hold-bg text-hold-fg" aria-hidden="true">
+            <Hourglass class="size-10" />
+          </div>
+          <h2 class="text-[28px] font-bold">退款還在確認</h2>
+          <p class="mt-1.5 text-muted-foreground">銀行一直沒有回覆轉帳結果，已經交給場館向銀行確認，確認前不會重複轉帳。請稍後到「付／退款」查看結果。</p>
         </div>
       </AppPanel>
 

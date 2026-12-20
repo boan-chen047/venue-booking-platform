@@ -120,6 +120,24 @@ Then(re(`${P}(?:不用重新整理，就)?看到退款結果「(.+)」`), async 
   await expect(page.getByRole('heading', { level: 1, name: title })).toBeVisible({ timeout: 60_000 })
 })
 
+// 直接打開退款結果頁，同時記下頁面送出的 refund-check（確認中滿 30 分鐘後不該再送，12/17）
+const refundChecks = new WeakMap<World, string[]>()
+When(re(`${P}打開這筆預約的退款結果頁`), async ({ world }, who: string) => {
+  const page = await world.use(who)
+  const sent: string[] = []
+  page.on('request', (r) => { if (r.method() === 'POST' && r.url().includes('/refund-check')) sent.push(r.url()) })
+  refundChecks.set(world, sent)
+  await open(page, `/my/bookings/${world.lastBooking(who as PersonName)}/refund`)
+})
+
+Then('退款結果頁不會再向銀行查詢', async ({ world }) => {
+  const sent = refundChecks.get(world)
+  expect(sent, '要先打開退款結果頁').toBeTruthy()
+  // 頁面每 3 秒問一次：等過兩輪還是 0 次才算
+  await (await world.use(world.lastPayer!)).waitForTimeout(7_000)
+  expect(sent).toHaveLength(0)
+})
+
 Then(re(`${P}在這筆預約的明細，沒有「(.+)」`), async ({ world }, who: string, name: string) => {
   const page = (await world.actor(who)).page
   await expect(page.getByRole('heading', { level: 1, name: '預約明細' })).toBeVisible()

@@ -2,10 +2,12 @@
 // 退款結果（設計稿 docs/設計稿/退款結果.html、功能清單 C4）。看最新的一筆退款：
 //   退款成功 → 金額、退回帳戶、退款收據
 //   處理中、確認中 → 等待畫面，每 3 秒自動重新查詢，最多查 1 分鐘（之後請顧客到付／退款看）
+//   確認中滿 30 分鐘 → 系統已經不再自動向銀行查（交給管理者），不再詢問、不轉圈，請顧客稍後再看（12/17）
 //   退款失敗 → 可以修改退款帳戶
 // 確認中的時候，每 3 秒先請後端向銀行查一次（POST /api/bookings/{id}/refund-check），再重新讀預約明細，
 // 所以停在這一頁就會看到結果。預約明細的 GET 只讀，不會順便查銀行（11/27 修 L4）。沒有退款的預約當成沒有這一頁。
 import { useIntervalFn } from '@vueuse/core'
+import { Hourglass } from '@lucide/vue'
 
 definePageMeta({ middleware: 'member' })
 useHead({ title: '退款結果' })
@@ -23,9 +25,11 @@ const POLL_MS = 3000
 const MAX_WAIT_MS = 60_000
 const waited = ref(0)
 const waiting = computed(() => refund.value?.status === 'processing' || refund.value?.status === 'confirming')
+// 確認中滿 30 分鐘：後端不會再向銀行查，再問也是一樣的結果
+const stopped = computed(() => !!refund.value?.auto_check_stopped)
 
 const { pause } = useIntervalFn(async () => {
-  if (!waiting.value || waited.value >= MAX_WAIT_MS) return pause()
+  if (!waiting.value || stopped.value || waited.value >= MAX_WAIT_MS) return pause()
   waited.value += POLL_MS
   // 查詢失敗不影響畫面：照舊重新讀明細，3 秒後再試
   await $fetch(`/api/bookings/${id}/refund-check`, { method: 'POST' }).catch(() => {})
@@ -72,6 +76,17 @@ const summary = computed(() => {
           <p class="mt-1.5 text-muted-foreground">{{ refundFailureText(refund.failure_reason) }}。{{ refundFailureNext(refund.reason) }}</p>
           <div class="mt-5 flex justify-center">
             <ActionButton kind="primary" class="w-40" :to="`/my/bookings/${booking.id}/cancel`">修改退款帳戶</ActionButton>
+          </div>
+        </template>
+
+        <template v-else-if="stopped">
+          <div class="mx-auto mb-4 grid size-24 place-items-center rounded-full bg-hold-bg text-hold-fg" aria-hidden="true">
+            <Hourglass class="size-10" />
+          </div>
+          <h1 class="text-[28px] font-bold">退款還在確認</h1>
+          <p class="mt-1.5 text-muted-foreground">銀行一直沒有回覆轉帳結果，已經交給場館向銀行確認，確認前不會重複轉帳。請稍後到「付／退款」查看結果。</p>
+          <div class="mt-5 flex justify-center">
+            <ActionButton kind="ghost" class="w-40" to="/my/payments?tab=refund">到付／退款</ActionButton>
           </div>
         </template>
 

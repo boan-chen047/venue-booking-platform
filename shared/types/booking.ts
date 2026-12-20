@@ -67,6 +67,8 @@ export interface RefundInfo {
   reason: 'customer_cancel' | 'late_payment' | 'venue_cancel' | 'extra_payment'
   customer_name: string
   created_at: string
+  /** 確認中已經滿 30 分鐘、系統不再自動向銀行查詢（交給管理者）：退款頁不再每 3 秒詢問，改成請顧客稍後再看（12/17） */
+  auto_check_stopped: boolean
 }
 
 /**

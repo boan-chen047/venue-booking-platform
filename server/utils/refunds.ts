@@ -77,6 +77,15 @@ export interface OpenRefund {
 }
 
 /**
+ * 確認中已經滿 30 分鐘：系統不再自動向銀行查詢，交給管理者在後台「重新查詢」（C4-Q2）。
+ * 顧客的退款頁看到這個就停止每 3 秒的詢問，改成請顧客稍後再看（12/17，原本的已知問題：結果頁還會轉 1 分鐘）。
+ * 跟 shouldConfirm 的 30 分鐘是同一條線：這裡是 true 的，shouldConfirm 一定是 false（後台重新查詢除外）。
+ */
+export function autoCheckStopped(f: { status: string, confirming_since: string | null }, now: number = Date.now()): boolean {
+  return f.status === 'confirming' && !!f.confirming_since && now - Date.parse(f.confirming_since) >= CONFIRM_GIVE_UP_MS
+}
+
+/**
  * 這筆還沒有結果的退款，現在該不該向銀行查詢。
  * ignoreGiveUp：後台「重新查詢」用，不受 30 分鐘的限制，但一樣要改成確認中滿 5 秒才查（F12：不能在轉帳剛送出時去查）
  */
