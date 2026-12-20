@@ -206,7 +206,11 @@ Then(re('這筆付款顯示「(確認中|未查到付款)」，沒有標成紅�
   const order = page.getByRole('cell', { name: p.merchant_trade_no, exact: true })
   const row = page.getByRole('row').filter({ has: order })
   await expect(row).toHaveCount(1)
-  const state = row.getByRole('cell').last().getByText(label, { exact: true })
+  // 「狀態」那一欄照表頭找第幾欄：12/16 D2 把「綠界訂單」移到最後一欄，原本看最後一欄就找不到狀態（12/17 夜間測試 4 個失敗）
+  const headers = await page.getByRole('table').locator('thead th').allInnerTexts()
+  const col = headers.findIndex(h => h.trim() === '狀態')
+  expect(col, '付款記錄要有「狀態」欄').toBeGreaterThanOrEqual(0)
+  const state = row.getByRole('cell').nth(col).getByText(label, { exact: true })
   await expect(state).toBeVisible()
   await expect(state).toHaveClass(/\bbg-hold-bg\b/)
   await expect(row).not.toHaveClass(/\balert\b/)
