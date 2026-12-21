@@ -5,7 +5,6 @@
 //   2 照順序更新；寫資料庫失敗回 500
 // 在 LINE 後台按「Verify」時，LINE 送來的是沒有事件的通知，簽章正確就回 200。
 // 還沒註冊的人（例如刪除帳號後個資已清空）找不到對應的會員，就不更新。
-import { friendChanges, lineChannelSecret, verifyLineSignature } from '~~/server/utils/lineWebhook'
 
 const MAX_BODY_BYTES = 1024 * 1024
 
