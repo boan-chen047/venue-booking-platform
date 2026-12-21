@@ -7,7 +7,7 @@ import { notification } from './support/ecpay'
 import { open } from './support/ui'
 
 // 步驟裡常用的片段。人名列出來，不用「任何字」去抓，才不會把「小美還沒登入」切成「小美還沒」＋「登入」
-export const P = '(小明|小華|小美|王經理)'
+export const P = '(小明|小華|小美|王經理|李主任)'
 export const D = '(\\d{4}/\\d{1,2}/\\d{1,2}|\\d{1,2}/\\d{1,2})' // 2026/12/06 或 11/10
 export const H = '(\\d{1,2}):00'
 const re = (s: string) => new RegExp(`^${s}$`)
@@ -94,7 +94,9 @@ Then(re(`${P}看到「(.+)」`), async ({ world }, who: string, text: string) =>
     return
   }
   const page = (await world.actor(who)).page
-  await expect(page.getByText(text).filter({ visible: true }).first()).toBeVisible()
+  // 寫了年份的日期（2026/12/06）是情境裡的日期，換成真的日期再找（A1 禁約到期時間，12/21）
+  const shown = text.replace(/\d{4}\/\d{2}\/\d{2}/g, d => realDate(d, world.anchor).replaceAll('-', '/'))
+  await expect(page.getByText(shown).filter({ visible: true }).first()).toBeVisible()
 })
 
 // ─────────────── 準備預約資料（透過真的 API，跟顧客按按鈕走同一條路） ───────────────
@@ -204,6 +206,11 @@ Given(re(`${P}被停權，原因「(.+)」`), async ({ world }, who: string, rea
   check(await db.from('users').update({ suspended_at: new Date().toISOString(), suspend_reason: reason }).eq('id', world.userId(who)), '停權')
 })
 
+// 寫到幾點幾分的（A1「被禁約到 2026/12/06 14:15」）：畫面上會照這個時間顯示，原因是未付款
+Given(re(`${P}被禁約到 ${D} (\\d{1,2}):(\\d{2})`), async ({ world }, who: string, date: string, hour: string, minute: string) => {
+  check(await db.from('users').update({ banned_until: taipeiTime(realDate(date, world.anchor), Number(hour), Number(minute)).toISOString(), ban_reason: 'unpaid' }).eq('id', world.userId(who)), '禁約')
+})
+
 Given(re(`${P}被禁約到 ${D}`), async ({ world }, who: string, date: string) => {
   // 用那天中午，畫面上換成日期時不會因為時區差一天
   check(await db.from('users').update({ banned_until: taipeiTime(realDate(date, world.anchor), 12).toISOString() }).eq('id', world.userId(who)), '禁約')
@@ -254,6 +261,8 @@ export const REASONS: Record<string, { code: string, status: number }> = {
   退款帳戶不對: { code: 'INVALID_BANK_ACCOUNT', status: 422 },
   現在的狀態不能這樣做: { code: 'INVALID_STATE', status: 409 },
   帳號禁約中: { code: 'BANNED', status: 403 },
+  帳號已被停權: { code: 'SUSPENDED', status: 403 },
+  不能停權管理者: { code: 'CANNOT_SUSPEND_ADMIN', status: 409 },
   找不到這個場地: { code: 'NOT_FOUND', status: 404 },
 }
 

@@ -16,6 +16,9 @@ export const AUDIT_ACTIONS: Record<string, string> = {
   'venue.photo_delete': '刪除照片',
   'venue.photo_move': '調整照片順序',
   'export.retry': '重新備份',
+  'user.suspend': '停權',
+  'user.unsuspend': '解除停權',
+  'user.lift_ban': '提前解除禁約',
 }
 
 export function auditActionText(action: string): string {
@@ -29,6 +32,7 @@ const FIELD: Record<string, string> = {
   venue_name: '場地', date: '日期', start_hour: '開始', end_hour: '結束', reason: '原因',
   photo: '照片', position: '位置',
   period: '備份日期', status: '結果', error: '失敗原因',
+  banned_until: '禁約到', ban_reason: '禁約原因', unpaid_count: '本月未付款',
 }
 
 /** 不顯示的欄位：內部編號、照片的完整網址（留著查問題用，畫面看檔名就好） */
@@ -42,6 +46,9 @@ function show(key: string, value: unknown): string {
   if (key === 'is_active') return value ? '啟用' : '停用'
   if (key === 'position') return `第 ${value} 張`
   if (key === 'status' && (value === 'success' || value === 'failed')) return value === 'success' ? '成功' : '失敗'
+  if (key === 'banned_until') return new Date(String(value)).toLocaleString('zh-TW', { timeZone: 'Asia/Taipei', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false })
+  if (key === 'ban_reason') return value === 'cancel_limit' ? '一天內取消太多次' : '未付款累計 3 次'
+  if (key === 'unpaid_count') return `${value} 次`
   return String(value)
 }
 

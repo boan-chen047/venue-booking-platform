@@ -34,6 +34,8 @@ export const PEOPLE = {
   小華: { lineUserId: 'test-xiaohua', phone: '0911000002', role: 'customer', registered: true },
   小美: { lineUserId: 'test-xiaomei', phone: '', role: 'customer', registered: false },
   王經理: { lineUserId: 'test-TEST', name: 'TEST', phone: '0911000009', role: 'admin', registered: true, persistent: true },
+  // D4「另一位管理者李主任」：只在那個情境由步驟建立，不做任何後台動作（不會留下操作紀錄），所以跟其他人一樣每次刪掉
+  李主任: { lineUserId: 'test-li', phone: '0911000008', role: 'admin', registered: false },
 } as const
 export type PersonName = keyof typeof PEOPLE
 
@@ -64,7 +66,8 @@ function check<T>(r: { data: T, error: { message: string } | null }, what: strin
 
 /** 清掉所有測試資料。順序照外鍵：模擬銀行的轉帳、退款、通知 → 付款 → 預約（時段跟著刪）→ 暫停開放 → 帳號、場地 */
 export async function cleanTestData(): Promise<void> {
-  const users = check(await db.from('users').select('id, line_user_id').like('line_user_id', 'test-%'), '查測試帳號')
+  // 已刪除的測試帳號（A2）LINE 編號清空了，用 is_test 找（migration 024：當過測試帳號就一直是 true）
+  const users = check(await db.from('users').select('id, line_user_id').or('line_user_id.like.test-%,is_test.eq.true'), '查測試帳號')
   const venues = check(await db.from('venues').select('id').gte('sort_order', TEST_SORT_ORDER).in('name', Object.keys(VENUES)), '查測試場地')
   const userIds = users.map(u => u.id)
   const venueIds = [...venues.map(v => v.id), ...await createdTestVenues(users)]
@@ -92,7 +95,7 @@ export async function cleanTestData(): Promise<void> {
   }
   // 長久保留的測試帳號（TEST）不刪：它的預約、付款上面已經清掉了
   const keep = new Set<string>(Object.values(PEOPLE).filter(p => 'persistent' in p && p.persistent).map(p => p.lineUserId))
-  const removable = users.filter(u => !keep.has(u.line_user_id)).map(u => u.id)
+  const removable = users.filter(u => !keep.has(u.line_user_id ?? '')).map(u => u.id)
   if (removable.length) check(await db.from('users').delete().in('id', removable), '刪測試帳號')
   if (venueIds.length) check(await db.from('venues').delete().in('id', venueIds), '刪測試場地')
   // 測試的備份紀錄（E4，開發模式寫的 is_test，migration 022）；正式的不動
@@ -100,7 +103,7 @@ export async function cleanTestData(): Promise<void> {
 }
 
 /** 情境在後台新增的場地：TEST 帳號的「新增場地」操作紀錄裡、名稱是 CREATED_VENUES 的，而且還在 */
-async function createdTestVenues(users: { id: number, line_user_id: string }[]): Promise<number[]> {
+async function createdTestVenues(users: { id: number, line_user_id: string | null }[]): Promise<number[]> {
   const admins = users.filter(u => Object.values(PEOPLE).some(p => 'persistent' in p && p.persistent && p.lineUserId === u.line_user_id)).map(u => u.id)
   if (!admins.length) return []
   // 先找名稱對得上、還在的場地（通常 0～1 個），再到操作紀錄確認是 TEST 新增的。

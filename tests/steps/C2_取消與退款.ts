@@ -301,10 +301,11 @@ Then(re(`${P}還是被禁約到 ${D}`), async ({ world }, who: string, date: str
 Then(re(`${P}看到「目前不能預約」和「一天內取消太多次」，到期日是 3 天後`), async ({ world }, who: string) => {
   const page = (await world.actor(who)).page
   const until = new Date(Date.now() + 3 * 86400e3).toLocaleDateString('zh-TW', { timeZone: 'Asia/Taipei', year: 'numeric', month: '2-digit', day: '2-digit' })
-  const notice = page.getByRole('main').getByText('目前不能預約')
+  // 12/21 起提示在版面頂端（每一頁都有），不在頁面的 main 裡
+  const notice = page.getByText('目前不能預約').filter({ visible: true })
   await expect(notice).toBeVisible()
   await expect(notice).toContainText(until)
-  await expect(page.getByRole('main').getByText('一天內取消太多次')).toBeVisible()
+  await expect(page.getByText('一天內取消太多次').filter({ visible: true })).toBeVisible()
 })
 
 // 「取消並重新預約」成功後回到選時段畫面，帶著原本的日期、時段、時數（審查報告 L8）

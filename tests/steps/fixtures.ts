@@ -114,7 +114,7 @@ export class World {
     if (r.status() !== 302) throw new Error(`${name}登入失敗：${r.status()}`)
   }
 
-  async api(name: string, method: 'GET' | 'POST' | 'PATCH' | 'DELETE', url: string, data?: unknown): Promise<ApiResult> {
+  async api(name: string, method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE', url: string, data?: unknown): Promise<ApiResult> {
     const a = await this.actor(name)
     const r: APIResponse = await a.context.request.fetch(url, { method, data, failOnStatusCode: false })
     const text = await r.text()
@@ -125,9 +125,22 @@ export class World {
     return this.lastApi
   }
 
+  /** 同一個人的另一台裝置（A2「同時在手機和電腦登入」）：另開一個瀏覽器、登入同一個帳號 */
+  async otherDevice(name: string): Promise<BrowserContext> {
+    if (!isPerson(name)) throw new Error(`情境裡沒有「${name}」這個人`)
+    const context = await this.browser.newContext(this.options)
+    this.extraContexts.push(context)
+    const r = await context.request.get(`/api/auth/dev-login?line_user_id=${PEOPLE[name].lineUserId}&name=${encodeURIComponent(displayName(name))}&redirect=/`, { maxRedirects: 0 })
+    if (r.status() !== 302) throw new Error(`${name}在另一台裝置登入失敗：${r.status()}`)
+    return context
+  }
+
+  private extraContexts: BrowserContext[] = []
+
   async close(): Promise<void> {
     this.paymentResultRequests?.stop()
     for (const a of this.actors.values()) await a.context.close()
+    for (const c of this.extraContexts) await c.close()
   }
 }
 

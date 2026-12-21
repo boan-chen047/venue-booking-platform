@@ -9,6 +9,7 @@ import { P, ensureMember } from './共用'
 import { check, db, displayName } from './support/db'
 import { open, waitHydrated } from './support/ui'
 import { auditActionText } from '../../shared/utils/auditText'
+import { maskName } from '../../shared/utils/mask'
 import type { AdminAuditLogs } from '../../shared/types/admin'
 
 const re = (s: string) => new RegExp(`^${s}$`)
@@ -50,8 +51,16 @@ Then('這筆紀錄有操作時間', async ({ world }) => {
   expect(Math.abs(Date.now() - Date.parse(log.created_at))).toBeLessThan(10 * 60e3)
 })
 
-Then(re('操作紀錄最新一筆是「(.+)」'), async ({ world }, action: string) => {
+Then(re('操作紀錄最新一筆是「([^」]+)」'), async ({ world }, action: string) => {
   expect(auditActionText((await latest(world)).action)).toBe(action)
+})
+
+// 停權（D4）：對象是那位會員（後台顯示遮罩後的姓名，跟會員列表一樣）
+Then(re(`操作紀錄最新一筆是「(.+)」，對象是${P}，修改後有「(.+)」`), async ({ world }, action: string, who: string, text: string) => {
+  const log = await latest(world)
+  expect(auditActionText(log.action)).toBe(action)
+  expect(log.target).toBe(maskName(who))
+  expect(holds(log.after, text), `修改後：${JSON.stringify(log.after)}`).toBe(true)
 })
 
 Then('操作紀錄沒有新增任何一筆', async ({ world }) => {

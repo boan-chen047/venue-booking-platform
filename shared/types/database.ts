@@ -629,8 +629,10 @@ export type Database = {
           line_display_name: string | null
           line_id_hash: string | null
           line_user_id: string | null
-          /** 021：line_user_id 是 test- 開頭（產生欄位，不能寫） */
+          /** 當過測試帳號（line_user_id 是 test- 開頭）就一直是 true，刪除帳號清空 LINE 編號後也是（024 改成觸發器設定） */
           is_test: boolean
+          /** 024：提前解除禁約的時間，「今天取消幾筆待付款」從這之後算 */
+          cancels_reset_at: string | null
           name: string | null
           phone: string | null
           privacy_agreed_at: string | null
@@ -669,6 +671,7 @@ export type Database = {
           unpaid_ban_month?: string | null
           replaced_ban_until?: string | null
           replaced_ban_reason?: string | null
+          cancels_reset_at?: string | null
         }
         Update: {
           ban_reason?: string | null
@@ -694,6 +697,7 @@ export type Database = {
           unpaid_ban_month?: string | null
           replaced_ban_until?: string | null
           replaced_ban_reason?: string | null
+          cancels_reset_at?: string | null
         }
         Relationships: []
       }
@@ -874,6 +878,13 @@ export type Database = {
         Returns: Json
       }
       admin_cancel_closure: { Args: { p_admin_id: number; p_closure_id: number }; Returns: Json }
+      // 024（12/21）會員管理（D4）、刪除帳號（A2）
+      admin_suspend_user: { Args: { p_admin_id: number; p_user_id: number; p_reason: string }; Returns: Json }
+      admin_unsuspend_user: { Args: { p_admin_id: number; p_user_id: number }; Returns: Json }
+      admin_lift_ban: { Args: { p_admin_id: number; p_user_id: number }; Returns: Json }
+      account_open_items: { Args: { p_user_id: number }; Returns: Json }
+      request_account_deletion: { Args: { p_user_id: number; p_line_id_hash: string }; Returns: Json }
+      purge_deleted_accounts: { Args: { p_user_id?: number }; Returns: number }
       mark_paid: {
         Args: {
           p_amount: number

@@ -216,8 +216,16 @@ export interface AdminUserDetail {
   booking_count: number
   unpaid_count: number
   banned_until: string | null
+  /** 禁約的原因（禁約中才有）：unpaid 未付款 3 次、cancel_limit 一天取消太多次 */
+  ban_reason: 'unpaid' | 'cancel_limit' | null
   suspended_at: string | null
   suspend_reason: string | null
+  /** 停權的操作人（操作紀錄裡最近一次停權的管理者）；停權中才有 */
+  suspended_by: string | null
+  /** 刪除申請中：預定刪除的台灣日期；已刪除：刪除的時間；其他是 null */
+  deletion_date: string | null
+  /** 刪除申請中、已經過了預定刪除日，但還有退款沒完成，個資還沒清（A2 規則 4） */
+  deletion_on_hold: boolean
   is_line_friend: boolean
 }
 

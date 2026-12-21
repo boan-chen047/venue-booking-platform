@@ -57,7 +57,7 @@ pnpm dev               # http://localhost:3000
 | 登入與通知 | LINE Login、LINE Messaging API |
 | 付款 | 綠界金流 |
 | 部署 | Vercel（後端在東京） |
-| 測試 | Vitest 單元測試 295 條；資料庫測試 73 條；Playwright＋playwright-bdd 的 BDD 情境 590 個測試（全部跑完約 40 分鐘，每天凌晨 3 點自動跑一次） |
+| 測試 | Vitest 單元測試 323 條；資料庫測試 73 條；Playwright＋playwright-bdd 的 BDD 情境 658 個測試（全部跑完約 40 分鐘，每天凌晨 3 點自動跑一次） |
 | 自動檢查 | 推送到 `master` 或開 PR 時，GitHub Actions 會跑程式碼檢查、型別檢查、單元測試、建置，並在臨時的資料庫上從頭套一次 migration、跑資料庫測試 |
 
 ## 文件

@@ -1,8 +1,12 @@
 <script setup lang="ts">
 // 個人資料（設計稿 docs/設計稿/個人資料.html、功能清單 A1、A2）。
 //   基本資料：平常只顯示，按「編輯」才換成輸入框；儲存用 PUT /api/me/profile（已經可以用）
-//   LINE 提醒、刪除帳號：畫面先做好，後端還沒做，按鈕先不能按
-import type { MeResponse } from '#shared/types/me'
+//   LINE 提醒：畫面先做好，後端還沒做，按鈕先不能按
+//   刪除帳號（12/21，A2）：按下去先問 GET /api/me/deletion，還有沒處理完的預約、退款就列出來；
+//     都處理完才打開確認視窗，確認後 DELETE /api/me，所有裝置登出、回到首頁
+//   停權、禁約的提示 12/21 起在版面頂端（components/AccountNotice.vue），每一頁都有，這裡不再另外顯示
+import type { AccountOpenItem, DeletionCheck, MeResponse } from '#shared/types/me'
+import { openItemText } from '#shared/utils/accountDeletion'
 import { normalizePhone } from '#shared/utils/phone'
 
 definePageMeta({ middleware: 'member' })
@@ -22,7 +26,6 @@ const formEl = useTemplateRef<HTMLFormElement>('formEl')
 
 /** 0912345678 → 0912-345-678 */
 const phoneText = computed(() => (me.value ? me.value.phone.replace(/^(\d{4})(\d{3})(\d{3})$/, '$1-$2-$3') : ''))
-const bannedUntil = computed(() => (me.value?.banned_until ? dateTimeText(me.value.banned_until) : null))
 
 function startEdit() {
   name.value = me.value?.name ?? ''
@@ -31,6 +34,55 @@ function startEdit() {
   failed.value = false
   saved.value = false
   editing.value = true
+}
+
+// ── 刪除帳號 ──
+const openItems = ref<AccountOpenItem[] | null>(null)
+const confirmOpen = ref(false)
+const deleting = ref(false)
+const deleteFailed = ref(false)
+
+function itemsOf(err: unknown): AccountOpenItem[] | null {
+  const info = (err as { data?: { data?: { code?: string, items?: AccountOpenItem[] } } }).data?.data
+  return info?.code === 'HAS_ACTIVE_ITEMS' ? info.items ?? [] : null
+}
+
+async function startDelete() {
+  if (deleting.value) return
+  deleteFailed.value = false
+  deleting.value = true
+  try {
+    const r = await $fetch<DeletionCheck>('/api/me/deletion')
+    openItems.value = r.items.length ? r.items : null
+    confirmOpen.value = !r.items.length
+  }
+  catch {
+    deleteFailed.value = true
+  }
+  finally {
+    deleting.value = false
+  }
+}
+
+async function confirmDelete() {
+  if (deleting.value) return
+  deleting.value = true
+  try {
+    await $fetch('/api/me', { method: 'DELETE' })
+    confirmOpen.value = false
+    auth.value = { state: 'guest' }
+    await navigateTo('/')
+  }
+  catch (err) {
+    confirmOpen.value = false
+    // 打開視窗之後才出現沒處理完的（例如剛好收到付款通知）：一樣列出來
+    const items = itemsOf(err)
+    if (items) openItems.value = items
+    else deleteFailed.value = true
+  }
+  finally {
+    deleting.value = false
+  }
 }
 
 async function save() {
@@ -69,15 +121,6 @@ async function save() {
     <PageHead title="個人資料" :crumbs="[{ label: '首頁', to: '/' }, { label: '個人資料' }]" />
 
     <div class="grid gap-5">
-      <NoticeBox v-if="me.suspended_reason !== null" tone="error">
-        <b>帳號已被停權，不能新增預約。</b>已付款的預約照常保留。{{ me.suspended_reason ? `原因：${me.suspended_reason}` : '' }}
-      </NoticeBox>
-      <NoticeBox v-else-if="bannedUntil" tone="warn">
-        <b>目前不能預約，到 {{ bannedUntil }} 為止。</b>
-        <template v-if="me.ban_reason === 'cancel_limit'">一天內取消太多次：同一天自己取消第 5 筆還沒付款的預約，會暫停預約 3 天；</template>
-        <template v-else>同一個月有 3 次預約後沒有付款，會暫停預約 1 個月；</template>已付款的預約照常保留。
-      </NoticeBox>
-
       <AppPanel v-reveal class="reveal" body="white">
         <div class="flex items-center gap-4">
           <span class="grid size-16 shrink-0 place-items-center rounded-full bg-primary text-[24px] font-bold text-white" aria-hidden="true">
@@ -141,10 +184,28 @@ async function save() {
         <div class="grid gap-3.5">
           <p>刪除後會立刻登出所有裝置。<b>30 天內</b>再用 LINE 登入可以取消刪除；滿 30 天後姓名、電話會刪除，付款與退款收據依法保存 5 年。</p>
           <p class="text-muted-foreground">還有正在進行的預約，或退款還沒完成時不能刪除，要先處理完。</p>
-          <ComingSoon>刪除帳號還在製作中。</ComingSoon>
-          <div class="flex justify-end"><ActionButton kind="danger" class="w-[140px]" disabled>刪除帳號</ActionButton></div>
+          <NoticeBox v-if="openItems" tone="error" data-testid="deletion-blocked">
+            <b>還不能刪除帳號，請先處理這些預約或退款：</b>
+            <ul class="mt-1 list-disc pl-5">
+              <li v-for="item in openItems" :key="item.booking_id">{{ openItemText(item) }}</li>
+            </ul>
+            <NuxtLink to="/my/bookings" class="mt-1 inline-block font-semibold text-primary underline">到「我的預約」處理</NuxtLink>
+          </NoticeBox>
+          <NoticeBox v-if="deleteFailed" tone="error">沒有成功，請稍後再試一次。</NoticeBox>
+          <p v-if="me.role === 'admin'" class="text-[13.5px] text-muted-foreground">管理者帳號不能自己刪除，要先改成一般顧客。</p>
+          <div class="flex justify-end">
+            <ActionButton kind="danger" class="w-[140px]" :disabled="deleting || me.role === 'admin'" @click="startDelete">刪除帳號</ActionButton>
+          </div>
         </div>
       </AppPanel>
+      <ConfirmDialog v-model:open="confirmOpen" title="確定要刪除帳號嗎？" confirm-text="確認刪除" danger :busy="deleting" @confirm="confirmDelete">
+        <p>確認後會立刻登出所有裝置。</p>
+        <ul class="list-disc pl-5">
+          <li>30 天內再用 LINE 登入可以取消刪除</li>
+          <li>滿 30 天後刪除姓名、電話、LINE 資料</li>
+          <li>付款與退款收據依法保存 5 年</li>
+        </ul>
+      </ConfirmDialog>
     </div>
   </main>
 </template>

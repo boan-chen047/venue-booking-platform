@@ -1,0 +1,34 @@
+import { describe, expect, it } from 'vitest'
+import { AUDIT_ACTIONS, auditActionText, auditChanges } from '#shared/utils/auditText'
+
+describe('會員管理的操作紀錄（D4、E3）', () => {
+  it('三種操作有中文，也會出現在類型選單', () => {
+    expect(auditActionText('user.suspend')).toBe('停權')
+    expect(auditActionText('user.unsuspend')).toBe('解除停權')
+    expect(auditActionText('user.lift_ban')).toBe('提前解除禁約')
+    expect(Object.keys(AUDIT_ACTIONS)).toEqual(expect.arrayContaining(['user.suspend', 'user.unsuspend', 'user.lift_ban']))
+  })
+
+  it('停權：修改前是空的，修改後有原因', () => {
+    expect(auditChanges(null, { reason: '多次惡意占用' })).toEqual(['原因 多次惡意占用'])
+  })
+
+  it('解除停權：修改前有原因，修改後是空的', () => {
+    expect(auditChanges({ reason: '多次惡意占用' }, null)).toEqual(['原因 多次惡意占用'])
+  })
+
+  // 修改前後都有東西：只在修改前的欄位寫成「→ （空）」，看得出禁約被清掉了
+  it('提前解除未付款禁約：禁約到哪天、原因被清掉，未付款 3 → 0 次', () => {
+    expect(auditChanges(
+      { banned_until: '2026-12-06T06:15:00Z', ban_reason: 'unpaid', unpaid_count: 3 },
+      { unpaid_count: 0 },
+    )).toEqual(['禁約到 2026/12/06 14:15 → （空）', '禁約原因 未付款累計 3 次 → （空）', '本月未付款 3 次 → 0 次'])
+  })
+
+  it('提前解除取消太多次的禁約', () => {
+    expect(auditChanges(
+      { banned_until: '2026-11-09T02:00:00Z', ban_reason: 'cancel_limit', unpaid_count: 0 },
+      { unpaid_count: 0 },
+    )).toEqual(['禁約到 2026/11/09 10:00 → （空）', '禁約原因 一天內取消太多次 → （空）', '本月未付款 0 次'])
+  })
+})

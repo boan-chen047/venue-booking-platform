@@ -31,3 +31,26 @@ export interface ProfileBody {
   name: string
   phone: string
 }
+
+/** 刪除帳號前要先處理的項目的狀態（migration 024 account_open_items） */
+export type OpenItemState = 'pending' | 'payment_confirming' | 'paid' | 'refund_pending' | 'refund_processing' | 'refund_confirming' | 'refund_failed'
+
+/** 刪除帳號前要先處理的一筆預約或退款 */
+export interface AccountOpenItem {
+  booking_id: number
+  venue_name: string
+  /** 場次日期 'YYYY-MM-DD' */
+  date: string
+  start_hour: number
+  state: OpenItemState
+}
+
+/** GET /api/me/deletion：現在能不能刪除帳號；items 是空的才可以 */
+export interface DeletionCheck {
+  items: AccountOpenItem[]
+}
+
+/** DELETE /api/me 成功：預定刪除的台灣日期 'YYYY-MM-DD' */
+export interface DeletionRequested {
+  deletion_date: string
+}

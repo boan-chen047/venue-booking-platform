@@ -17,6 +17,8 @@ const STATUS_BY_CODE: Record<string, number> = {
   PHOTO_LIMIT: 409,
   // 重新查詢退款（migration 021）：狀態已經改變（核實金額不符 12/08 起後台不做，資料庫函式留著）
   INVALID_STATE: 409,
+  // 會員管理（migration 024）
+  CANNOT_SUSPEND_ADMIN: 409,
 }
 
 export function adminFail(code: string, extra: Record<string, unknown> = {}): never {
@@ -41,7 +43,8 @@ interface RawConflict {
  */
 export async function callAdminFunction<T extends Record<string, unknown>>(
   name: 'admin_create_venue' | 'admin_update_venue' | 'admin_create_closure' | 'admin_cancel_closure'
-    | 'admin_add_venue_photo' | 'admin_delete_venue_photo' | 'admin_move_venue_photo',
+    | 'admin_add_venue_photo' | 'admin_delete_venue_photo' | 'admin_move_venue_photo'
+    | 'admin_suspend_user' | 'admin_unsuspend_user' | 'admin_lift_ban',
   args: Record<string, unknown>,
 ): Promise<T> {
   const db = useDb()

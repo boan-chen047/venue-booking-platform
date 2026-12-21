@@ -24,9 +24,9 @@ export async function completeLogin(event: H3Event, line: { userId: string, disp
   }
 
   // 老顧客。LINE 名稱可能改過，順手更新；
-  // 刪除申請中（30 天反悔期）再登入＝取消刪除（A2）。
+  // 刪除申請中（30 天反悔期）再登入＝取消刪除（A2 規則 3），申請時先存的雜湊值也不用留了
   const { error: updateError } = await db.from('users')
-    .update({ line_display_name: line.displayName, ...(user.deletion_requested_at && { deletion_requested_at: null }) })
+    .update({ line_display_name: line.displayName, ...(user.deletion_requested_at && { deletion_requested_at: null, line_id_hash: null }) })
     .eq('id', user.id)
   if (updateError) dbError('completeLogin.update', updateError)
 

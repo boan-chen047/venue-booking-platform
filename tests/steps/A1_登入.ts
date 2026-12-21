@@ -1,7 +1,7 @@
 // A1 LINE 登入與第一次登入（features/A1_LINE登入與第一次登入.feature）
 import { expect, type Page } from '@playwright/test'
 import { Given, Then, When } from './fixtures'
-import { D, H, P } from './共用'
+import { D, H, P, submitBooking } from './共用'
 import { PEOPLE, check, db, displayName, type PersonName } from './support/db'
 import { realDate } from './support/dates'
 import { card, chooseSlot, open, slotButton, visibleAction } from './support/ui'
@@ -183,4 +183,31 @@ Then(re(`${P}回到「(.+)」${D} 的選時段畫面，${H} 還是選好的`), a
   await expect(page).toHaveURL(new RegExp(`/venues/${world.venueId(venue)}/book\\?date=${realDate(date, world.anchor)}&hour=${Number(hour)}`))
   await expect(slotButton(page, Number(hour))).toHaveAttribute('aria-pressed', 'true')
   await expect(page.getByRole('heading', { level: 1, name: '選時段' })).toBeVisible()
+})
+
+// ── 規則 4：停權、禁約的人登入後看到原因（12/21） ──
+// 提示在顧客端版面頂端（app/components/AccountNotice.vue），登入後回到哪一頁都看得到
+
+const accountNotice = (page: Page) => page.getByTestId('account-notice')
+
+Then(re(`${P}看到停權原因「(.+)」`), async ({ world }, who: string, reason: string) => {
+  const page = (await world.actor(who)).page
+  await expect(accountNotice(page)).toContainText('帳號已被停權')
+  await expect(accountNotice(page)).toContainText(`停權原因：${reason}`)
+})
+
+Then(re(`${P}可以看自己的預約`), async ({ world }, who: string) => {
+  const page = await world.use(who)
+  await open(page, '/my/bookings')
+  await expect(page.getByRole('heading', { level: 1, name: '我的預約' })).toBeVisible()
+  await expect(accountNotice(page)).toBeVisible()
+})
+
+// 跟按「送出預約」打同一支 API：後端擋下來，停權回 403 SUSPENDED、禁約回 403 BANNED（A2 規則 5 也用這句）
+Then(re(`${P}不能新增預約`), async ({ world }, who: string) => {
+  // 情境「今天」的 4 天後 18:00（A2 時間往後走過，不能寫死 11/10，不然先被「時段已經過去」擋下）
+  const day = new Date(Date.parse(`${world.anchor}T00:00:00Z`) + 4 * 24 * 3600e3).toISOString().slice(0, 10)
+  const r = await submitBooking(world, who, 'A 羽球場', day, '18', '1')
+  expect(r.status, JSON.stringify(r.body)).toBe(403)
+  expect(['SUSPENDED', 'BANNED']).toContain((r.body.data as { code?: string } | undefined)?.code)
 })

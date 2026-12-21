@@ -50,6 +50,15 @@ export default defineEventHandler(async (event): Promise<AdminAuditLogs> => {
     for (const v of venues ?? []) venueName.set(v.id, v.name)
   }
 
+  // 會員（停權、解除停權、提前解除禁約）：顯示遮罩後的姓名，跟後台列表一樣；已刪除的帳號顯示「已刪除帳號」
+  const userIds = [...new Set((logs ?? []).filter(l => l.target_type === 'user' && l.target_id).map(l => l.target_id!))]
+  const userName = new Map<number, string>()
+  if (userIds.length) {
+    const { data: members, error: memberError } = await db.from('users').select('id, name, deleted_at').in('id', userIds)
+    if (memberError) dbError('admin.audit.users', memberError)
+    for (const m of members ?? []) userName.set(m.id, customerLabel(m))
+  }
+
   const asObject = (v: unknown) => (v && typeof v === 'object' && !Array.isArray(v) ? v as Record<string, unknown> : null)
   function target(l: { target_type: string, target_id: number | null, before: unknown, after: unknown }): string {
     // 場地被刪掉（例如測試場地清掉）時，用紀錄裡存的名稱
@@ -63,6 +72,7 @@ export default defineEventHandler(async (event): Promise<AdminAuditLogs> => {
       const period = asObject(l.before)?.period
       return period ? `備份 ${period}` : '備份'
     }
+    if (l.target_type === 'user' && l.target_id) return userName.get(l.target_id) ?? '已刪除帳號'
     return l.target_id ? `${l.target_type} #${l.target_id}` : l.target_type
   }
 

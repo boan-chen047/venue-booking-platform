@@ -31,6 +31,12 @@ function secret(): Uint8Array {
   return (secretKey = new TextEncoder().encode(value))
 }
 
+/** SESSION_SECRET 本身（LINE 編號的雜湊值拿它加上用途標籤當密鑰，lineIdHash.ts）。沒設定時一樣丟 SERVER_MISCONFIGURED */
+export function sessionSecret(): string {
+  secret()
+  return process.env.SESSION_SECRET!
+}
+
 // purpose：三種 Cookie 用同一把密鑰簽，所以在內容裡記下用途，驗證時比對，
 // 不然有人可以把 signup 的內容搬去當 session 用。
 async function sign(purpose: string, claims: Record<string, unknown>, seconds: number): Promise<string> {

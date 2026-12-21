@@ -1,18 +1,18 @@
 <script setup lang="ts">
 // 後台・會員管理（設計稿 docs/設計稿/後台_會員管理.html、功能清單 D4）。
 // 左邊是會員列表（姓名、電話遮罩），點一位在右邊看完整資料。看哪一位、搜尋的字都記在網址上。
-// 這一版只能看：停權、解除停權、提前解除禁約的後端還沒做。
+// 右邊可以停權（要填原因）、解除停權、提前解除禁約（12/21，D4）；兩種禁約都能提前解除，解除時未付款次數歸零。
 import type { AdminUserDetail, AdminUserState, AdminUsers } from '#shared/types/admin'
 
 definePageMeta({ layout: 'admin', middleware: 'admin' })
 useHead({ title: '會員管理｜後台' })
 
 const route = useRoute()
-const { data } = await useFetch<AdminUsers>('/api/admin/users', { query: computed(() => ({ q: route.query.q })) })
+const { data, refresh: refreshList } = await useFetch<AdminUsers>('/api/admin/users', { query: computed(() => ({ q: route.query.q })) })
 
 const selectedId = computed(() => (typeof route.query.id === 'string' && /^\d+$/.test(route.query.id) ? route.query.id : null))
 // 沒有選人的時候不查
-const { data: detail } = await useAsyncData<AdminUserDetail | null>(
+const { data: detail, refresh: refreshDetail } = await useAsyncData<AdminUserDetail | null>(
   'admin-user-detail',
   () => (selectedId.value ? useRequestFetch()<AdminUserDetail>(`/api/admin/users/${selectedId.value}`).catch(() => null) : Promise.resolve(null)),
   { watch: [selectedId] },
@@ -40,10 +40,53 @@ const info = computed(() => {
     { label: '加入日期', value: dateText(u.joined_at) },
     { label: '預約次數', value: `${u.booking_count} 次` },
     { label: '本月未付款', value: u.unpaid_count ? `${u.unpaid_count} 次${left > 0 ? `（再 ${left} 次會自動禁約 1 個月）` : ''}` : '0 次' },
-    ...(u.banned_until ? [{ label: '禁約到', value: dateTimeText(u.banned_until) }] : []),
+    ...(u.banned_until ? [{ label: '禁約到', value: dateTimeText(u.banned_until) }, { label: '禁約原因', value: u.ban_reason === 'cancel_limit' ? '一天內取消太多次' : '未付款累計 3 次' }] : []),
+    ...(u.state === 'deleting' && u.deletion_date ? [{ label: '預定刪除', value: dateText(u.deletion_date) }] : []),
+    ...(u.state === 'deleted' && u.deletion_date ? [{ label: '刪除日期', value: dateText(u.deletion_date) }] : []),
     { label: 'LINE 提醒', value: u.is_line_friend ? '已加入官方帳號' : '還沒加入' },
   ]
 })
+
+// ── 停權、解除停權、提前解除禁約 ──
+const suspending = ref(false) // 按了「停權」，正在填原因
+const reason = ref('')
+const busy = ref(false)
+const failure = ref('')
+const liftOpen = ref(false)
+// 換人時把填到一半的收起來
+watch(selectedId, () => {
+  suspending.value = false
+  reason.value = ''
+  failure.value = ''
+})
+
+const FAILURE: Record<string, string> = {
+  CANNOT_SUSPEND_ADMIN: '不能停權管理者。',
+  INVALID_STATE: '這位會員的狀態已經改變，請重新整理後再看一次。',
+  VALIDATION_FAILED: '請填停權原因（最多 200 字）。',
+  NOT_FOUND: '找不到這位會員，可能已經刪除帳號。',
+}
+
+async function act(path: 'suspend' | 'unsuspend' | 'lift-ban', body?: Record<string, unknown>) {
+  if (busy.value || !detail.value) return
+  busy.value = true
+  failure.value = ''
+  try {
+    await $fetch(`/api/admin/users/${detail.value.id}/${path}`, { method: 'POST', body })
+    suspending.value = false
+    reason.value = ''
+    liftOpen.value = false
+    await Promise.all([refreshDetail(), refreshList()])
+  }
+  catch (e) {
+    const code = (e as { data?: { data?: { code?: string } } }).data?.data?.code ?? ''
+    failure.value = FAILURE[code] ?? '沒有成功，請稍後再試一次。'
+    liftOpen.value = false
+  }
+  finally {
+    busy.value = false
+  }
+}
 </script>
 
 <template>
@@ -93,14 +136,33 @@ const info = computed(() => {
         </template>
         <div class="grid gap-4">
           <InfoList :items="info" />
-          <NoticeBox v-if="detail.suspended_at" tone="error">
-            <b>{{ dateText(detail.suspended_at) }} 停權</b><br>{{ detail.suspend_reason }}
+          <NoticeBox v-if="detail.deletion_on_hold" tone="error">
+            <b>刪除申請中，還有退款沒完成</b><br>個資先不清空，退款完成後隔天的排程才會清空。
           </NoticeBox>
-          <ComingSoon>停權、解除停權和提前解除禁約還在製作中。</ComingSoon>
-          <ActionButton v-if="detail.suspended_at" kind="primary" size="wide" disabled>解除停權</ActionButton>
-          <ActionButton v-else-if="detail.role !== 'admin' && detail.state !== 'deleted'" kind="danger" size="wide" disabled>停權</ActionButton>
-          <ActionButton v-if="detail.banned_until" kind="ghost" size="wide" disabled>提前解除禁約</ActionButton>
+          <NoticeBox v-if="detail.suspended_at" tone="error" data-testid="suspend-notice">
+            <b>{{ dateText(detail.suspended_at) }} 停權</b><br>{{ detail.suspend_reason }}
+            <template v-if="detail.suspended_by"><br><small>操作人：管理者 {{ detail.suspended_by }}</small></template>
+          </NoticeBox>
+          <NoticeBox v-if="failure" tone="error">{{ failure }}</NoticeBox>
+
+          <ActionButton v-if="detail.suspended_at" kind="primary" size="wide" :disabled="busy" @click="act('unsuspend')">解除停權</ActionButton>
+          <template v-else-if="detail.role !== 'admin' && detail.state !== 'deleted'">
+            <form v-if="suspending" class="grid gap-3" @submit.prevent="act('suspend', { reason })">
+              <FormField label="停權原因（必填）" for="suspend-reason" hint="停權只是不能新增預約，已付款的預約照常保留。沒有期限，要手動解除。">
+                <textarea id="suspend-reason" v-model="reason" class="tool-input !h-24 w-full resize-y py-2.5 font-medium" maxlength="200" />
+              </FormField>
+              <div class="flex gap-2.5">
+                <ActionButton kind="ghost" class="flex-1" :disabled="busy" @click="suspending = false">取消</ActionButton>
+                <ActionButton kind="danger" type="submit" class="flex-1" :disabled="busy || !reason.trim()">確認停權</ActionButton>
+              </div>
+            </form>
+            <ActionButton v-else kind="danger" size="wide" @click="suspending = true">停權</ActionButton>
+          </template>
+          <ActionButton v-if="detail.banned_until" kind="ghost" size="wide" :disabled="busy" @click="liftOpen = true">提前解除禁約</ActionButton>
         </div>
+        <ConfirmDialog v-model:open="liftOpen" title="提前解除禁約" confirm-text="確定解除" :busy="busy" @confirm="act('lift-ban')">
+          <p>解除後，{{ detail.name }}馬上可以預約，本月的未付款次數歸零。</p>
+        </ConfirmDialog>
       </AppPanel>
       <AppPanel v-else body="white">
         <p class="text-muted-foreground">在左邊按「查看」，這裡會顯示那位會員的完整資料。</p>
