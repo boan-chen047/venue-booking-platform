@@ -57,6 +57,12 @@ export default defineNuxtConfig({
   // Vercel 上的伺服器程式（API、伺服器端產生頁面）放在東京 hnd1，跟 Supabase（東京 ap-northeast-1）同一個地區。
   // 沒設定時 Vercel 預設美國東岸 iad1，每查一次資料庫都要橫跨太平洋，11/20 量到 /api/venues 每次約 1 秒。
   // 只在 Vercel 建置時生效（寫進 .vercel/output 的 .vc-config.json），本機開發不受影響。
+  // LINE 官方帳號的 ID（@ 開頭，例如 @123abcde）：「加入好友」按鈕連到 https://line.me/R/ti/p/<ID>（A1，12/21）。
+  // 不是機密，畫面上要用；值放在環境變數 NUXT_PUBLIC_LINE_OFFICIAL_ACCOUNT_ID，伺服器啟動時讀，改了不用重新建置。
+  runtimeConfig: {
+    public: { lineOfficialAccountId: '' },
+  },
+
   nitro: {
     vercel: {
       functions: { regions: ['hnd1'] },

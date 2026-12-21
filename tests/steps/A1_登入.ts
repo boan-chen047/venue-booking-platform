@@ -4,6 +4,7 @@ import { Given, Then, When } from './fixtures'
 import { D, H, P, submitBooking } from './共用'
 import { PEOPLE, check, db, displayName, type PersonName } from './support/db'
 import { realDate } from './support/dates'
+import { DEV_LINE_CHANNEL_SECRET, lineSignature } from '../../server/utils/lineWebhook'
 import { card, chooseSlot, open, slotButton, visibleAction } from './support/ui'
 
 const re = (s: string) => new RegExp(`^${s}$`)
@@ -142,6 +143,74 @@ Then(re(`${P}不會看到隱私權說明和填資料的畫面`), async ({ world 
   await expect(privacy(page)).toHaveCount(0)
 })
 
+// 第 3 步：要不要加入官方帳號好友（12/21）。第 2 步按「下一步」時已經建立帳號
+const friendQuestion = (page: Page) => page.getByRole('heading', { name: '要不要加入官方帳號好友？' })
+
+When(re(`${P}填姓名「(.+)」、手機「(.*)」，按「下一步」`), async ({ world }, who: string, name: string, phone: string) => {
+  const page = await world.use(who)
+  await page.getByLabel('姓名', { exact: true }).fill(name)
+  await page.getByLabel('手機號碼').fill(phone)
+  await page.getByRole('button', { name: '下一步' }).click()
+})
+
+Given(re(`${P}已填好姓名電話，正在看「要不要加入官方帳號好友」`), async ({ world }, who: string) => {
+  const page = await world.use(who)
+  await devLogin(page, who)
+  await agreePrivacy(page)
+  await page.getByLabel('姓名', { exact: true }).fill('陳小美')
+  await page.getByLabel('手機號碼').fill('0912345678')
+  await page.getByRole('button', { name: '下一步' }).click()
+  await expect(friendQuestion(page)).toBeVisible()
+})
+
+When(re(`${P}按「先不要」`), async ({ world }, who: string) => {
+  await (await world.use(who)).getByRole('button', { name: '先不要' }).click()
+})
+
+Then(re(`${P}完成註冊，可以預約`), async ({ world }, who: string) => {
+  const page = (await world.actor(who)).page
+  // 沒指定要回哪一頁的，回到首頁
+  await expect(page).toHaveURL(/\/$/)
+  const me = await world.api(who, 'GET', '/api/me')
+  expect(me.body.state).toBe('member')
+  world.users.set(who, Number(me.body.id))
+  // 跟按「送出預約」打同一支 API（情境「今天」的 4 天後 18:00）
+  const day = new Date(Date.parse(`${world.anchor}T00:00:00Z`) + 4 * 24 * 3600e3).toISOString().slice(0, 10)
+  const r = await submitBooking(world, who, 'A 羽球場', day, '18', '1')
+  expect(r.status, JSON.stringify(r.body)).toBe(201)
+})
+
+// 加好友要在 LINE App 裡按，測試沒辦法操作：改成照 LINE 的格式送一則「加入好友」通知給後端（跟真的加好友時 LINE 送來的一樣，帶簽章）。
+// 密鑰跟開發伺服器讀同一個 .env；沒設時兩邊都用開發用的假密鑰
+When(re(`${P}在 LINE 加入官方帳號好友`), async ({ world }, who: string) => {
+  const body = JSON.stringify({
+    destination: 'Udev',
+    events: [{ type: 'follow', mode: 'active', timestamp: Date.now(), source: { type: 'user', userId: PEOPLE[who as PersonName].lineUserId }, follow: { isUnblocked: false } }],
+  })
+  const secret = process.env.LINE_MESSAGING_CHANNEL_SECRET || DEV_LINE_CHANNEL_SECRET
+  const r = await fetch(`${world.baseURL}/api/webhooks/line`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', 'x-line-signature': lineSignature(body, secret) },
+    body,
+  })
+  expect(r.status, await r.text()).toBe(200)
+})
+
+const isFriend = async (who: string) => check(await db.from('users').select('is_line_friend').eq('line_user_id', PEOPLE[who as PersonName].lineUserId).single(), '查好友狀態').is_line_friend
+
+Then(re(`${P}是官方帳號好友，前一天會收到 LINE 提醒`), async ({ world }, who: string) => {
+  expect(await isFriend(who)).toBe(true)
+  const page = await world.use(who)
+  await open(page, '/my/profile')
+  await expect(page.getByText('已經加入官方帳號')).toBeVisible()
+  await expect(page.getByRole('link', { name: '加入好友' })).toHaveCount(0)
+})
+
+// eslint-disable-next-line no-empty-pattern -- 這一步不用任何 fixture
+Then(re(`${P}不是官方帳號好友，前一天不會收到 LINE 提醒`), async ({}, who: string) => {
+  expect(await isFriend(who)).toBe(false)
+})
+
 // ── 規則 3：登入後直接接著原本的動作 ──
 
 Given(re(`${P}還沒登入，正在看首頁 ${D} ${H} 的場地卡片`), async ({ world }, who: string, date: string, hour: string) => {
@@ -176,6 +245,9 @@ When(re(`${P}完成 LINE 登入和第一次登入`), async ({ world }, who: stri
   await a.page.getByLabel('姓名', { exact: true }).fill('陳小美')
   await a.page.getByLabel('手機號碼').fill('0912345678')
   await a.page.locator('form button[type="submit"]').click()
+  // 第 3 步：要不要加入官方帳號好友（12/21）
+  await expect(friendQuestion(a.page)).toBeVisible()
+  await a.page.getByRole('button', { name: '先不要' }).click()
 })
 
 Then(re(`${P}回到「(.+)」${D} 的選時段畫面，${H} 還是選好的`), async ({ world }, who: string, venue: string, date: string, hour: string) => {

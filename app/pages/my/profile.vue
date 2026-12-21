@@ -1,7 +1,8 @@
 <script setup lang="ts">
 // 個人資料（設計稿 docs/設計稿/個人資料.html、功能清單 A1、A2）。
 //   基本資料：平常只顯示，按「編輯」才換成輸入框；儲存用 PUT /api/me/profile（已經可以用）
-//   LINE 提醒：畫面先做好，後端還沒做，按鈕先不能按
+//   LINE 提醒（12/21）：還沒加入好友的顯示「加入好友」，連到官方帳號（開新分頁）；
+//     加好友後 LINE 通知後端記下來，回到這一頁時重新讀一次自己的資料，狀態就會換成「已經加入」
 //   刪除帳號（12/21，A2）：按下去先問 GET /api/me/deletion，還有沒處理完的預約、退款就列出來；
 //     都處理完才打開確認視窗，確認後 DELETE /api/me，所有裝置登出、回到首頁
 //   停權、禁約的提示 12/21 起在版面頂端（components/AccountNotice.vue），每一頁都有，這裡不再另外顯示
@@ -12,7 +13,15 @@ import { normalizePhone } from '#shared/utils/phone'
 definePageMeta({ middleware: 'member' })
 useHead({ title: '個人資料' })
 
-const { auth, me } = useMe()
+const { auth, me, refresh } = useMe()
+
+// 按過「加入好友」後，回到這個分頁時重讀一次自己的資料（LINE 的通知通常幾秒內就到）
+const friendOpened = ref(false)
+function refreshAfterFriend() {
+  if (friendOpened.value && document.visibilityState === 'visible') refresh()
+}
+onMounted(() => document.addEventListener('visibilitychange', refreshAfterFriend))
+onBeforeUnmount(() => document.removeEventListener('visibilitychange', refreshAfterFriend))
 
 const editing = ref(false)
 const name = ref('')
@@ -175,9 +184,8 @@ async function save() {
             <p class="font-bold">{{ me.is_line_friend ? '已經加入官方帳號' : '還沒加入官方帳號' }}</p>
             <p class="text-[13.5px] text-muted-foreground">加入後，每天 21:00 會提醒你隔天的場次。</p>
           </div>
-          <ActionButton v-if="!me.is_line_friend" kind="line" class="w-[150px]" disabled>加入好友</ActionButton>
+          <LineFriendButton v-if="!me.is_line_friend" class="w-[150px]" @opened="friendOpened = true" />
         </div>
-        <ComingSoon v-if="!me.is_line_friend" class="mt-4">LINE 官方帳號還沒接上，接好之後這裡可以直接加入好友。</ComingSoon>
       </AppPanel>
 
       <AppPanel v-reveal title="刪除帳號" class="reveal !border-[#F2B8B5]" body="white">

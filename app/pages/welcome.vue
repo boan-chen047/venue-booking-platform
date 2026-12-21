@@ -1,8 +1,9 @@
 <script setup lang="ts">
 // 第一次登入（設計稿 docs/設計稿/第一次登入.html、功能清單 A1）。
-// 兩步：1 同意隱私權說明 → 2 填姓名和手機。第 2 步送出時後端才建立帳號，
-// 所以按「不同意」或中途離開都不會留下資料，下次登入從第 1 步重新開始（A1-Q3）。
-// 設計稿的第 3 步「加入官方帳號」等 LINE 官方帳號接上後再加。
+// 三步：1 同意隱私權說明 → 2 填姓名和手機 → 3 要不要加入官方帳號好友（12/21）。
+// 第 2 步送出時後端才建立帳號，所以按「不同意」或在前兩步離開都不會留下資料，下次登入從第 1 步重新開始（A1-Q3）。
+// 第 3 步時已經完成註冊：按「先不要」或直接離開都可以預約，只是收不到前一天的 LINE 提醒（E2）。
+// 加好友是開新分頁到 LINE，加完由 LINE 通知後端記下來（POST /api/webhooks/line），這頁不用等。
 import type { MeResponse } from '#shared/types/me'
 import { normalizePhone } from '#shared/utils/phone'
 import { safeRedirect } from '#shared/utils/redirect'
@@ -20,7 +21,7 @@ const redirect = safeRedirect(route.query.redirect)
 if (auth.value.state === 'member') await navigateTo(redirect, { replace: true })
 else if (auth.value.state === 'guest') await navigateTo('/', { replace: true })
 
-const step = ref<1 | 2>(1)
+const step = ref<1 | 2 | 3>(1)
 const agree = ref(false)
 const name = ref('')
 const phone = ref('')
@@ -28,7 +29,9 @@ const errors = ref<{ name?: string, phone?: string }>({})
 const failed = ref(false)
 const sending = ref(false)
 
-const STEPS = ['隱私權說明', '基本資料']
+const STEPS = ['隱私權說明', '基本資料', '加入官方帳號']
+// 第 3 步按過「加入好友」：另一個按鈕從「先不要」換成「完成」
+const friendOpened = ref(false)
 // 送出時有欄位填錯，焦點移到第一個填錯的欄位（用鍵盤、螢幕報讀軟體的人才知道要改哪裡）
 const formEl = useTemplateRef<HTMLFormElement>('formEl')
 
@@ -54,7 +57,7 @@ async function submit() {
       method: 'PUT',
       body: { agree: true, name: name.value, phone: phone.value },
     })
-    await navigateTo(redirect)
+    step.value = 3
   }
   catch (err: unknown) {
     const info = (err as { data?: { data?: { code?: string, errors?: Record<string, string> } } }).data?.data
@@ -73,12 +76,12 @@ async function submit() {
 </script>
 
 <template>
-  <main v-if="auth.state === 'onboarding'" class="mx-auto w-[min(760px,100%-32px)] pb-16">
-    <PageHead title="歡迎第一次來" description="完成兩個步驟就能開始預約，之後登入不用再填。" />
+  <main v-if="auth.state === 'onboarding' || step === 3" class="mx-auto w-[min(760px,100%-32px)] pb-16">
+    <PageHead title="歡迎第一次來" description="完成三個步驟就能開始預約，之後登入不用再填。" />
 
     <AppPanel v-reveal class="reveal" body="white">
       <!-- 步驟列：做到哪一步（做完和正在做的是藍色） -->
-      <ol class="mb-[18px] grid grid-cols-2 gap-2">
+      <ol class="mb-[18px] grid grid-cols-3 gap-2">
         <li
           v-for="(label, i) in STEPS"
           :key="label"
@@ -107,7 +110,7 @@ async function submit() {
       </div>
 
       <!-- 第 2 步：姓名、手機 -->
-      <form v-else ref="formEl" class="grid gap-4" novalidate @submit.prevent="submit">
+      <form v-else-if="step === 2" ref="formEl" class="grid gap-4" novalidate @submit.prevent="submit">
         <FormField label="姓名" for="welcome-name" hint="會印在收據上，請填真實姓名。" :error="errors.name">
           <TextInput id="welcome-name" v-model="name" :invalid="!!errors.name" autocomplete="name" maxlength="50" />
         </FormField>
@@ -117,9 +120,20 @@ async function submit() {
         <NoticeBox v-if="failed" tone="error">送出失敗，請稍後再試一次。</NoticeBox>
         <div class="mt-1 flex items-center justify-between gap-3">
           <ActionButton kind="ghost" @click="step = 1">上一步</ActionButton>
-          <ActionButton kind="primary" type="submit" :disabled="sending">{{ sending ? '送出中…' : '完成註冊' }}</ActionButton>
+          <ActionButton kind="primary" type="submit" :disabled="sending">{{ sending ? '送出中…' : '下一步' }}</ActionButton>
         </div>
       </form>
+
+      <!-- 第 3 步：加入官方帳號好友（這時已經完成註冊） -->
+      <div v-else>
+        <h2 class="text-[20px] font-black">要不要加入官方帳號好友？</h2>
+        <p class="mt-1.5 text-muted-foreground">加入後，每天 21:00 會用 LINE 提醒你隔天的場次，只推這一種，不會洗版。沒加入也能預約，只是收不到提醒。</p>
+        <NoticeBox v-if="friendOpened" class="mt-4" tone="info">在 LINE 加入好友後，回到這裡按「完成」。</NoticeBox>
+        <div class="mt-5 flex items-center justify-between gap-3">
+          <ActionButton kind="ghost" @click="navigateTo(redirect)">{{ friendOpened ? '完成' : '先不要' }}</ActionButton>
+          <LineFriendButton class="w-[160px]" @opened="friendOpened = true" />
+        </div>
+      </div>
     </AppPanel>
   </main>
 </template>
