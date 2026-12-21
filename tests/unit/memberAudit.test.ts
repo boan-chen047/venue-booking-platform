@@ -32,3 +32,34 @@ describe('會員管理的操作紀錄（D4、E3）', () => {
     )).toEqual(['禁約到 2026/11/09 10:00 → （空）', '禁約原因 一天內取消太多次 → （空）', '本月未付款 0 次'])
   })
 })
+
+// 公告（D5，migration 025）的操作紀錄。這個檔是 auditText 的測試（會員管理之外也放在這裡）
+describe('公告的操作紀錄（D5）', () => {
+  it('四種操作有中文，也會出現在類型選單', () => {
+    expect(auditActionText('announcement.create')).toBe('發布公告')
+    expect(auditActionText('announcement.update')).toBe('修改公告')
+    expect(auditActionText('announcement.delete')).toBe('刪除公告')
+    expect(auditActionText('announcement.move')).toBe('調整公告順序')
+    expect(Object.keys(AUDIT_ACTIONS)).toEqual(expect.arrayContaining(['announcement.create', 'announcement.update', 'announcement.delete', 'announcement.move']))
+  })
+
+  it('發布：內容、備註、開始日、結束日，日期寫成 2026/11/06', () => {
+    expect(auditChanges(null, { title: '球場整修', note: '整修三天', start_date: '2026-11-06', end_date: '2026-11-08' }))
+      .toEqual(['內容 球場整修', '備註 整修三天', '開始日 2026/11/06', '結束日 2026/11/08'])
+  })
+
+  it('修改：前後一樣的內容只寫一次，改了的寫「前 → 後」', () => {
+    expect(auditChanges({ title: '球場整修', end_date: '2026-11-08' }, { title: '球場整修', end_date: '2026-11-10' }))
+      .toEqual(['內容 球場整修', '結束日 2026/11/08 → 2026/11/10'])
+  })
+
+  it('刪除：沒有備註顯示（空）', () => {
+    expect(auditChanges({ title: '球場整修', note: '', start_date: '2026-11-06', end_date: '2026-11-08' }, null))
+      .toEqual(['內容 球場整修', '備註 （空）', '開始日 2026/11/06', '結束日 2026/11/08'])
+  })
+
+  it('調整順序：「順序 第 2 則 → 第 1 則」', () => {
+    expect(auditChanges({ title: '颱風停館', order: 2 }, { title: '颱風停館', order: 1 })).toEqual(['內容 颱風停館', '順序 第 2 則 → 第 1 則'])
+  })
+})
+

@@ -46,6 +46,7 @@ export type Database = {
           created_by: number
           ends_at: string
           id: number
+          sort_order: number
           starts_at: string
           title: string
           updated_at: string
@@ -56,6 +57,7 @@ export type Database = {
           created_by: number
           ends_at: string
           id?: never
+          sort_order?: number
           starts_at: string
           title: string
           updated_at?: string
@@ -66,6 +68,7 @@ export type Database = {
           created_by?: number
           ends_at?: string
           id?: never
+          sort_order?: number
           starts_at?: string
           title?: string
           updated_at?: string
@@ -882,6 +885,16 @@ export type Database = {
       admin_suspend_user: { Args: { p_admin_id: number; p_user_id: number; p_reason: string }; Returns: Json }
       admin_unsuspend_user: { Args: { p_admin_id: number; p_user_id: number }; Returns: Json }
       admin_lift_ban: { Args: { p_admin_id: number; p_user_id: number }; Returns: Json }
+      admin_create_announcement: {
+        Args: { p_admin_id: number; p_title: string; p_note: string; p_start_date: string; p_end_date: string }
+        Returns: Json
+      }
+      admin_update_announcement: {
+        Args: { p_admin_id: number; p_id: number; p_title: string; p_note: string; p_start_date: string; p_end_date: string }
+        Returns: Json
+      }
+      admin_delete_announcement: { Args: { p_admin_id: number; p_id: number }; Returns: Json }
+      admin_move_announcement: { Args: { p_admin_id: number; p_id: number; p_offset: number }; Returns: Json }
       account_open_items: { Args: { p_user_id: number }; Returns: Json }
       request_account_deletion: { Args: { p_user_id: number; p_line_id_hash: string }; Returns: Json }
       purge_deleted_accounts: { Args: { p_user_id?: number }; Returns: number }

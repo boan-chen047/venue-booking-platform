@@ -73,6 +73,11 @@ export default defineEventHandler(async (event): Promise<AdminAuditLogs> => {
       return period ? `備份 ${period}` : '備份'
     }
     if (l.target_type === 'user' && l.target_id) return userName.get(l.target_id) ?? '已刪除帳號'
+    // 公告（D5）：用紀錄裡存的內容（刪掉的公告也看得出是哪一則）
+    if (l.target_type === 'announcement') {
+      const title = asObject(l.after)?.title ?? asObject(l.before)?.title
+      if (title) return `公告「${String(title)}」`
+    }
     return l.target_id ? `${l.target_type} #${l.target_id}` : l.target_type
   }
 

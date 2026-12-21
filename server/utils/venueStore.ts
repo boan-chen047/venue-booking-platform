@@ -91,12 +91,12 @@ export async function establishedHours(from: string, to: string): Promise<number
   return data.map(r => r.hour)
 }
 
-/** 顯示期間內的公告，由新到舊最多 3 則（D5）。跑馬燈只放標題 */
+/** 顯示期間內的公告，照後台排的順序最多 3 則（D5；12/21 改成手動排序）。跑馬燈只放標題 */
 export async function activeAnnouncements(now: Date = new Date()): Promise<Announcement[]> {
   const iso = now.toISOString()
   const { data, error } = await useDb().from('announcements').select('id, title')
     .lte('starts_at', iso).gt('ends_at', iso)
-    .order('starts_at', { ascending: false }).limit(3)
+    .order('sort_order').order('id').limit(3)
   if (error) dbError('activeAnnouncements', error)
   return data.map(a => ({ id: a.id, text: a.title }))
 }

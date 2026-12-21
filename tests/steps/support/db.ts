@@ -64,7 +64,7 @@ function check<T>(r: { data: T, error: { message: string } | null }, what: strin
   return r.data
 }
 
-/** 清掉所有測試資料。順序照外鍵：模擬銀行的轉帳、退款、通知 → 付款 → 預約（時段跟著刪）→ 暫停開放 → 帳號、場地 */
+/** 清掉所有測試資料。順序照外鍵：模擬銀行的轉帳、退款、通知 → 付款 → 預約（時段跟著刪）→ 暫停開放 → 公告 → 帳號、場地 */
 export async function cleanTestData(): Promise<void> {
   // 已刪除的測試帳號（A2）LINE 編號清空了，用 is_test 找（migration 024：當過測試帳號就一直是 true）
   const users = check(await db.from('users').select('id, line_user_id').or('line_user_id.like.test-%,is_test.eq.true'), '查測試帳號')
@@ -93,6 +93,8 @@ export async function cleanTestData(): Promise<void> {
     check(await db.from('booking_slots').delete().in('venue_id', venueIds), '刪時段')
     check(await db.from('venue_closures').delete().in('venue_id', venueIds), '刪暫停開放')
   }
+  // 測試發的公告（D5）：都在測試帳號名下（王經理是長久保留的 TEST）。真的管理者發的不動
+  if (userIds.length) check(await db.from('announcements').delete().in('created_by', userIds), '刪測試的公告')
   // 長久保留的測試帳號（TEST）不刪：它的預約、付款上面已經清掉了
   const keep = new Set<string>(Object.values(PEOPLE).filter(p => 'persistent' in p && p.persistent).map(p => p.lineUserId))
   const removable = users.filter(u => !keep.has(u.line_user_id ?? '')).map(u => u.id)

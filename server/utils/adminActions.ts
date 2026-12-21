@@ -44,7 +44,8 @@ interface RawConflict {
 export async function callAdminFunction<T extends Record<string, unknown>>(
   name: 'admin_create_venue' | 'admin_update_venue' | 'admin_create_closure' | 'admin_cancel_closure'
     | 'admin_add_venue_photo' | 'admin_delete_venue_photo' | 'admin_move_venue_photo'
-    | 'admin_suspend_user' | 'admin_unsuspend_user' | 'admin_lift_ban',
+    | 'admin_suspend_user' | 'admin_unsuspend_user' | 'admin_lift_ban'
+    | 'admin_create_announcement' | 'admin_update_announcement' | 'admin_delete_announcement' | 'admin_move_announcement',
   args: Record<string, unknown>,
 ): Promise<T> {
   const db = useDb()

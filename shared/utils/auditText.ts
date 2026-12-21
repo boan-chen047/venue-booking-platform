@@ -19,6 +19,10 @@ export const AUDIT_ACTIONS: Record<string, string> = {
   'user.suspend': '停權',
   'user.unsuspend': '解除停權',
   'user.lift_ban': '提前解除禁約',
+  'announcement.create': '發布公告',
+  'announcement.update': '修改公告',
+  'announcement.delete': '刪除公告',
+  'announcement.move': '調整公告順序',
 }
 
 export function auditActionText(action: string): string {
@@ -33,6 +37,7 @@ const FIELD: Record<string, string> = {
   photo: '照片', position: '位置',
   period: '備份日期', status: '結果', error: '失敗原因',
   banned_until: '禁約到', ban_reason: '禁約原因', unpaid_count: '本月未付款',
+  title: '內容', note: '備註', start_date: '開始日', end_date: '結束日', order: '順序',
 }
 
 /** 不顯示的欄位：內部編號、照片的完整網址（留著查問題用，畫面看檔名就好） */
@@ -45,6 +50,8 @@ function show(key: string, value: unknown): string {
   if (key === 'capacity') return `${value} 人`
   if (key === 'is_active') return value ? '啟用' : '停用'
   if (key === 'position') return `第 ${value} 張`
+  if (key === 'order') return `第 ${value} 則`
+  if (key === 'start_date' || key === 'end_date') return String(value).replaceAll('-', '/')
   if (key === 'status' && (value === 'success' || value === 'failed')) return value === 'success' ? '成功' : '失敗'
   if (key === 'banned_until') return new Date(String(value)).toLocaleString('zh-TW', { timeZone: 'Asia/Taipei', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false })
   if (key === 'ban_reason') return value === 'cancel_limit' ? '一天內取消太多次' : '未付款累計 3 次'

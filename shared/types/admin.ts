@@ -229,14 +229,19 @@ export interface AdminUserDetail {
   is_line_friend: boolean
 }
 
-/** GET /api/admin/announcements */
+/** GET /api/admin/announcements：還沒結束的照首頁順序在前，已結束的在後 */
 export interface AdminAnnouncements {
   items: {
     id: number
+    /** 跑馬燈顯示的內容 */
     title: string
-    content: string
+    /** 備註，只有後台看得到（資料庫的 content） */
+    note: string
     starts_at: string
     ends_at: string
+    /** 顯示期間的台灣日期，修改表單用；end_date 是最後一個還顯示的日期 */
+    start_date: string
+    end_date: string
     state: 'showing' | 'upcoming' | 'ended'
   }[]
 }

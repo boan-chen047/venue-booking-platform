@@ -55,6 +55,14 @@ Then(re('操作紀錄最新一筆是「([^」]+)」'), async ({ world }, action:
   expect(auditActionText((await latest(world)).action)).toBe(action)
 })
 
+// 公告（D5）：發布的修改前是空的、刪除的修改後是空的
+Then(re('操作紀錄最新一筆是「([^」]+)」，修改前(?:是空的|有「([^」]+)」)，修改後(?:是空的|有「([^」]+)」)'), async ({ world }, action: string, before?: string, after?: string) => {
+  const log = await latest(world)
+  expect(auditActionText(log.action)).toBe(action)
+  expect(holds(log.before, before ?? '空的'), `修改前：${JSON.stringify(log.before)}`).toBe(true)
+  expect(holds(log.after, after ?? '空的'), `修改後：${JSON.stringify(log.after)}`).toBe(true)
+})
+
 // 停權（D4）：對象是那位會員（後台顯示遮罩後的姓名，跟會員列表一樣）
 Then(re(`操作紀錄最新一筆是「(.+)」，對象是${P}，修改後有「(.+)」`), async ({ world }, action: string, who: string, text: string) => {
   const log = await latest(world)
