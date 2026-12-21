@@ -43,6 +43,16 @@ const FIELD: Record<string, string> = {
 /** 不顯示的欄位：內部編號、照片的完整網址（留著查問題用，畫面看檔名就好） */
 const HIDDEN = new Set(['venue_id', 'photo_url'])
 
+// 台灣時間「2026/12/06 14:15」。自己組字串，不用 toLocaleString('zh-TW')：
+// 不同版本的 Node（ICU）排出來的空白、分隔字元不一樣，本機過了、GitHub Actions 會失敗（12/21）
+function taipeiDateTime(iso: string): string {
+  const parts = new Intl.DateTimeFormat('en-US', {
+    timeZone: 'Asia/Taipei', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
+  }).formatToParts(new Date(iso))
+  const p = Object.fromEntries(parts.map(x => [x.type, x.value]))
+  return `${p.year}/${p.month}/${p.day} ${p.hour}:${p.minute}`
+}
+
 function show(key: string, value: unknown): string {
   if (value === null || value === undefined || value === '') return '（空）'
   if (key === 'open_hour' || key === 'close_hour' || key === 'start_hour' || key === 'end_hour') return formatHour(Number(value))
@@ -53,7 +63,7 @@ function show(key: string, value: unknown): string {
   if (key === 'order') return `第 ${value} 則`
   if (key === 'start_date' || key === 'end_date') return String(value).replaceAll('-', '/')
   if (key === 'status' && (value === 'success' || value === 'failed')) return value === 'success' ? '成功' : '失敗'
-  if (key === 'banned_until') return new Date(String(value)).toLocaleString('zh-TW', { timeZone: 'Asia/Taipei', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false })
+  if (key === 'banned_until') return taipeiDateTime(String(value))
   if (key === 'ban_reason') return value === 'cancel_limit' ? '一天內取消太多次' : '未付款累計 3 次'
   if (key === 'unpaid_count') return `${value} 次`
   return String(value)

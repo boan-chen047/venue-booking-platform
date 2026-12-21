@@ -19,3 +19,9 @@ create table if not exists storage.buckets (
   file_size_limit    bigint,
   allowed_mime_types text[]
 );
+
+-- 024 在檔案中間用 cron.schedule 排每天清除刪除帳號的排程（不像 012～014、023 整支都是排程，CI 可以跳過）。
+-- 一般的 PostgreSQL 沒有 pg_cron，這裡給一個什麼都不做的替身，讓 024 套得上去（12/21）。
+create schema if not exists cron;
+create function cron.schedule(job_name text, schedule text, command text) returns bigint
+language sql as $$ select 0::bigint $$;
