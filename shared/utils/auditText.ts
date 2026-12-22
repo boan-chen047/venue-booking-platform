@@ -1,7 +1,7 @@
 // 操作紀錄（E3）的中文：操作類型代碼 → 中文、修改前後的欄位 → 「價格 300 → 350」這種一行一行的說明。
 // 後端存代碼、前端只在這裡換中文（跟 StatusChip 同一個做法），改說法不用動資料庫。
 import { equipmentText } from './equipment'
-import { formatHour } from './slot'
+import { formatHour, taipeiDateTime } from './slot'
 
 /** 操作類型代碼 → 中文（E3 情境的「操作類型」欄）；順序就是類型選單的順序 */
 export const AUDIT_ACTIONS: Record<string, string> = {
@@ -45,16 +45,6 @@ const FIELD: Record<string, string> = {
 
 /** 不顯示的欄位：內部編號、照片的完整網址（留著查問題用，畫面看檔名就好） */
 const HIDDEN = new Set(['venue_id', 'photo_url'])
-
-// 台灣時間「2026/12/06 14:15」。自己組字串，不用 toLocaleString('zh-TW')：
-// 不同版本的 Node（ICU）排出來的空白、分隔字元不一樣，本機過了、GitHub Actions 會失敗（12/21）
-function taipeiDateTime(iso: string): string {
-  const parts = new Intl.DateTimeFormat('en-US', {
-    timeZone: 'Asia/Taipei', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
-  }).formatToParts(new Date(iso))
-  const p = Object.fromEntries(parts.map(x => [x.type, x.value]))
-  return `${p.year}/${p.month}/${p.day} ${p.hour}:${p.minute}`
-}
 
 function show(key: string, value: unknown): string {
   if (value === null || value === undefined || value === '') return '（空）'

@@ -146,3 +146,15 @@ export function formatSlotDate(date: string): string {
 export function formatHour(hour: number): string {
   return `${String(hour).padStart(2, '0')}:00`
 }
+
+/**
+ * 台灣時間「2026/12/06 14:15」。畫面上的日期時間都用這個，不用 toLocaleString('zh-TW')：
+ * 不同版本的 Node、瀏覽器（ICU）排出來的空白、分隔字元不一樣，伺服器和瀏覽器的文字可能對不起來（12/21、12/22）
+ */
+export function taipeiDateTime(iso: string): string {
+  const parts = new Intl.DateTimeFormat('en-US', {
+    timeZone: 'Asia/Taipei', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
+  }).formatToParts(new Date(iso))
+  const p = Object.fromEntries(parts.map(x => [x.type, x.value]))
+  return `${p.year}/${p.month}/${p.day} ${p.hour}:${p.minute}`
+}

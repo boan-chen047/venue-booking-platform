@@ -6,6 +6,7 @@ import { dateText, monthText, money, recentMonths, shortDateTime } from '../../.
 describe('後台的文字', () => {
   it('shortDateTime：「12/21 08:05」台北時間', () => {
     expect(shortDateTime('2026-12-21T00:05:00Z')).toBe('12/21 08:05')
+    expect(shortDateTime('2026-12-20T16:00:00Z')).toBe('12/21 00:00')
   })
 
   it('dateText：「2026/12/21」台北時間', () => {

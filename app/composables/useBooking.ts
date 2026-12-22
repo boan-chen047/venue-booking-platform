@@ -1,6 +1,6 @@
 // 讀一筆預約明細（GET /api/bookings/{id}），預約明細頁和付款結果頁共用。
 import type { BookingDetail, RefundInfo } from '#shared/types/booking'
-import { formatHour, formatSlotDate } from '#shared/utils/slot'
+import { formatHour, formatSlotDate, taipeiDateTime } from '#shared/utils/slot'
 
 /**
  * 預約明細的快取名稱。明細、取消、退款結果、收據、付款結果這幾頁讀的是同一份資料（同一個名稱）。
@@ -52,7 +52,7 @@ export function lateReasonText(reason: 'cancelled' | 'started' | 'taken' | null)
 
 /** 「2026/11/13 15:02」台北時間 */
 export function dateTimeText(iso: string): string {
-  return new Date(iso).toLocaleString('zh-TW', { timeZone: 'Asia/Taipei', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false })
+  return taipeiDateTime(iso)
 }
 
 /**

@@ -15,6 +15,7 @@ import {
   overlapHours,
   todayTaipei,
   venueRange,
+  taipeiDateTime,
 } from '#shared/utils/slot'
 
 // 規則來源：02 選擇器、功能清單 B1-Q1、B2（最晚開場前 15 分鐘，剛好 15 分鐘整還可以，多一秒就不行）
@@ -194,5 +195,20 @@ describe('venueRange、distinctRanges 開放時間', () => {
 describe('formatHour', () => {
   it.each([[0, '00:00'], [9, '09:00'], [18, '18:00'], [24, '24:00']])('%i → %s', (hour, expected) => {
     expect(formatHour(hour)).toBe(expected)
+  })
+})
+
+describe('taipeiDateTime 台灣時間「2026/12/06 14:15」', () => {
+  it.each([
+    ['2026-12-06T06:15:00Z', '2026/12/06 14:15'],
+    ['2026-12-31T16:00:00Z', '2027/01/01 00:00'], // 半夜是 00，不是 24
+    ['2026-12-31T15:59:59+00:00', '2026/12/31 23:59'],
+  ])('%s → %s', (iso, text) => {
+    expect(taipeiDateTime(iso)).toBe(text)
+  })
+
+  // 12/22：Node 24.24 的 toLocaleString('zh-TW') 日期和時間中間不是一般空白，GitHub Actions 失敗過
+  it('只有數字、斜線、冒號和一個一般空白', () => {
+    expect(taipeiDateTime('2026-12-06T06:15:00Z')).toMatch(/^[0-9/]{10} [0-9:]{5}$/)
   })
 })

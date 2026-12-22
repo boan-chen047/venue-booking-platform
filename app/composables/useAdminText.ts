@@ -1,14 +1,14 @@
 // 後台各頁共用的文字整理。
-import { todayTaipei } from '#shared/utils/slot'
+import { taipeiDateTime, todayTaipei } from '#shared/utils/slot'
 
 /** 「11/08 14:38」台北時間（後台列表用，同一年的資料不用每列都寫年份） */
 export function shortDateTime(iso: string): string {
-  return new Date(iso).toLocaleString('zh-TW', { timeZone: 'Asia/Taipei', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false })
+  return taipeiDateTime(iso).slice(5)
 }
 
 /** 「2026/11/08」台北時間 */
 export function dateText(iso: string): string {
-  return new Date(iso).toLocaleDateString('zh-TW', { timeZone: 'Asia/Taipei', year: 'numeric', month: '2-digit', day: '2-digit' })
+  return taipeiDateTime(iso).slice(0, 10)
 }
 
 /** 12345 → $12,345 */
