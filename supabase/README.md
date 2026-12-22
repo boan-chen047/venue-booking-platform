@@ -34,6 +34,7 @@
 | `20261221000025_admin_announcements.sql` | 後台公告（D5）：`announcements` 加 `sort_order`（手動排序，12/21 使用者決定；舊公告照開始日由新到舊編號）；`admin_create_announcement`（排最前面）、`admin_update_announcement`（只記改了的欄位，沒改不寫）、`admin_delete_announcement`、`admin_move_announcement`（跟還沒結束的旁邊那一則對調），同一個交易確認管理者、鎖公告表、寫入、記操作紀錄。顯示期間用台灣日期（結束日隔天 00:00 結束）。**要先套這支再推程式**：新程式的首頁和後台列表都照 `sort_order` 排 | ✅ 12/21（用 `supabase db push`） |
 | `20261222000026_announcement_times.sql` | 公告的顯示期間精確到分（D5）：新增收時間的 `admin_create_announcement`、`admin_update_announcement`；第 25 支收日期的兩支改成換算後呼叫新的，舊程式照常能用。操作紀錄改記開始、結束的時間。資料表不變。**要先套這支再推程式** | ✅ 12/22（用 `supabase db push`） |
 | `20261222000027_reminder_attempts.sql` | 前一天 LINE 提醒（E2）：`line_reminders.attempts` 的上限從 3 改成 4（第一次＋重試 3 次） | ✅ 12/22 |
+| `20261222000028_account_open_items_fix.sql` | 刪除帳號前「還沒處理完的項目」修正兩個錯（A2）：退款失敗過、後來成功的不再擋住刪除和 30 天後的清空；重複付款還沒填退款帳戶的要擋下。只重新定義 `account_open_items`，資料不動，不用配合部署。資料庫測試 14 條（`tests/db/account_deletion.test.ts`） | ⬜ 還沒套用 |
 | `seed.sql` | 範例資料：10 個場地（12/01 從 6 個補到 10 個）、2 個開發用帳號、3 則公告。只在資料庫還沒有場地時才新增；正式資料庫的 4 個新場地 12/01 用 SQL 另外補了（見正式資料快照） | ✅ |
 
 正式資料庫的 pg_cron 現在有 6 個排程：`confirm-refunds`（每分鐘查退款）、`expire-bookings`（每分鐘釋放逾時的待付款）、`query-payments`（每 5 分鐘查付款）、`reset-unpaid`（每月 1 日歸零未付款次數）、`daily-backup`（每天 00:00 備份）、`purge-deleted-accounts`（每天 00:05 清空刪除滿 30 天的帳號）。前四個 11/29 打開（第 12～14 支），備份 12/10 打開（第 23 支），清空帳號 12/21 打開（第 24 支）。

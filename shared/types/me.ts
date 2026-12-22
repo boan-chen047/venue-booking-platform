@@ -32,7 +32,7 @@ export interface ProfileBody {
   phone: string
 }
 
-/** 刪除帳號前要先處理的項目的狀態（migration 024 account_open_items） */
+/** 刪除帳號前要先處理的項目的狀態（account_open_items，最新版在 migration 028） */
 export type OpenItemState = 'pending' | 'payment_confirming' | 'paid' | 'refund_pending' | 'refund_processing' | 'refund_confirming' | 'refund_failed'
 
 /** 刪除帳號前要先處理的一筆預約或退款 */
