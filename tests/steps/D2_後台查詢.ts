@@ -66,7 +66,7 @@ Then(re('這筆付款的付款方式是「(.+)」，有付款時間'), async ({ 
 
 type ReportTotals = { received: number, refunded: number, refunding: number, net: number }
 
-/** 這個月報表現在的數字（直接問 API）。測試跑在正式資料庫，這個月可能已經有別的付款，所以畫面上的數字是「原本的＋情境做的」 */
+/** 這個月報表現在的數字（直接問 API）。開發模式只算測試帳號的；同一個情境可能已經有別筆付款，所以畫面上的數字是「原本的＋情境做的」 */
 async function monthReport(world: World): Promise<ReportTotals> {
   const r = await world.api('王經理', 'GET', `/api/admin/reports?period=month&month=${todayTaipei().slice(0, 7)}`)
   expect(r.status, JSON.stringify(r.body)).toBe(200)

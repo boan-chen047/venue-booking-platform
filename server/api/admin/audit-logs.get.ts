@@ -1,6 +1,8 @@
 // GET /api/admin/audit-logs?y=&m=&d=&admin_id=&action=&q=：操作紀錄（04 API 表 E3）。只有查詢，沒有修改刪除。
 // 12/22 改用後台共用的查詢列：年月日（沒帶是這個月，原本是起訖日期）、操作人、類型、關鍵字。
 // 期間、操作人、類型直接交給資料庫；關鍵字（模糊搜尋）比對對象、操作人、類型和修改內容的文字，在程式裡比。
+// 測試帳號做的預設不列（12/23 使用者決定）：BDD 每晚留下幾百筆，會把真的操作擠掉。選了操作人就照選的列，包含測試帳號，
+// 有人在本機用測試帳號改到真的場地時還查得到。開發模式（本機、BDD）相反，預設只列測試帳號的，跟備份、報表同一個做法。
 import type { AdminAuditLogs } from '#shared/types/admin'
 import { AUDIT_ACTIONS, auditActionText, auditChanges } from '#shared/utils/auditText'
 import { matchesKeyword } from '#shared/utils/keyword'
@@ -21,10 +23,10 @@ export default defineEventHandler(async (event): Promise<AdminAuditLogs> => {
   const action = typeof query.action === 'string' && Object.hasOwn(AUDIT_ACTIONS, query.action) ? query.action : ''
   const db = useDb()
 
-  let q = db.from('audit_logs').select('id, created_at, admin_id, action, target_type, target_id, before, after')
+  let q = db.from('audit_logs').select('id, created_at, admin_id, action, target_type, target_id, before, after, operator:users!inner(is_test)')
     .gte('created_at', from).lt('created_at', to)
     .order('created_at', { ascending: false }).order('id', { ascending: false }).limit(LIMIT)
-  if (byAdmin) q = q.eq('admin_id', adminId)
+  q = byAdmin ? q.eq('admin_id', adminId) : q.eq('operator.is_test', Boolean(import.meta.dev))
   if (action) q = q.eq('action', action)
   const { data: logs, error } = await q
   if (error) dbError('admin.audit.list', error)

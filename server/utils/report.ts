@@ -12,10 +12,12 @@
 //   各場地   收款（照入帳時間，付款屬於哪個場地看它的預約）和使用率
 //   成交與流失 這段期間送出的預約，後來付款成功、取消退款、沒付款、還在等付款的各幾筆
 //   顧客     這段期間新加入的會員；有付款的顧客幾位，其中幾位以前就付過款（回頭客）
+// 測試帳號不算（12/23 使用者決定）：正式環境只算真的會員，開發模式（本機、BDD）只算測試帳號，跟備份、LINE 提醒同一個做法。
 import type { AdminReport, ReportPeriodKind } from '#shared/types/admin'
 import { overlapHours } from '#shared/utils/slot'
 
 const DAY_MS = 24 * 3600e3
+const IS_TEST = Boolean(import.meta.dev)
 const pad = (n: number) => String(n).padStart(2, '0')
 
 /** 期間的時間範圍 [from, to) 給付款、退款時間用；日期範圍 [firstDate, endDate) 給場次日期用 */
@@ -70,8 +72,8 @@ const amountOf = (p: { amount: number, received_amount: number | null }) => p.re
 async function totalsBetween(from: string, to: string): Promise<{ received: number, refunded: number }> {
   const db = useDb()
   const [paid, refunded] = await Promise.all([
-    fetchAll('admin.reports.prev_paid', (a, b) => db.from('payments').select('amount, received_amount').in('status', ['paid', 'refunded']).gte('paid_at', from).lt('paid_at', to).order('id').range(a, b)),
-    fetchAll('admin.reports.prev_refunded', (a, b) => db.from('refunds').select('amount').eq('status', 'succeeded').gte('succeeded_at', from).lt('succeeded_at', to).order('id').range(a, b)),
+    fetchAll('admin.reports.prev_paid', (a, b) => db.from('payments').select('amount, received_amount, booking:bookings!inner(user:users!inner(is_test))').eq('booking.user.is_test', IS_TEST).in('status', ['paid', 'refunded']).gte('paid_at', from).lt('paid_at', to).order('id').range(a, b)),
+    fetchAll('admin.reports.prev_refunded', (a, b) => db.from('refunds').select('amount, booking:bookings!inner(user:users!inner(is_test))').eq('booking.user.is_test', IS_TEST).eq('status', 'succeeded').gte('succeeded_at', from).lt('succeeded_at', to).order('id').range(a, b)),
   ])
   return { received: paid.reduce((s, p) => s + amountOf(p), 0), refunded: refunded.reduce((s, r) => s + r.amount, 0) }
 }
@@ -87,14 +89,14 @@ export async function buildReport(period: ReportPeriodKind, value: string): Prom
   // 加總用的表都要讀完：一次最多回 1000 筆（fetchAll）
   const [paid, refunded, refunding, venues, bookings, closures, created, newMembers, prev] = await Promise.all([
     // 金額不符經核實的，收到的是 received_amount（12/07 ACID 檢查 F1；12/08 起後台不做核實，暫時不會出現）
-    fetchAll('admin.reports.paid', (a, b) => db.from('payments').select('amount, received_amount, paid_at, booking:bookings(venue_id, user_id)').in('status', ['paid', 'refunded']).gte('paid_at', range.from).lt('paid_at', range.to).order('id').range(a, b)),
-    fetchAll('admin.reports.refunded', (a, b) => db.from('refunds').select('amount, succeeded_at').eq('status', 'succeeded').gte('succeeded_at', range.from).lt('succeeded_at', range.to).order('id').range(a, b)),
-    fetchAll('admin.reports.refunding', (a, b) => db.from('refunds').select('amount').in('status', ['processing', 'confirming']).gte('created_at', range.from).lt('created_at', range.to).order('id').range(a, b)),
+    fetchAll('admin.reports.paid', (a, b) => db.from('payments').select('amount, received_amount, paid_at, booking:bookings!inner(venue_id, user_id, user:users!inner(is_test))').eq('booking.user.is_test', IS_TEST).in('status', ['paid', 'refunded']).gte('paid_at', range.from).lt('paid_at', range.to).order('id').range(a, b)),
+    fetchAll('admin.reports.refunded', (a, b) => db.from('refunds').select('amount, succeeded_at, booking:bookings!inner(user:users!inner(is_test))').eq('booking.user.is_test', IS_TEST).eq('status', 'succeeded').gte('succeeded_at', range.from).lt('succeeded_at', range.to).order('id').range(a, b)),
+    fetchAll('admin.reports.refunding', (a, b) => db.from('refunds').select('amount, booking:bookings!inner(user:users!inner(is_test))').eq('booking.user.is_test', IS_TEST).in('status', ['processing', 'confirming']).gte('created_at', range.from).lt('created_at', range.to).order('id').range(a, b)),
     db.from('venues').select('id, name, open_hour, close_hour').eq('is_active', true).order('sort_order').order('id'),
-    fetchAll('admin.reports.bookings', (a, b) => db.from('bookings').select('venue_id, date, start_hour, hours').eq('status', 'paid').gte('date', range.firstDate).lt('date', range.endDate).order('id').range(a, b)),
+    fetchAll('admin.reports.bookings', (a, b) => db.from('bookings').select('venue_id, date, start_hour, hours, user:users!inner(is_test)').eq('user.is_test', IS_TEST).eq('status', 'paid').gte('date', range.firstDate).lt('date', range.endDate).order('id').range(a, b)),
     fetchAll('admin.reports.closures', (a, b) => db.from('venue_closures').select('venue_id, start_hour, end_hour').gte('date', range.firstDate).lt('date', range.endDate).order('id').range(a, b)),
-    fetchAll('admin.reports.created', (a, b) => db.from('bookings').select('status, paid_at').gte('created_at', range.from).lt('created_at', range.to).order('id').range(a, b)),
-    db.from('users').select('id', { count: 'exact', head: true }).gte('created_at', range.from).lt('created_at', range.to),
+    fetchAll('admin.reports.created', (a, b) => db.from('bookings').select('status, paid_at, user:users!inner(is_test)').eq('user.is_test', IS_TEST).gte('created_at', range.from).lt('created_at', range.to).order('id').range(a, b)),
+    db.from('users').select('id', { count: 'exact', head: true }).eq('is_test', IS_TEST).gte('created_at', range.from).lt('created_at', range.to),
     totalsBetween(prevRange.from, prevRange.to),
   ])
   if (venues.error) dbError('admin.reports.venues', venues.error)
@@ -194,7 +196,7 @@ export async function buildReport(period: ReportPeriodKind, value: string): Prom
 /** 一段時間裡收到的錢和筆數（照入帳時間）。付款記錄的「已收款」用這個，跟報表的「收款」同一套算法，數字才會一樣（決策紀錄 12/10） */
 export async function receivedBetween(from: string, to: string): Promise<{ received: number, count: number }> {
   const db = useDb()
-  const rows = await fetchAll('admin.payments.received', (a, b) => db.from('payments').select('amount, received_amount')
-    .in('status', ['paid', 'refunded']).gte('paid_at', from).lt('paid_at', to).order('id').range(a, b))
+  const rows = await fetchAll('admin.payments.received', (a, b) => db.from('payments').select('amount, received_amount, booking:bookings!inner(user:users!inner(is_test))')
+    .eq('booking.user.is_test', IS_TEST).in('status', ['paid', 'refunded']).gte('paid_at', from).lt('paid_at', to).order('id').range(a, b))
   return { received: rows.reduce((sum, p) => sum + amountOf(p), 0), count: rows.length }
 }

@@ -236,7 +236,8 @@ function from(name: string) {
   const q = {
     select: () => q,
     order: () => q,
-    eq: (k: string, v: unknown) => keep(r => r[k] === v),
+    // is_test 可能在關聯的預約、會員上（booking.user.is_test）；資料沒寫的就是真的會員
+    eq: (k: string, v: unknown) => keep(r => (k.endsWith('is_test') ? k.split('.').reduce<unknown>((o, p) => (o as Row | undefined)?.[p], r) ?? false : r[k]) === v),
     in: (k: string, vs: unknown[]) => keep(r => vs.includes(r[k])),
     not: (k: string) => keep(r => r[k] !== null),
     gte: (k: string, v: unknown) => keep(r => r[k] !== null && val(r[k]) >= val(v)),
@@ -314,6 +315,28 @@ describe('buildReport 圖表（12/22）', () => {
     const { funnel: f } = await buildReport('month', '2026-11')
     expect(f).toEqual({ submitted: 9, paid: 5, cancelled_after_paid: 3, unpaid: 2, waiting: 2 })
     expect(f.paid + f.unpaid + f.waiting).toBe(f.submitted)
+  })
+
+  it('測試帳號的付款、退款、預約、會員都不算（12/23）', async () => {
+    const user = { is_test: true }
+    const at = '2026-11-10T02:00:00Z'
+    tables.payments = [pay(at, 300, 1, 1), pay(at, 900, 1, 9, { booking: { venue_id: 1, user_id: 9, user } }), pay('2026-10-10T02:00:00Z', 900, 1, 9, { booking: { venue_id: 1, user_id: 9, user } })]
+    tables.refunds = [
+      { status: 'succeeded', amount: 900, succeeded_at: at, created_at: at, booking: { user } },
+      { status: 'succeeded', amount: 900, succeeded_at: '2026-10-10T02:00:00Z', created_at: at, booking: { user } },
+      { status: 'confirming', amount: 900, succeeded_at: null, created_at: at, booking: { user } },
+    ]
+    tables.bookings = [
+      { venue_id: 1, user_id: 1, date: '2026-11-12', start_hour: 9, hours: 1, status: 'paid', paid_at: at, created_at: at },
+      { venue_id: 1, user_id: 9, date: '2026-11-12', start_hour: 10, hours: 3, status: 'paid', paid_at: at, created_at: at, user },
+    ]
+    tables.users = [{ id: 1, created_at: at }, { id: 9, created_at: at, is_test: true }]
+    const r = await buildReport('month', '2026-11')
+    expect(r).toMatchObject({ received: 300, refunded: 0, refunding: 0, net: 300, previous: { received: 0, refunded: 0 }, funnel: { submitted: 1 }, customers: { new_members: 1, paying: 1 } })
+    expect(r.venues[0]).toMatchObject({ paid_hours: 1, revenue: 300 })
+    expect(r.heatmap.cells.flat().reduce((a, b) => a + b, 0)).toBe(1)
+    // 付款記錄的「已收款」跟報表一樣
+    expect(await receivedBetween('2026-11-01T00:00:00+08:00', '2026-12-01T00:00:00+08:00')).toEqual({ received: 300, count: 1 })
   })
 
   it('顧客：同一位付兩次算一位；這段期間以前付過款才算回頭客', async () => {

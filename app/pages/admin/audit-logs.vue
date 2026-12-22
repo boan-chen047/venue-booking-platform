@@ -18,11 +18,14 @@ const selects = computed(() => [
   { key: 'admin_id', label: '操作人', all: '全部操作人', width: 'w-[148px]', options: (data.value?.admins ?? []).map(a => ({ value: String(a.id), label: a.name })) },
   { key: 'action', label: '類型', all: '全部類型', width: 'w-[156px]', options: (data.value?.actions ?? []).map(a => ({ value: a, label: auditActionText(a) })) },
 ])
+
+// 開發模式相反，預設只列測試帳號的（server/api/admin/audit-logs.get.ts）
+const testNote = import.meta.dev ? '開發模式預設只列測試帳號的操作。' : '測試帳號的操作預設不列，要看請在「操作人」選它。'
 </script>
 
 <template>
   <div>
-    <PageHead title="操作紀錄" description="管理者所有會改資料的操作都記在這裡，只能看、不能改。">
+    <PageHead title="操作紀錄" :description="`管理者所有會改資料的操作都記在這裡，只能看、不能改。${testNote}`">
       <QueryBar :period="{ value: data?.period }" :selects="selects" :search="{ placeholder: '對象或修改內容' }" />
     </PageHead>
 
