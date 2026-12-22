@@ -2,6 +2,7 @@
 // 和預約明細頁、前往付款的共用步驟（C1 也會用到）。
 import { expect, type Page } from '@playwright/test'
 import { Given, Then, When, type World } from './fixtures'
+import { failReads } from './P1_頁面'
 import { D, H, P } from './共用'
 import { check, db, type PersonName } from './support/db'
 import { realDate, zhDate } from './support/dates'
@@ -154,3 +155,28 @@ When(re(`${P}繞過畫面，直接要求前往付款`), async ({ world }, who: s
   await world.api(who, 'POST', `/api/bookings/${world.lastBooking(who as PersonName)}/payments`)
 })
 
+// ─────────────── 說明看不看得到、讀不到時段（12/22）───────────────
+
+Then(re('這段說明就在畫面上，可以按「(.+)」'), async ({ world }, link: string) => {
+  const notice = world.page.getByRole('alert').filter({ hasText: '還沒付款' })
+  await expect(notice).toBeInViewport({ ratio: 1 })
+  // 沒有被底部固定列蓋住：說明正中央那一點，最上層就是說明自己
+  await expect.poll(() => notice.evaluate((el) => {
+    const r = el.getBoundingClientRect()
+    return el.contains(document.elementFromPoint(r.left + r.width / 2, r.bottom - 4))
+  })).toBe(true)
+  await notice.getByRole('link', { name: link }).click()
+  await expect(world.page).toHaveURL(url => url.pathname === '/my/payments')
+})
+
+When(re(`${P}換一天，但伺服器讀不到時段`), async ({ world }, who: string) => {
+  const page = await world.use(who)
+  await failReads(page, `/api/venues/${world.venueId('A 羽球場')}/slots`)
+  await page.locator('.day[aria-pressed="false"]').last().click()
+})
+
+Then(re(`${P}看得到這天的時段`), async ({ world }, who: string) => {
+  const page = (await world.actor(who)).page
+  await expect(slotButton(page, 18)).toBeVisible()
+  await expect(page.getByTestId('load-failed')).toHaveCount(0)
+})

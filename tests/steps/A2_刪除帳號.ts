@@ -462,3 +462,9 @@ Then(re(`${P}看不到以前的預約`), async ({ world }, who: string) => {
 Then(re(`系統不再保留${P} LINE 帳號編號的雜湊值`), async ({ world }, who: string) => {
   expect((await userRow(oldIdOf(world, who))).line_id_hash).toBeNull()
 })
+
+Then(re('提示裡有到「(付／退款|我的預約)」的連結'), async ({ world }, name: string) => {
+  const links = world.page.getByTestId('deletion-blocked').getByRole('link')
+  await expect(links).toHaveText([`到「${name}」處理`])
+  await expect(links).toHaveAttribute('href', name === '我的預約' ? '/my/bookings' : '/my/payments')
+})

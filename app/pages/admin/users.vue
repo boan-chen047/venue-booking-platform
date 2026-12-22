@@ -9,15 +9,16 @@ definePageMeta({ layout: 'admin', middleware: 'admin' })
 useHead({ title: '會員管理｜後台' })
 
 const route = useRoute()
-const { data, refresh: refreshList } = await useFetch<AdminUsers>('/api/admin/users', {
+const { data, refresh: refreshList, error, status } = await useFetch<AdminUsers>('/api/admin/users', {
   query: computed(() => ({ y: route.query.y, m: route.query.m, d: route.query.d, state: route.query.state, q: route.query.q })),
 })
 
 const selectedId = computed(() => (typeof route.query.id === 'string' && /^\d+$/.test(route.query.id) ? route.query.id : null))
 // 沒有選人的時候不查
-const { data: detail, refresh: refreshDetail } = await useAsyncData<AdminUserDetail | null>(
+// 找不到這個人（網址帶舊的編號）當成沒選；其他錯誤留著，右邊才說得出是讀取失敗
+const { data: detail, refresh: refreshDetail, error: detailError, status: detailStatus } = await useAsyncData<AdminUserDetail | null>(
   'admin-user-detail',
-  () => (selectedId.value ? useRequestFetch()<AdminUserDetail>(`/api/admin/users/${selectedId.value}`).catch(() => null) : Promise.resolve(null)),
+  () => (selectedId.value ? useRequestFetch()<AdminUserDetail>(`/api/admin/users/${selectedId.value}`).catch((e) => { if (e?.statusCode === 404) return null; throw e }) : Promise.resolve(null)),
   { watch: [selectedId] },
 )
 
@@ -98,6 +99,7 @@ async function act(path: 'suspend' | 'unsuspend' | 'lift-ban', body?: Record<str
       <QueryBar :period="{ value: data?.period, allowAll: true }" :selects="stateSelect" :search="{ placeholder: '姓名或電話' }" />
     </PageHead>
 
+    <LoadFailed v-if="error" what="會員" :error="error" :busy="status === 'pending'" @retry="refreshList()" />
     <div v-if="data" class="grid items-start gap-6 xl:grid-cols-[1fr_380px]">
       <AppPanel body="white" class="[&>div]:p-0">
         <p v-if="!data.items.length" class="p-[22px] text-muted-foreground">找不到符合的會員。</p>
@@ -164,6 +166,7 @@ async function act(path: 'suspend' | 'unsuspend' | 'lift-ban', body?: Record<str
           <p>解除後，{{ detail.name }}馬上可以預約，本月的未付款次數歸零。</p>
         </ConfirmDialog>
       </AppPanel>
+      <LoadFailed v-else-if="detailError" what="這位會員的資料" :error="detailError" :busy="detailStatus === 'pending'" @retry="refreshDetail()" />
       <AppPanel v-else body="white">
         <p class="text-muted-foreground">在左邊按「查看」，這裡會顯示那位會員的完整資料。</p>
       </AppPanel>

@@ -11,7 +11,7 @@ useHead({ title: '操作紀錄｜後台' })
 
 const route = useRoute()
 const query = computed(() => ({ y: route.query.y, m: route.query.m, d: route.query.d, admin_id: route.query.admin_id, action: route.query.action, q: route.query.q }))
-const { data } = await useFetch<AdminAuditLogs>('/api/admin/audit-logs', { query })
+const { data, refresh, error, status } = await useFetch<AdminAuditLogs>('/api/admin/audit-logs', { query })
 
 // 查詢列（共用的 QueryBar）：操作人、類型的選項後端給（已卸任但有紀錄的管理者也列）
 const selects = computed(() => [
@@ -26,6 +26,7 @@ const selects = computed(() => [
       <QueryBar :period="{ value: data?.period }" :selects="selects" :search="{ placeholder: '對象或修改內容' }" />
     </PageHead>
 
+    <LoadFailed v-if="error" what="操作紀錄" :error="error" :busy="status === 'pending'" @retry="refresh()" />
     <AppPanel v-if="data" body="white" class="[&>div]:p-0">
       <p v-if="!data.items.length" class="p-[22px] text-muted-foreground">這段期間沒有操作紀錄。</p>
       <div v-else class="overflow-x-auto">

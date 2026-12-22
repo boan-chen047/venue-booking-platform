@@ -16,7 +16,7 @@ const route = useRoute()
 const date = computed(() => (typeof route.query.date === 'string' ? route.query.date : todayTaipei()))
 const venueQuery = computed(() => route.query.venue_id)
 const keywordQuery = computed(() => route.query.q)
-const { data } = await useFetch<AdminOverview>('/api/admin/bookings', { query: { date, venue_id: venueQuery, q: keywordQuery } })
+const { data, refresh, error, status } = await useFetch<AdminOverview>('/api/admin/bookings', { query: { date, venue_id: venueQuery, q: keywordQuery } })
 
 /** 時間軸上要畫的場地：選了場地就只剩那一列 */
 const shownVenues = computed(() => (data.value?.venues ?? []).filter(v => data.value?.venue_id == null || v.id === data.value.venue_id))
@@ -108,6 +108,7 @@ function statusText(b: Item) {
       <QueryBar class="mt-4" :day="{ value: date }" :selects="selects" :search="{ placeholder: '顧客姓名' }" />
     </div>
 
+    <LoadFailed v-if="error" what="預約" :error="error" :busy="status === 'pending'" @retry="refresh()" />
     <div v-if="data" class="grid gap-8">
       <div class="grid items-stretch gap-6 md:grid-cols-3">
         <AdminKpi label="已付款場次" :value="`${data.kpi.paid_count} 場`" :icon="CircleCheck" />

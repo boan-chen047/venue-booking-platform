@@ -19,7 +19,7 @@ onMounted(() => {
   if (typeof back === 'string' && /^\/my\/(bookings|payments)(\?|$)/.test(back)) backFrom.value = back
 })
 const { booking: fetched, error, refresh } = await useBooking(id)
-if (error.value || !fetched.value) throw createError({ statusCode: 404, statusMessage: '找不到這筆預約', fatal: true })
+if (error.value || !fetched.value) throw createError(pageFailure(error.value, '找不到這筆預約'))
 // 畫面用的資料：只在讀成功時換新。倒數到期、從綠界回來的重新讀取如果失敗，Nuxt 會把資料清掉，
 // 整個明細就不見了；這裡保留上一份，上面提示「更新失敗」並給「重新讀取」（12/07 第 4 輪審查）
 const booking = shallowRef(fetched.value)

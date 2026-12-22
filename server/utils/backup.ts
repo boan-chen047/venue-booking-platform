@@ -134,14 +134,30 @@ export interface BackupTestOptions {
   date?: string
 }
 
-/** 排程每天 00:00 呼叫：備份前一天；每月 1 日另外產生上個月的月報表、刪掉超過 5 年的備份檔 */
-export async function runScheduledBackup({ which, date }: BackupTestOptions = {}): Promise<{ results: BackupResult[], purged: number | null }> {
+export interface ScheduledBackupOptions extends BackupTestOptions {
+  /** 補做：已經備份成功的跳過，沒有紀錄或失敗的才做（00:00 那次漏跑時用，第 29 支 migration） */
+  catchUp?: boolean
+}
+
+/** 這一份是不是已經備份成功 */
+async function isBackedUp(kind: BackupKind, period: string): Promise<boolean> {
+  const { data, error } = await useDb().from('drive_exports').select('id')
+    .eq('period_type', kind).eq('period', period).eq('is_test', IS_TEST).eq('status', 'success').maybeSingle()
+  if (error) dbError('backup.isBackedUp', error)
+  return data !== null
+}
+
+/** 排程每天 00:00 呼叫：備份前一天；每月 1 日另外產生上個月的月報表、刪掉超過 5 年的備份檔。之後同一天再呼叫幾次補做（catchUp） */
+export async function runScheduledBackup({ which, date, catchUp = false }: ScheduledBackupOptions = {}): Promise<{ results: BackupResult[], purged: number | null }> {
   const today = todayTaipei()
   const results: BackupResult[] = []
   let purged: number | null = null
-  if (which !== 'monthly') results.push(await runBackup('daily', date ?? previousDate(today)))
-  if (which === 'monthly' || (!which && today.endsWith('-01'))) {
-    results.push(await runBackup('monthly', previousMonth(today)))
+  const needed = async (kind: BackupKind, period: string) => !catchUp || !(await isBackedUp(kind, period))
+  const day = date ?? previousDate(today)
+  const month = previousMonth(today)
+  if (which !== 'monthly' && await needed('daily', day)) results.push(await runBackup('daily', day))
+  if ((which === 'monthly' || (!which && today.endsWith('-01'))) && await needed('monthly', month)) {
+    results.push(await runBackup('monthly', month))
     // 刪舊檔失敗不影響月報表的紀錄（下個月會再刪一次），只記在 Vercel 的紀錄
     const cutoff = `${Number(today.slice(0, 4)) - KEEP_YEARS}${today.slice(4)}`
     purged = await useDrive().purgeBefore(cutoff).catch((e) => {

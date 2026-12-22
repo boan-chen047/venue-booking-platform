@@ -7,7 +7,7 @@ const id = Number(useRoute().params.id)
 const { booking, error } = await useBooking(id)
 // 麵包屑：這筆預約所在的列表（取消、退款了的在付／退款，12/07）
 const listPage = useListPage(booking)
-if (error.value || !booking.value?.receipt) throw createError({ statusCode: 404, statusMessage: '找不到這張收據', fatal: true })
+if (error.value || !booking.value?.receipt) throw createError(pageFailure(error.value, '找不到這張收據'))
 useHead({ title: `付款收據 ${booking.value.receipt.receipt_no}` })
 
 const items = computed(() => {

@@ -15,7 +15,7 @@ useHead({ title: '付款記錄｜後台' })
 
 const route = useRoute()
 const query = computed(() => ({ y: route.query.y, m: route.query.m, d: route.query.d, status: route.query.status, q: route.query.q }))
-const { data } = await useFetch<AdminPayments>('/api/admin/payments', { query })
+const { data, refresh, error, status } = await useFetch<AdminPayments>('/api/admin/payments', { query })
 
 const STATUS: Record<AdminPaymentStatus, [label: string, look: string]> = {
   paid: ['已付款', 'bg-free-bg text-free-fg'],
@@ -85,6 +85,7 @@ const ALERT: AdminPaymentStatus[] = ['anomaly', 'confirm_timeout', 'unresolved']
     </PageHead>
 
     <NoticeBox v-if="notice" :tone="notice.tone" class="mb-4">{{ notice.text }}</NoticeBox>
+    <LoadFailed v-if="error" what="付款記錄" :error="error" :busy="status === 'pending'" @retry="refresh()" />
     <div v-if="data" class="grid gap-5">
       <div class="grid gap-[18px] md:grid-cols-3">
         <AdminKpi :label="`${rangeText}已收款`" :value="money(data.kpi.received)" />

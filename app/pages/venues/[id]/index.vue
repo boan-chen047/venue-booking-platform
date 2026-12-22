@@ -13,7 +13,7 @@ const route = useRoute()
 const id = Number(route.params.id)
 
 const { data: venue, error } = await useFetch<VenueDetail>(`/api/venues/${id}`)
-if (error.value || !venue.value) throw createError({ statusCode: 404, statusMessage: '找不到這個場地', fatal: true })
+if (error.value || !venue.value) throw createError(pageFailure(error.value, '找不到這個場地'))
 useHead({ title: venue.value.name })
 
 const qDate = String(route.query.date ?? '')
@@ -27,7 +27,7 @@ const dates = dateOptions(now.value, open)
 const askDate = dates.includes(qDate) ? qDate : defaultSlot(now.value, open).date
 // 查時段用的日期（queryDate）跟日期選單（pickedDate）分開：後端換了日期時只改選單，不會再多查一次同一天
 const queryDate = ref(askDate)
-const { data: day, status, refresh: refreshSlots } = await useFetch<DaySlots>(`/api/venues/${id}/slots`, { query: { date: queryDate } })
+const { data: day, status, error: slotsError, refresh: refreshSlots } = await useFetch<DaySlots>(`/api/venues/${id}/slots`, { query: { date: queryDate } })
 // 後端回的日期可能跟問的不一樣（那天已經沒有能訂的時段）：畫面跟著後端的日期，日期選單也跟著改（一打開就同步）
 const date = computed(() => day.value?.date ?? queryDate.value)
 const pickedDate = ref(date.value)
@@ -155,6 +155,7 @@ const bookTo = computed(() => ({
           <div class="hidden flex-col gap-4 lg:flex">
             <p class="text-[13px] font-bold text-muted-foreground">{{ today ? '今天還能預約的時段' : `${formatSlotDate(date)} 的時段` }}</p>
             <SlotPicker v-if="day" :day="day" :now="now" :selected="selected" :disabled="loading" compact hide-started @pick="pick" />
+            <LoadFailed v-else-if="slotsError" what="這天的時段" :error="slotsError" :busy="status === 'pending'" @retry="refreshSlots()" />
             <p class="text-[13px] text-muted-foreground">下一步可以選連續時段，最多 3 小時；送出後保留 15 分鐘讓你付款。</p>
           </div>
           <div class="mt-auto flex items-center justify-between gap-3 lg:border-t lg:border-dashed lg:border-border lg:pt-4">

@@ -12,7 +12,7 @@ import { safeRedirect } from '#shared/utils/redirect'
 useHead({ title: '歡迎第一次來' })
 
 const route = useRoute()
-const { auth, logout } = useMe()
+const { auth, login, logout } = useMe()
 // 完成後要回到哪一頁；網址上的值任何人都能改，只接受站內路徑
 const redirect = safeRedirect(route.query.redirect)
 
@@ -33,6 +33,8 @@ const sending = ref(false)
 const STEPS = ['隱私權說明', '基本資料', '加入官方帳號']
 // 第 3 步按過「加入好友」：另一個按鈕從「先不要」換成「完成」
 const friendOpened = ref(false)
+// 停在這頁超過 30 分鐘，暫存的 LINE 身分過期了：說明原因、請顧客重新登入。以前直接回首頁，不知道註冊成功了沒（12/22）
+const expired = ref(false)
 // 送出時有欄位填錯，焦點移到第一個填錯的欄位（用鍵盤、螢幕報讀軟體的人才知道要改哪裡）
 const formEl = useTemplateRef<HTMLFormElement>('formEl')
 
@@ -68,7 +70,10 @@ async function submit() {
       focusFirstInvalid(formEl.value)
     }
     // 暫存身分過期了（超過 30 分鐘）：要重新用 LINE 登入
-    else if (info?.code === 'UNAUTHENTICATED') await navigateTo('/')
+    else if (info?.code === 'UNAUTHENTICATED') {
+      expired.value = true
+      auth.value = { state: 'guest' }
+    }
     else failed.value = true
   }
   finally {
@@ -78,7 +83,16 @@ async function submit() {
 </script>
 
 <template>
-  <main v-if="auth.state === 'onboarding' || step === 3" class="mx-auto w-[min(760px,100%-32px)] pb-16">
+  <main v-if="expired" class="mx-auto w-[min(760px,100%-32px)] pb-16">
+    <PageHead title="登入已經過期" description="註冊還沒完成，剛才填的資料沒有儲存。" />
+    <NoticeBox tone="warn">
+      <div class="grid justify-items-start gap-3">
+        <p>LINE 登入後要在 30 分鐘內填完。請重新登入，再填一次。</p>
+        <ActionButton kind="primary" @click="login(redirect)">重新登入</ActionButton>
+      </div>
+    </NoticeBox>
+  </main>
+  <main v-else-if="auth.state === 'onboarding' || step === 3" class="mx-auto w-[min(760px,100%-32px)] pb-16">
     <PageHead title="歡迎第一次來" description="完成三個步驟就能開始預約，之後登入不用再填。" />
 
     <AppPanel v-reveal class="reveal" body="white">

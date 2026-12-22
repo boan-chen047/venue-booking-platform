@@ -8,7 +8,7 @@ const { booking, error } = await useBooking(id)
 const listPage = useListPage(booking)
 const refund = computed(() => booking.value?.refund)
 if (error.value || !refund.value?.receipt_no || !refund.value.succeeded_at) {
-  throw createError({ statusCode: 404, statusMessage: '找不到這張退款收據', fatal: true })
+  throw createError(pageFailure(error.value, '找不到這張退款收據'))
 }
 useHead({ title: `退款收據 ${refund.value.receipt_no}` })
 

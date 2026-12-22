@@ -45,7 +45,7 @@
 pnpm test:bdd
 ```
 
-第一次跑之前要先裝瀏覽器：`pnpm exec playwright install chromium`。會自己在 3100 port 開一個 `nuxt dev`；3100 已經有在跑就直接用。全部跑完大約 40 分鐘（手機、電腦兩種寬度各跑一次，共 732 個測試，12/22 核對）。
+第一次跑之前要先裝瀏覽器：`pnpm exec playwright install chromium`。會自己在 3100 port 開一個 `nuxt dev`；3100 已經有在跑就直接用。全部跑完大約 40 分鐘（手機、電腦兩種寬度各跑一次，共 746 個測試，12/22 核對）。
 
 只跑一個功能：
 

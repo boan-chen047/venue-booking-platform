@@ -35,11 +35,12 @@
 | `20261222000026_announcement_times.sql` | 公告的顯示期間精確到分（D5）：新增收時間的 `admin_create_announcement`、`admin_update_announcement`；第 25 支收日期的兩支改成換算後呼叫新的，舊程式照常能用。操作紀錄改記開始、結束的時間。資料表不變。**要先套這支再推程式** | ✅ 12/22（用 `supabase db push`） |
 | `20261222000027_reminder_attempts.sql` | 前一天 LINE 提醒（E2）：`line_reminders.attempts` 的上限從 3 改成 4（第一次＋重試 3 次） | ✅ 12/22 |
 | `20261222000028_account_open_items_fix.sql` | 刪除帳號前「還沒處理完的項目」修正兩個錯（A2）：退款失敗過、後來成功的不再擋住刪除和 30 天後的清空；重複付款還沒填退款帳戶的要擋下。只重新定義 `account_open_items`，資料不動，不用配合部署。資料庫測試 14 條（`tests/db/account_deletion.test.ts`） | ⬜ 還沒套用 |
+| `20261222000029_enable_cron_backup_catchup.sql` | 每日備份漏跑時補做（E4）：新增排程 `daily-backup-catch-up`，每天台灣 00:10、00:30、06:10、06:30 再呼叫一次 `/api/cron/backup`，已經備份成功的跳過。原本 00:00 的排程不動 | ⬜ 還沒套用 |
 | `seed.sql` | 範例資料：10 個場地（12/01 從 6 個補到 10 個）、2 個開發用帳號、3 則公告。只在資料庫還沒有場地時才新增；正式資料庫的 4 個新場地 12/01 用 SQL 另外補了（見正式資料快照） | ✅ |
 
 正式資料庫的 pg_cron 現在有 6 個排程：`confirm-refunds`（每分鐘查退款）、`expire-bookings`（每分鐘釋放逾時的待付款）、`query-payments`（每 5 分鐘查付款）、`reset-unpaid`（每月 1 日歸零未付款次數）、`daily-backup`（每天 00:00 備份）、`purge-deleted-accounts`（每天 00:05 清空刪除滿 30 天的帳號）。前四個 11/29 打開（第 12～14 支），備份 12/10 打開（第 23 支），清空帳號 12/21 打開（第 24 支）。
 
-`待套用/` 放還不能套用的 SQL，現在有一份 `第5批_LINE提醒.sql`：每天 21:00 推播、每分鐘重試的排程。要等新版網站部署、Vercel 設好推播金鑰才能打開，檔案開頭寫了條件；打開時搬到 `migrations/`。
+`待套用/` 放還不能套用的 SQL，現在有一份 `第5批_LINE提醒.sql`：每天 21:00 推播（21:10、21:30 補跑）、每分鐘重試的排程。要等新版網站部署、Vercel 設好推播金鑰才能打開，檔案開頭寫了條件；打開時搬到 `migrations/`。
 
 ## 套用到 Supabase
 

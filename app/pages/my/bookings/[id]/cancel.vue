@@ -18,7 +18,7 @@ const route = useRoute()
 const id = Number(route.params.id)
 const rebook = computed(() => route.query.rebook === '1' && mode.value === 'pending')
 const { booking, error } = await useBooking(id)
-if (error.value || !booking.value) throw createError({ statusCode: 404, statusMessage: '找不到這筆預約', fatal: true })
+if (error.value || !booking.value) throw createError(pageFailure(error.value, '找不到這筆預約'))
 
 type Mode = 'pending' | 'paid' | 'refund' | 'retry' | 'none'
 const mode = computed<Mode>(() => {

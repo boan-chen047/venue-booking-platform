@@ -11,7 +11,7 @@ useHead({ title: '排程紀錄｜後台' })
 
 const route = useRoute()
 const query = computed(() => ({ month: route.query.month }))
-const [{ data, refresh }, { data: reminders }] = await Promise.all([
+const [{ data, refresh, error, status }, { data: reminders, refresh: refreshReminders, error: remindersError, status: remindersStatus }] = await Promise.all([
   useFetch<AdminExports>('/api/admin/exports', { query }),
   useFetch<AdminReminders>('/api/admin/reminders', { query }),
 ])
@@ -51,8 +51,9 @@ const periodText = (kind: 'daily' | 'monthly', period: string) => (kind === 'dai
     </PageHead>
 
     <NoticeBox v-if="note" :tone="note.tone" role="status" class="mb-4">{{ note.text }}</NoticeBox>
-    <div v-if="data" class="grid gap-4">
-      <AppPanel body="white" class="[&>div]:p-0">
+    <div class="grid gap-4">
+      <LoadFailed v-if="error" what="備份紀錄" :error="error" :busy="status === 'pending'" @retry="refresh()" />
+      <AppPanel v-if="data" body="white" class="[&>div]:p-0">
         <p v-if="!data.items.length" class="p-[22px] text-muted-foreground">這個月還沒有備份紀錄。</p>
         <div v-else class="overflow-x-auto">
           <table class="data-table min-w-[760px]">
@@ -87,7 +88,8 @@ const periodText = (kind: 'daily' | 'monthly', period: string) => (kind === 'dai
 
       <section aria-labelledby="reminders-title">
         <h2 id="reminders-title" class="mb-2 mt-3 text-[18px] font-black">推播失敗的 LINE 提醒</h2>
-        <AppPanel body="white" class="[&>div]:p-0">
+        <LoadFailed v-if="remindersError" what="推播失敗的提醒" :error="remindersError" :busy="remindersStatus === 'pending'" @retry="refreshReminders()" />
+        <AppPanel v-else body="white" class="[&>div]:p-0">
           <p v-if="!reminders?.items.length" class="p-[22px] text-muted-foreground">這個月沒有推播失敗的提醒。</p>
           <div v-else class="overflow-x-auto">
             <table class="data-table min-w-[760px]">

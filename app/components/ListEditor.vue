@@ -69,7 +69,8 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div ref="root" class="grid gap-2">
+  <!-- 欄寬寫死成「最小 0」：不然輸入框會把整列撐寬，手機上「刪除」被切掉（12/22 專案檢查） -->
+  <div ref="root" class="grid grid-cols-[minmax(0,1fr)] gap-2">
     <p v-if="!rows.length" class="text-[14px] text-muted-foreground">還沒有{{ noun }}。</p>
     <div v-for="(row, i) in rows" :key="row.key" class="relative flex items-center gap-2">
       <button

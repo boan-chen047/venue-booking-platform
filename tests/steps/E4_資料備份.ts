@@ -22,7 +22,7 @@ const re = (s: string) => new RegExp(`^${s}$`)
 interface FakeFile { kind: 'daily' | 'monthly', period: string, name: string, csv: string, folder: string }
 
 /** 每個情境自己的記錄：最近一次每日備份是哪一天、直接寫進資料庫的預約 */
-const state = new WeakMap<World, { lastDaily?: string, inserted: Map<string, number> }>()
+const state = new WeakMap<World, { lastDaily?: string, beforeCatchUp?: string | null, inserted: Map<string, number> }>()
 const my = (world: World) => {
   let s = state.get(world)
   if (!s) state.set(world, s = { inserted: new Map() })
@@ -266,4 +266,27 @@ Then('6 年前的備份檔被刪掉了', async ({ world }) => {
 Then('4 年前的備份檔還在', async ({ world }) => {
   const year = String(Number(todayTaipei().slice(0, 4)) - 4)
   expect((await fakeDrive(world)).filter(f => f.period.startsWith(year))).toHaveLength(1)
+})
+
+// ─────────────── 補做（12/22，第 29 支 migration 的排程）───────────────
+
+/** 每日備份那筆紀錄的最後更新時間：再備份一次會變 */
+async function backedUpAt(day: string) {
+  return check(await db.from('drive_exports').select('updated_at').eq('is_test', true).eq('period_type', 'daily').eq('period', day).maybeSingle(), '查備份時間')?.updated_at ?? null
+}
+
+Given(re(`${D} 還沒有備份紀錄`), async ({ world }, on: string) => {
+  expect(await exportRecords('daily', backupDay(world, on))).toEqual([])
+})
+
+When('補做備份的排程執行', async ({ world }) => {
+  const day = todayTaipei()
+  my(world).beforeCatchUp = await backedUpAt(day)
+  await runCron(world, { which: 'daily', date: day, catch_up: true })
+})
+
+Then(re(`${D} 沒有再備份一次`), async ({ world }, on: string) => {
+  const before = my(world).beforeCatchUp
+  expect(before).toBeTruthy()
+  expect(await backedUpAt(backupDay(world, on))).toBe(before)
 })

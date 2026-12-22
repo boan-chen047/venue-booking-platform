@@ -41,10 +41,10 @@ pnpm exec bddgen && pnpm exec playwright test B1_      # 只跑一個功能
 
 | 功能 | 檔案 | 會跑 | 待實作 |
 |---|---|---|---|
-| A1 LINE 登入與第一次登入（含個人資料修改） | [A1_LINE登入與第一次登入.feature](A1_LINE登入與第一次登入.feature) | 23 | 1 |
+| A1 LINE 登入與第一次登入（含個人資料修改） | [A1_LINE登入與第一次登入.feature](A1_LINE登入與第一次登入.feature) | 24 | 1 |
 | A2 刪除帳號 | [A2_刪除帳號.feature](A2_刪除帳號.feature) | 22 | 0 |
 | B1 首頁場地卡片 | [B1_首頁場地卡片.feature](B1_首頁場地卡片.feature) | 15 | 0 |
-| B2-1 選時段與送出檢查 | [B2-1_選時段與送出檢查.feature](B2-1_選時段與送出檢查.feature) | 23 | 0 |
+| B2-1 選時段與送出檢查 | [B2-1_選時段與送出檢查.feature](B2-1_選時段與送出檢查.feature) | 24 | 0 |
 | B2-2 鎖定與保留 | [B2-2_鎖定與保留.feature](B2-2_鎖定與保留.feature) | 9 | 0 |
 | B3 我的預約 | [B3_我的預約.feature](B3_我的預約.feature) | 21 | 0 |
 | B4 付／退款 | [B4_付退款.feature](B4_付退款.feature) | 11 | 0 |
@@ -61,11 +61,11 @@ pnpm exec bddgen && pnpm exec playwright test B1_      # 只跑一個功能
 | E1 逾時釋放與禁約 | [E1_逾時釋放與禁約.feature](E1_逾時釋放與禁約.feature) | 10 | 0 |
 | E2 前一天 LINE 提醒 | [E2_前一天LINE提醒.feature](E2_前一天LINE提醒.feature) | 11 | 0 |
 | E3 操作紀錄 | [E3_操作紀錄.feature](E3_操作紀錄.feature) | 23 | 3 |
-| E4 資料備份 | [E4_資料備份.feature](E4_資料備份.feature) | 9 | 0 |
-| P1 頁面與入口 | [P1_頁面與入口.feature](P1_頁面與入口.feature) | 17 | 0 |
-| **合計** | | **366** | **17** |
+| E4 資料備份 | [E4_資料備份.feature](E4_資料備份.feature) | 11 | 0 |
+| P1 頁面與入口 | [P1_頁面與入口.feature](P1_頁面與入口.feature) | 20 | 0 |
+| **合計** | | **373** | **17** |
 
-會跑的 366 個情境在手機、電腦兩種寬度各跑一次，共 732 個測試（12/22 核對）。
+會跑的 373 個情境在手機、電腦兩種寬度各跑一次，共 746 個測試（12/22 核對）。
 
 還沒跑的：
 - **D1 的 11 個**：刪除場地，規則定了，還沒排進哪一週做。

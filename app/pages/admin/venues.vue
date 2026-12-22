@@ -14,7 +14,7 @@ import { PHOTO_MAX_BYTES, PHOTO_MAX_COUNT, PHOTO_MESSAGES, PHOTO_TYPES, photoNam
 definePageMeta({ layout: 'admin', middleware: 'admin' })
 useHead({ title: '場地設定｜後台' })
 
-const { data, refresh } = await useFetch<AdminVenues>('/api/admin/venues')
+const { data, refresh, error, status } = await useFetch<AdminVenues>('/api/admin/venues')
 
 const route = useRoute()
 /** 網址有沒有指定場地（?id=） */
@@ -390,6 +390,7 @@ onMounted(() => {
     </AppPanel>
 
     <!-- 電腦版：左右兩欄固定在畫面高度內、各自捲動（捲過標題後整塊停住）；手機、平板照原本上下排、整頁捲動 -->
+    <LoadFailed v-if="error" what="場地" :error="error" :busy="status === 'pending'" @retry="refresh()" />
     <div v-if="data" class="grid items-start gap-6 lg:grid-cols-[340px_1fr] desk:sticky desk:top-4 desk:h-[calc(100dvh-32px)] desk:items-stretch">
       <div ref="listPane" class="min-h-0 desk:overflow-y-auto desk:overscroll-contain desk:pb-1">
       <AppPanel>

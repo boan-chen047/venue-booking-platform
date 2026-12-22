@@ -24,7 +24,7 @@ import { todayTaipei } from '#shared/utils/slot'
 definePageMeta({ layout: 'admin', middleware: 'admin' })
 useHead({ title: '公告｜後台' })
 
-const { data, refresh } = await useFetch<AdminAnnouncements>('/api/admin/announcements')
+const { data, refresh, error, status } = await useFetch<AdminAnnouncements>('/api/admin/announcements')
 
 type Item = AdminAnnouncements['items'][number]
 const STATE: Record<Item['state'], [label: string, look: string]> = {
@@ -217,6 +217,7 @@ async function confirmDelete() {
     </PageHead>
 
     <!-- 兩個面板一樣高、上緣對齊（12/22 使用者：原本各自依內容決定高度，看起來有高低差） -->
+    <LoadFailed v-if="error" what="公告" :error="error" :busy="status === 'pending'" @retry="refresh()" />
     <div v-if="data" class="grid items-stretch gap-6 xl:grid-cols-[1fr_420px]">
       <AppPanel title="公告列表">
         <div class="grid gap-3">

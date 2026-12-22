@@ -181,3 +181,37 @@ When(re(`${P}查看電話「(.+)」的會員`), async ({ world }, who: string, p
   await page.getByRole('row').filter({ hasText: phone }).getByRole('button', { name: '查看' }).click()
   await expect(page).toHaveURL(/[?&]id=\d+/)
 })
+
+// ─────────────── 規則 5：讀不到資料 ───────────────
+// 只讓瀏覽器收到 500，不動真的伺服器。第一次打開網址是伺服器端先讀好資料，攔不到，所以都從站內的連結點過去。
+
+/** 讓這個瀏覽器讀 path 時收到 500，直到「伺服器恢復正常」 */
+export async function failReads(page: Page, path: string) {
+  await page.route(url => url.pathname === path, route => route.fulfill({ status: 500, contentType: 'application/json', body: '{"statusCode":500}' }))
+}
+
+When(re(`${P}從後台選單打開「會員管理」，但伺服器讀不到`), async ({ world }, who: string) => {
+  const page = await world.use(who)
+  await open(page, '/admin')
+  await failReads(page, '/api/admin/users')
+  await page.getByRole('navigation', { name: '後台選單' }).getByRole('link', { name: '會員管理' }).click()
+})
+
+When(re(`${P}從我的預約打開這筆預約，但伺服器讀不到`), async ({ world }, who: string) => {
+  const page = await world.use(who)
+  const id = world.lastBooking(who as PersonName)
+  await open(page, '/my/bookings')
+  await failReads(page, `/api/bookings/${id}`)
+  await page.locator(`a[href="/my/bookings/${id}"]`).first().click()
+})
+
+When(re(`伺服器恢復正常，${P}按「重新讀取」`), async ({ world }, who: string) => {
+  const page = (await world.actor(who)).page
+  await page.unrouteAll()
+  await page.getByRole('button', { name: '重新讀取' }).click()
+})
+
+When(re(`${P}打開不存在的網址`), async ({ world }, who: string) => {
+  const page = await world.use(who)
+  expect((await page.goto('/no-such-page'))?.status()).toBe(404)
+})

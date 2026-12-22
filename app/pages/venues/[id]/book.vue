@@ -26,7 +26,7 @@ const { goPay } = usePayment({
 const now = useClock()
 
 const { data: venue, error } = await useFetch<VenueDetail>(`/api/venues/${id}`)
-if (error.value || !venue.value) throw createError({ statusCode: 404, statusMessage: '找不到這個場地', fatal: true })
+if (error.value || !venue.value) throw createError(pageFailure(error.value, '找不到這個場地'))
 useHead({ title: `選時段｜${venue.value.name}` })
 
 // 開放時間用這個場地自己的（各場地可以不同，後台 D1 可以改）
@@ -38,7 +38,7 @@ const openedAt = now.value
 const dates = computed(() => dateOptions(openedAt, open.value))
 const qDate = String(route.query.date ?? '')
 const date = ref(dates.value.includes(qDate) ? qDate : defaultSlot(now.value, open.value).date)
-const { data: day, refresh, status } = await useFetch<DaySlots>(`/api/venues/${id}/slots`, { query: { date } })
+const { data: day, refresh, status, error: slotsError } = await useFetch<DaySlots>(`/api/venues/${id}/slots`, { query: { date } })
 // 後端回的日期可能跟問的不一樣（那天已經沒有能訂的時段，例如場地剛縮短開放時間）：畫面跟著後端的日期，
 // 不然會把別天的時段畫在這天，點了也選不起來
 watch(day, (d) => { if (d && d.date !== date.value) date.value = d.date }, { immediate: true })
@@ -148,9 +148,29 @@ const rangeText = computed(() => range.value
   ? `${formatSlotDate(date.value)} ${formatHour(range.value.start)}–${formatHour(range.value.end + 1)}`
   : '還沒選時段')
 
+/** 讀不到時段時按「重新讀取」：讀到了就把「請先重新讀取」的說明收掉；選好的時段不在了會另外說明 */
+async function retrySlots() {
+  problem.value = null
+  await refresh()
+}
+
+// 送出沒成功時，把說明捲到看得見的地方：手機按的是底部固定列，說明在上面的時段面板裡，
+// 選好的時段又被清掉，不捲過去看起來像沒反應（12/22 專案檢查）
+const problemEl = useTemplateRef<HTMLElement>('problemEl')
+async function showProblem() {
+  await nextTick()
+  const smooth = !window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  problemEl.value?.scrollIntoView({ block: 'center', behavior: smooth ? 'smooth' : 'auto' })
+}
+async function submit() {
+  await trySubmit()
+  if (problem.value) await showProblem()
+}
+
+const PENDING_LIMIT_TEXT = '你已經有 2 筆預約還沒付款。請先付款或取消，再預約新的時段。'
 const sending = ref(false)
 let leaving = false // 表單已經送去綠界，瀏覽器正在換頁
-async function submit() {
+async function trySubmit() {
   if (!range.value || sending.value || loading.value) return
   if (dropUnbookable(new Date())) return
   // 送出的是按下去那一刻選的日期和時段；請求和錯誤說明都用這一份，等回應的時候畫面怎麼變都不影響
@@ -159,7 +179,7 @@ async function submit() {
   // 登入會離開這一頁，所以把選好的日期和時段放在網址裡帶著走，回來時還是選好的，不用重選（A1）。
   // 已登入要直接送出：手上要有這天的時段資料（讀不到時上面不檢查有沒有被訂走，不能就這樣送）
   if (me.value && !day.value) {
-    problem.value = '暫時讀不到最新的時段，請重新整理頁面後再送出。'
+    problem.value = '暫時讀不到最新的時段，請先按「重新讀取」再送出。'
     return
   }
   if (!me.value) {
@@ -195,7 +215,7 @@ async function submit() {
           : '這個時段已經不能預約了（過了開場前 15 分鐘的截止時間，或場地調整了開放時間）。請改選其他時段。'
         break
       case 'PENDING_LIMIT':
-        problem.value = '你已經有 2 筆預約還沒付款。請先付款或取消，再預約新的時段。'
+        problem.value = PENDING_LIMIT_TEXT
         break
       case 'BANNED':
         // 禁約有兩種原因（11/26）：同一個月未付款 3 次、一天自己取消待付款第 5 次
@@ -311,8 +331,14 @@ async function submit() {
             </div>
           </template>
           <SlotPicker v-if="day" :day="day" :now="now" :selected="range" :disabled="loading || sending" @pick="pick" />
+          <LoadFailed v-else-if="slotsError" what="這天的時段" :error="slotsError" :busy="status === 'pending'" @retry="retrySlots" />
           <NoticeBox v-if="warning === 'max'" tone="warn" class="mt-4">一次最多 3 小時。要打更久，請送出後再預約下一段。</NoticeBox>
-          <NoticeBox v-if="problem" tone="error" class="mt-4">{{ problem }}</NoticeBox>
+          <div v-if="problem" ref="problemEl" class="mt-4">
+            <NoticeBox tone="error">
+              {{ problem }}
+              <NuxtLink v-if="problem === PENDING_LIMIT_TEXT" to="/my/payments" class="inline-block font-semibold text-primary underline">到「付／退款」處理</NuxtLink>
+            </NoticeBox>
+          </div>
         </AppPanel>
       </div>
 

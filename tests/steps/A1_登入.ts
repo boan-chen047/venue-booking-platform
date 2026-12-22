@@ -299,3 +299,8 @@ Then(re(`${P}不能新增預約`), async ({ world }, who: string) => {
   expect(r.status, JSON.stringify(r.body)).toBe(403)
   expect(['SUSPENDED', 'BANNED']).toContain((r.body.data as { code?: string } | undefined)?.code)
 })
+
+// 暫存的 LINE 身分只有 30 分鐘：直接拿掉那個 Cookie，跟過期一樣
+Given(re(`${P}的 LINE 登入已經過了 30 分鐘`), async ({ world }, who: string) => {
+  await (await world.actor(who)).context.clearCookies({ name: 'signup' })
+})

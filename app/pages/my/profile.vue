@@ -197,7 +197,11 @@ async function save() {
             <ul class="mt-1 list-disc pl-5">
               <li v-for="item in openItems" :key="item.booking_id">{{ openItemText(item) }}</li>
             </ul>
-            <NuxtLink to="/my/bookings" class="mt-1 inline-block font-semibold text-primary underline">到「我的預約」處理</NuxtLink>
+            <!-- 成立的預約在「我的預約」；待付款和退款都在「付／退款」 -->
+            <div class="mt-1 flex flex-wrap gap-x-4">
+              <NuxtLink v-if="openItems.some(i => i.state !== 'paid')" to="/my/payments" class="font-semibold text-primary underline">到「付／退款」處理</NuxtLink>
+              <NuxtLink v-if="openItems.some(i => i.state === 'paid')" to="/my/bookings" class="font-semibold text-primary underline">到「我的預約」處理</NuxtLink>
+            </div>
           </NoticeBox>
           <NoticeBox v-if="deleteFailed" tone="error">沒有成功，請稍後再試一次。</NoticeBox>
           <p v-if="me.role === 'admin'" class="text-[13.5px] text-muted-foreground">管理者帳號不能自己刪除，要先改成一般顧客。</p>

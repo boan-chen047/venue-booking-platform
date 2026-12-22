@@ -14,7 +14,7 @@ useHead({ title: '付款結果' })
 
 const id = Number(useRoute().params.id)
 const { booking: fetched, error, refresh } = await useBooking(id)
-if (error.value || !fetched.value) throw createError({ statusCode: 404, statusMessage: '找不到這筆預約', fatal: true })
+if (error.value || !fetched.value) throw createError(pageFailure(error.value, '找不到這筆預約'))
 // 畫面用的資料：只在讀成功時換新。自動更新最後一次讀取失敗時，Nuxt 會把資料清掉、整頁消失，
 // 這裡保留上一份，上面提示「更新失敗」並給「重新讀取」（12/03 檢查 N7、12/07 問題盤點）
 const booking = shallowRef(fetched.value)

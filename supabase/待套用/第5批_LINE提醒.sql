@@ -1,5 +1,6 @@
 -- 打開正式環境的排程，第 5 批：前一天的 LINE 提醒（E2）
---   send-reminders   每天台灣 21:00（pg_cron 用 UTC：13:00）推播隔天的場次
+--   send-reminders   每天台灣 21:00（pg_cron 用 UTC：13:00）推播隔天的場次；21:10、21:30 再跑兩次，補 21:00 漏跑的。
+--                    提醒過的預約已經有紀錄，會跳過，不會收到第二則
 --   retry-reminders  每分鐘重試沒送成功的；沒有要重試的就不呼叫網站
 --
 -- 前置，三項都做好才套用：
@@ -11,7 +12,7 @@
 -- 怎麼驗證：加了官方帳號好友的會員，隔天有一筆已付款的預約，21:00 會收到一則提醒；
 -- line_reminders 那筆預約的 status 是 sent。net._http_response 看得到 21:00 那一筆 200。
 
-select cron.schedule('send-reminders', '0 13 * * *', $$
+select cron.schedule('send-reminders', '0,10,30 13 * * *', $$
   select net.http_post(
     url := 'https://venue-booking-platform-w1wg.vercel.app/api/cron/send-reminders',
     headers := jsonb_build_object(

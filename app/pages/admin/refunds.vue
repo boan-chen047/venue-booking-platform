@@ -16,7 +16,7 @@ useHead({ title: '退款記錄｜後台' })
 const route = useRoute()
 const query = computed(() => ({ y: route.query.y, m: route.query.m, d: route.query.d, status: route.query.status, q: route.query.q }))
 const tab = computed(() => (route.query.tab === 'all' ? 'all' : 'todo'))
-const { data } = await useFetch<AdminRefunds>('/api/admin/refunds', { query })
+const { data, refresh, error, status } = await useFetch<AdminRefunds>('/api/admin/refunds', { query })
 
 const STATUS_OPTIONS: [RefundStatus, string][] = [['processing', '處理中'], ['confirming', '確認中'], ['succeeded', '退款成功'], ['failed', '退款失敗']]
 // 查詢列（共用的 QueryBar）：年月日、狀態、收據編號或姓名（模糊搜尋）
@@ -67,7 +67,7 @@ const failureNote = (reason: string | null) => (reason === 'invalid_account' ? '
       <NuxtLink
         role="tab" :aria-selected="tab === 'todo'" :to="{ query: { ...route.query, tab: undefined } }"
         :class="['inline-flex h-10 w-[132px] items-center justify-center rounded-full text-[14px] font-bold', tab === 'todo' ? 'bg-primary text-primary-foreground' : 'bg-muted text-muted-foreground']"
-      >要處理（{{ data?.todo.length ?? 0 }}）</NuxtLink>
+      >要處理{{ data ? `（${data.todo.length}）` : '' }}</NuxtLink>
       <NuxtLink
         role="tab" :aria-selected="tab === 'all'" :to="{ query: { ...route.query, tab: 'all' } }"
         :class="['inline-flex h-10 w-[132px] items-center justify-center rounded-full text-[14px] font-bold', tab === 'all' ? 'bg-primary text-primary-foreground' : 'bg-muted text-muted-foreground']"
@@ -75,6 +75,7 @@ const failureNote = (reason: string | null) => (reason === 'invalid_account' ? '
     </div>
 
     <NoticeBox v-if="recheckNote" :tone="recheckNote.tone === 'error' ? 'error' : 'info'" role="status" class="mb-4">{{ recheckNote.text }}</NoticeBox>
+    <LoadFailed v-if="error" what="退款記錄" :error="error" :busy="status === 'pending'" @retry="refresh()" />
     <div v-if="data && tab === 'todo'" class="grid gap-4">
       <AppPanel body="white" class="[&>div]:p-0">
         <p v-if="!data.todo.length" class="p-[22px] text-muted-foreground">目前沒有要處理的退款。</p>

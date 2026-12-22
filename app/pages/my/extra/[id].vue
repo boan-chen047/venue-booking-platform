@@ -17,7 +17,7 @@ definePageMeta({ middleware: 'member' })
 
 const id = Number(useRoute().params.id)
 const { data: fetched, error, refresh } = await useFetch<ExtraPaymentDetail>(`/api/payments/${id}`, { key: `extra-payment-${id}` })
-if (!fetched.value) throw createError({ statusCode: 404, statusMessage: '找不到這筆款項', fatal: true })
+if (!fetched.value) throw createError(pageFailure(error.value, '找不到這筆款項'))
 // 畫面用的資料：只在讀成功時換新（讀取失敗時保留上一份，上面提示「更新失敗」，同退款結果頁）
 const p = shallowRef(fetched.value)
 watch(fetched, (v) => { if (v) p.value = v })
