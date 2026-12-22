@@ -348,6 +348,41 @@ async function cancelClosure(id: number) {
   }
 }
 
+// ── 確認視窗：停用場地、刪除照片、取消暫停開放先問一次（12/22 使用者決定），以前一按就生效 ──
+interface Question { title: string, text: string, confirm: string, cancel?: string, danger: boolean, run: () => unknown }
+const question = ref<Question | null>(null)
+const questionOpen = computed({
+  get: () => question.value !== null,
+  set: (v) => { if (!v) question.value = null },
+})
+const questionBusy = computed(() => saving.value || photoBusy.value || cancelling.value !== null)
+// 換了場地（例如按上一頁）就收起來，不會確認到別的場地
+watch(() => current.value?.id, () => { question.value = null })
+async function answerYes() {
+  if (!question.value || questionBusy.value) return
+  // 做完才關；成功或被擋下的說明顯示在原本的按鈕旁邊
+  await question.value.run()
+  question.value = null
+}
+function askDeactivate() {
+  question.value = {
+    title: '停用場地', confirm: '確定停用', danger: true, run: toggleActive,
+    text: `停用後，首頁馬上看不到「${current.value!.name}」，顧客也不能預約。之後可以按「重新啟用」恢復。`,
+  }
+}
+function askDeletePhoto(url: string) {
+  question.value = {
+    title: '刪除照片', confirm: '確定刪除', danger: true, run: () => deletePhoto(url),
+    text: `確定要刪除「${photoName(url)}」嗎？刪除後不能還原，要重新上傳。`,
+  }
+}
+function askCancelClosure(c: { id: number, date: string, start_hour: number, end_hour: number }) {
+  question.value = {
+    title: '取消暫停開放', confirm: '確定取消', cancel: '先不要', danger: false, run: () => cancelClosure(c.id),
+    text: `${formatSlotDate(c.date)} ${formatHour(c.start_hour)}–${formatHour(c.end_hour)} 會馬上重新開放預約。有人訂了之後，就不能再設成暫停開放。`,
+  }
+}
+
 // 電腦版左右兩欄各自上下捲動（12/06 使用者要求：整頁不會那麼長）。
 // 換場地時右邊捲回最上面，不然會停在上一個場地捲到的位置；一打開頁面，左邊捲到選中的場地
 const listPane = ref<HTMLElement>()
@@ -482,7 +517,7 @@ onMounted(() => {
                   <span v-else class="w-16 shrink-0" />
                   <ActionButton v-if="i < current.photo_urls.length - 1" kind="ghost" size="sm" class="w-16" :disabled="photoBusy" @click="movePhoto(url, 'backward')">往後</ActionButton>
                   <span v-else class="w-16 shrink-0" />
-                  <ActionButton kind="danger" size="sm" class="w-16" :disabled="photoBusy" @click="deletePhoto(url)">刪除</ActionButton>
+                  <ActionButton kind="danger" size="sm" class="w-16" :disabled="photoBusy" @click="askDeletePhoto(url)">刪除</ActionButton>
                 </div>
               </li>
             </ul>
@@ -525,7 +560,7 @@ onMounted(() => {
             </NoticeBox>
             <div class="flex flex-wrap justify-end gap-2.5">
               <!-- 停用和暫停開放在同一個表單、共用提示框：一個還在送出時，另一個先不能按（12/07 審查） -->
-              <ActionButton :kind="current.is_active ? 'danger' : 'primary'" class="w-[132px]" :disabled="saving || closureSaving || cancelling !== null" @click="toggleActive">
+              <ActionButton :kind="current.is_active ? 'danger' : 'primary'" class="w-[132px]" :disabled="saving || closureSaving || cancelling !== null" @click="current.is_active ? askDeactivate() : toggleActive()">
                 {{ current.is_active ? '停用場地' : '重新啟用' }}
               </ActionButton>
               <ActionButton kind="primary" type="submit" class="w-[132px]" :disabled="closureSaving || saving">設定暫停開放</ActionButton>
@@ -541,7 +576,7 @@ onMounted(() => {
                   <td>{{ c.start_hour <= current.open_hour && c.end_hour >= current.close_hour ? '全天（' : '' }}{{ formatHour(c.start_hour) }}–{{ formatHour(c.end_hour) }}{{ c.start_hour <= current.open_hour && c.end_hour >= current.close_hour ? '）' : '' }}</td>
                   <td>{{ c.reason }}</td>
                   <td class="text-right">
-                    <ActionButton v-if="notStarted(c)" kind="ghost" size="sm" class="w-[88px]" :disabled="cancelling !== null || saving" @click="cancelClosure(c.id)">取消</ActionButton>
+                    <ActionButton v-if="notStarted(c)" kind="ghost" size="sm" class="w-[88px]" :disabled="cancelling !== null || saving" @click="askCancelClosure(c)">取消</ActionButton>
                   </td>
                 </tr>
               </tbody>
@@ -557,5 +592,9 @@ onMounted(() => {
         </NoticeBox>
       </AppPanel>
     </div>
+
+    <ConfirmDialog v-model:open="questionOpen" :title="question?.title ?? ''" :confirm-text="question?.confirm ?? ''" :cancel-text="question?.cancel" :danger="question?.danger" :busy="questionBusy" @confirm="answerYes">
+      <p>{{ question?.text }}</p>
+    </ConfirmDialog>
   </div>
 </template>

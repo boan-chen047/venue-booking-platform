@@ -50,6 +50,12 @@ async function act(page: Page, scope: Locator, method: string, path: RegExp, cli
   await expect(scope.getByRole('alert').or(scope.getByRole('status')).first()).toBeVisible()
 }
 
+/** 按下會跳出確認視窗的按鈕，再按視窗裡的確認（12/22） */
+async function clickAndConfirm(page: Page, button: Locator, confirm: string): Promise<void> {
+  await button.click()
+  await page.getByTestId('confirm-dialog').getByRole('button', { name: confirm, exact: true }).click()
+}
+
 /** 改了場地表單的欄位後按「儲存」 */
 async function saveVenue(page: Page): Promise<void> {
   await act(page, venueForm(page), 'PATCH', /^\/api\/admin\/venues\/\d+$/, () => page.getByRole('button', { name: '儲存', exact: true }).click())
@@ -177,8 +183,8 @@ When(re(`${P}(停用|重新啟用)「(.+)」`), async ({ world }, _who: string, 
   }
   const page = await adminPage(world, venue)
   // 12/06 起停用／重新啟用的按鈕在「設定暫停開放」旁邊，結果的提示框也在暫停開放的表單裡
-  await act(page, closureForm(page), 'PATCH', /^\/api\/admin\/venues\/\d+$/, () =>
-    page.getByRole('button', { name: action === '停用' ? '停用場地' : '重新啟用', exact: true }).click())
+  const button = page.getByRole('button', { name: action === '停用' ? '停用場地' : '重新啟用', exact: true })
+  await act(page, closureForm(page), 'PATCH', /^\/api\/admin\/venues\/\d+$/, () => (action === '停用' ? clickAndConfirm(page, button, '確定停用') : button.click()))
 })
 
 Then(re(`「(.+)」還是開放 ${H} 到 ${H}`), async ({ world }, venue: string, from: string, to: string) => {
@@ -373,7 +379,7 @@ When(re(`${P}刪除「(.+)」的照片「(.+)」`), async ({ world }, _who: stri
   if (!(await photoUrls(world, venue)).some(u => photoName(u) === name)) await setPhotos(world, venue, [name])
   const page = await adminPage(world, venue)
   const item = photoRegion(page).getByRole('listitem').filter({ hasText: name })
-  await act(page, photoRegion(page), 'DELETE', /\/photos$/, () => item.getByRole('button', { name: '刪除', exact: true }).click())
+  await act(page, photoRegion(page), 'DELETE', /\/photos$/, () => clickAndConfirm(page, item.getByRole('button', { name: '刪除', exact: true }), '確定刪除'))
   await expect(photoRegion(page).getByRole('status')).toBeVisible()
 })
 
@@ -500,7 +506,32 @@ When(re(`${P}取消「(.+)」${D} 的暫停開放`), async ({ world }, _who: str
   if (!existing.length) await insertClosure(world, venue, day, 9, 21, '地板保養')
   const page = await adminPage(world, venue)
   await act(page, closureForm(page), 'DELETE', /^\/api\/admin\/closures\/\d+$/, () =>
-    closureRow(page, day).getByRole('button', { name: '取消', exact: true }).click())
+    clickAndConfirm(page, closureRow(page, day).getByRole('button', { name: '取消', exact: true }), '確定取消'))
+})
+
+// 確認視窗按「不做」：視窗關掉，而且沒有送出任何會改資料的請求
+When(re(`${P}要(停用|刪除照片|取消暫停開放)「([^」]+)」(?:的「([^」]+)」|${D} 的那筆)?，在確認視窗反悔`), async ({ world }, _who: string, action: string, venue: string, photo?: string, date?: string) => {
+  const page = await adminPage(world, venue)
+  const sent: string[] = []
+  page.on('request', (r) => { if (r.method() !== 'GET' && r.url().includes('/api/admin/')) sent.push(`${r.method()} ${r.url()}`) })
+  const button = action === '停用'
+    ? page.getByRole('button', { name: '停用場地', exact: true })
+    : action === '刪除照片'
+      ? photoRegion(page).getByRole('listitem').filter({ hasText: photo! }).getByRole('button', { name: '刪除', exact: true })
+      : closureRow(page, realDate(date!, world.anchor)).getByRole('button', { name: '取消', exact: true })
+  await button.click()
+  const dialog = page.getByTestId('confirm-dialog')
+  await dialog.getByRole('button', { name: action === '取消暫停開放' ? '先不要' : '取消', exact: true }).click()
+  await expect(dialog).toHaveCount(0)
+  await expect(button).toBeEnabled()
+  expect(sent).toEqual([])
+})
+
+Then(re(`「(.+)」還是啟用中，照片和 ${D} 的暫停開放都還在`), async ({ world }, venue: string, date: string) => {
+  const id = world.venueId(venue)
+  expect(check(await db.from('venues').select('is_active').eq('id', id).single(), '查場地').is_active).toBe(true)
+  expect((await photoUrls(world, venue)).map(photoName)).toEqual(['正面.jpg', '側面.png'])
+  expect(check(await db.from('venue_closures').select('id').eq('venue_id', id).eq('date', realDate(date, world.anchor)), '查暫停開放')).toHaveLength(1)
 })
 
 /** 直接寫一筆暫停開放和它占住的時段（跟 admin_create_closure 寫的一樣） */
