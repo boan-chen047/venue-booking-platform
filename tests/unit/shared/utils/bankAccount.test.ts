@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { accountLengths, lengthsText, maskAccount, normalizeAccount } from '../../shared/utils/bankAccount'
+import { accountLengths, lengthsText, maskAccount, normalizeAccount } from '../../../../shared/utils/bankAccount'
 
 describe('normalizeAccount 整理帳號', () => {
   it('去掉空白和連字號', () => expect(normalizeAccount('1234 5678-9012 345')).toBe('123456789012345'))

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { inPeriod, parsePeriod, parsePeriodFilter, paymentMethodText, periodDates, periodOverlaps, periodRange, periodText, receiptKeyword } from '#shared/utils/period'
+import { daysInMonth, inPeriod, parsePeriod, parsePeriodFilter, paymentMethodText, periodDates, periodOverlaps, periodRange, periodText, receiptKeyword } from '#shared/utils/period'
 
 // 規則來源：第 10 週《情境與畫面確認》畫面六（12/10 需求方確認）：年、月、日分開填，小的可以不填、大的不能不填；
 // 付款記錄也用同一套（決策紀錄 12/10）。
@@ -156,5 +156,19 @@ describe('inPeriod 時間點在不在期間裡（台北時間）', () => {
     expect(inPeriod(day, '2026-11-06T16:00:00Z')).toBe(false)
     expect(inPeriod(day, '2026-11-05T15:59:59Z')).toBe(false)
     expect(inPeriod(null, '2000-01-01T00:00:00Z')).toBe(true)
+  })
+})
+
+describe('daysInMonth 一個月有幾天', () => {
+  it.each([
+    ['2026', '01', 31],
+    ['2026', '02', 28],
+    ['2028', '02', 29],
+    ['2100', '02', 28],
+    ['2000', '02', 29],
+    ['2026', '04', 30],
+    ['2026', '12', 31],
+  ])('%s-%s → %i', (y, m, expected) => {
+    expect(daysInMonth(y, m)).toBe(expected)
   })
 })

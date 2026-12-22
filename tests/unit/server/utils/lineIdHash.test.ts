@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { lineIdHash } from '../../server/utils/lineIdHash'
+import { lineIdHash } from '../../../../server/utils/lineIdHash'
 
 const SECRET = 'x'.repeat(32)
 

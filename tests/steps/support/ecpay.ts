@@ -1,7 +1,7 @@
 // 假扮綠界：測試不連到綠界的付款頁（要打卡號、OTP，又慢又不穩），改成
 //   * 瀏覽器送往綠界的表單在半路攔下，記下欄位（金額、訂單編號），回一頁「綠界付款頁（測試替身）」
 //   * 付款結果由測試自己組一則綠界格式的通知，用綠界公開的測試金鑰算檢查碼，送到我們的通知網址
-// 檢查碼用的是正式程式的同一個函式（server/utils/ecpay.ts），它已經用綠界官方範例驗證過（tests/unit/ecpay.test.ts）。
+// 檢查碼用的是正式程式的同一個函式（server/utils/ecpay.ts），它已經用綠界官方範例驗證過（tests/unit/server/utils/ecpay.test.ts）。
 import { checkMacValue, formatTradeDate, type EcpayParams } from '../../../server/utils/ecpay'
 
 export const ECPAY_ORIGIN = 'https://payment-stage.ecpay.com.tw'

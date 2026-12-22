@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { MOCK_BANK_CODE, mockBankOutcome } from '../../server/utils/bank'
+import { MOCK_BANK_CODE, mockBankOutcome } from '../../../../server/utils/bank'
 
 // 模擬銀行的測試帳號（11/26 決定）：只有台北富邦 012 的 4 個固定帳號會出現特殊結果，其他一律成功
 describe('mockBankOutcome：模擬銀行看帳號決定轉帳結果', () => {
@@ -61,8 +61,8 @@ function fakeBank() {
 
 describe('模擬銀行：轉帳和查詢同一個序號，只會有一個結果', () => {
   let bank: ReturnType<typeof fakeBank>
-  let transfer: typeof import('../../server/utils/bank').transfer
-  let queryTransfer: typeof import('../../server/utils/bank').queryTransfer
+  let transfer: typeof import('../../../../server/utils/bank').transfer
+  let queryTransfer: typeof import('../../../../server/utils/bank').queryTransfer
 
   beforeEach(async () => {
     bank = fakeBank()
@@ -71,7 +71,7 @@ describe('模擬銀行：轉帳和查詢同一個序號，只會有一個結果'
     vi.stubGlobal('dbError', (where: string, error: unknown) => {
       throw new Error(`${where}: ${JSON.stringify(error)}`)
     })
-    ;({ transfer, queryTransfer } = await import('../../server/utils/bank'))
+    ;({ transfer, queryTransfer } = await import('../../../../server/utils/bank'))
   })
 
   afterEach(() => {

@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { adminFail, isCalendarDate, textField } from '../../server/utils/adminActions'
-import { readAnnouncementForm } from '../../server/utils/announcementInput'
+import { adminFail, isCalendarDate, textField } from '../../../../server/utils/adminActions'
+import { readAnnouncementForm } from '../../../../server/utils/announcementInput'
 
 // 後台公告 API 的請求內容（server/utils/announcementInput.ts）：發布、修改共用。
 // 不對就是 400 VALIDATION_FAILED，field 是第一個錯的欄位（畫面照它顯示原因）。

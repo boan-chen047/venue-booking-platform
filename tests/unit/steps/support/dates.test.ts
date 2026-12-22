@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { oneMonthLaterTaipei } from '../steps/support/dates'
+import { oneMonthLaterTaipei } from '../../../steps/support/dates'
 
 // 規則來源：02「同一個月未付款 3 次，禁約到一個月後的同一天、同一時間」、migration 019
 // 「同一天」照台灣時間算；測試步驟用這個函式算預期的禁約到期日，跟資料庫的算法要一樣

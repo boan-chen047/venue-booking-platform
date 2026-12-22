@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest'
 import { detectPhotoType, isPhotoPathOf, photoName, photoPath, photoPathFromUrl } from '#shared/utils/venuePhotos'
-import { auditChanges } from '#shared/utils/auditText'
 
 // 規則來源：02「場地照片」、D1 規則 5、migration 018
 // 照片在 Storage 的路徑裡存了原始檔名（base64url），後台和操作紀錄從網址就看得到「正面.jpg」
@@ -57,19 +56,6 @@ describe('photoPathFromUrl 公開網址 → 路徑', () => {
   })
 })
 
-describe('auditChanges 照片的操作紀錄', () => {
-  it('上傳：照片檔名和第幾張，不顯示完整網址', () => {
-    expect(auditChanges(null, { photo: '正面.jpg', position: 1, photo_url: 'https://…' })).toEqual(['照片 正面.jpg', '位置 第 1 張'])
-  })
-
-  it('調整順序：前後一樣的檔名只寫一次，位置寫「第 2 張 → 第 1 張」', () => {
-    expect(auditChanges({ photo: '側面.png', position: 2 }, { photo: '側面.png', position: 1 })).toEqual(['照片 側面.png', '位置 第 2 張 → 第 1 張'])
-  })
-
-  it('其他修改照舊顯示「前 → 後」', () => {
-    expect(auditChanges({ price_per_hour: 300 }, { price_per_hour: 350 })).toEqual(['價格（每小時） $300 → $350'])
-  })
-})
 
 describe('detectPhotoType 用檔案開頭認格式', () => {
   const bytes = (...b: number[]) => new Uint8Array([...b, ...Array(12).fill(0)].slice(0, Math.max(12, b.length)))

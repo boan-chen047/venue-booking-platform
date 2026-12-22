@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest'
 import { DELETION_GRACE_DAYS, deletionDueDate, OPEN_ITEM_LABEL, openItemText } from '#shared/utils/accountDeletion'
-import { deletionDate, userState } from '../../server/utils/adminUsers'
 import type { OpenItemState } from '#shared/types/me'
 
 describe('openItemText：要先處理的項目（A2 規則 1 的「顯示」欄）', () => {
@@ -43,25 +42,5 @@ describe('deletionDueDate：申請那天的台灣日期加 30 天', () => {
     ['2027-01-31T04:00:00Z', '2027-03-02'],
   ])('%s 申請 → %s 刪除', (requested, due) => {
     expect(deletionDueDate(requested)).toBe(due)
-  })
-})
-
-describe('後台會員的刪除狀態', () => {
-  const base = { deleted_at: null, deletion_requested_at: null, suspended_at: null, banned_until: null }
-
-  it('刪除申請中：狀態是 deleting，日期是預定刪除的台灣日期', () => {
-    const u = { ...base, deletion_requested_at: '2026-11-06T02:00:00Z' }
-    expect(userState(u)).toBe('deleting')
-    expect(deletionDate(u)).toBe('2026-12-06')
-  })
-
-  it('已刪除：狀態是 deleted，日期是刪除的時間；停權、禁約中刪除也一樣顯示已刪除', () => {
-    const u = { ...base, deletion_requested_at: '2026-11-06T02:00:00Z', deleted_at: '2026-12-05T16:05:00Z', suspended_at: '2026-11-01T00:00:00Z' }
-    expect(userState(u)).toBe('deleted')
-    expect(deletionDate(u)).toBe('2026-12-05T16:05:00.000Z')
-  })
-
-  it('刪除申請中又被停權：先顯示刪除申請中', () => {
-    expect(userState({ ...base, deletion_requested_at: '2026-11-06T02:00:00Z', suspended_at: '2026-11-07T00:00:00Z' })).toBe('deleting')
   })
 })

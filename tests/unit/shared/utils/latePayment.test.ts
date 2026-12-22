@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { RECONCILE_LIMIT, hasLateReturnChecking, isAbandonedPayment, isLateReturnChecking, lateReturnAdminStatus, type PaymentCheckFields } from '#shared/utils/latePayment'
-import { RECONCILE_MINUTES } from '../../server/utils/scheduled'
+import { RECONCILE_MINUTES } from '../../../../server/utils/scheduled'
 
 const returnedPending: PaymentCheckFields = {
   status: 'pending',

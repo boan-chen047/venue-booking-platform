@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { maskName, maskPhone } from '../../shared/utils/mask'
+import { maskName, maskPhone } from '../../../../shared/utils/mask'
 
 describe('maskName 姓名遮罩', () => {
   it('三個字遮中間', () => expect(maskName('王小明')).toBe('王＊明'))

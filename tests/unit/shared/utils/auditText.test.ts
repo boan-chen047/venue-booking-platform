@@ -1,6 +1,93 @@
 import { describe, expect, it } from 'vitest'
 import { AUDIT_ACTIONS, auditActionText, auditChanges } from '#shared/utils/auditText'
 
+// 操作紀錄的文字（shared/utils/auditText.ts）：每種欄位怎麼顯示、順序、隱藏的欄位。
+
+describe('auditActionText', () => {
+  it('不認得的操作：照原本的代碼顯示', () => {
+    expect(auditActionText('something.new')).toBe('something.new')
+  })
+})
+
+describe('auditChanges 欄位的顯示', () => {
+  it.each([
+    ['open_hour', 9, '開門 09:00'],
+    ['close_hour', 21, '關門 21:00'],
+    ['start_hour', 0, '開始 00:00'],
+    ['end_hour', '24', '結束 24:00'],
+    ['price_per_hour', 300, '價格（每小時） $300'],
+    ['capacity', 12, '可容納人數 12 人'],
+    ['is_active', true, '狀態 啟用'],
+    ['is_active', false, '狀態 停用'],
+    ['status', 'success', '結果 成功'],
+    ['status', 'failed', '結果 失敗'],
+    ['status', 'pending', '結果 pending'],
+    ['ban_reason', 'cancel_limit', '禁約原因 一天內取消太多次'],
+    ['ban_reason', 'unpaid', '禁約原因 未付款累計 3 次'],
+    ['ban_reason', 'anything', '禁約原因 未付款累計 3 次'],
+    ['unpaid_count', 3, '本月未付款 3 次'],
+    ['banned_until', '2026-12-31T16:00:00Z', '禁約到 2027/01/01 00:00'],
+    ['period', '2026-12-20', '備份日期 2026-12-20'],
+    ['custom_field', 'x', 'custom_field x'],
+  ])('%s = %j → %s', (key, value, expected) => {
+    expect(auditChanges(null, { [key]: value })).toEqual([expected])
+  })
+
+  it.each([null, undefined, ''])('值是 %j：（空）', (value) => {
+    expect(auditChanges({ reason: value }, { reason: '地板保養' })).toEqual(['原因 （空） → 地板保養'])
+  })
+
+  it('數字 0 不是空的', () => {
+    expect(auditChanges(null, { unpaid_count: 0 })).toEqual(['本月未付款 0 次'])
+  })
+})
+
+describe('auditChanges 修改前後', () => {
+  it('新增（修改前是空的）：只寫新的值', () => {
+    expect(auditChanges(null, { name: '測試用籃球場' })).toEqual(['名稱 測試用籃球場'])
+  })
+
+  it('刪除（修改後是空的）：只寫原本的值', () => {
+    expect(auditChanges({ reason: '地板保養' }, null)).toEqual(['原因 地板保養'])
+  })
+
+  it('修改前後一樣的欄位只寫一次', () => {
+    expect(auditChanges({ name: 'A', capacity: 10 }, { name: 'A', capacity: 12 })).toEqual(['名稱 A', '可容納人數 10 人 → 12 人'])
+  })
+
+  it('只有一邊有的欄位：另一邊顯示（空）', () => {
+    expect(auditChanges({ name: 'A' }, { name: 'A', notes: '禁止穿釘鞋' })).toEqual(['名稱 A', '注意事項 （空） → 禁止穿釘鞋'])
+  })
+
+  it('照固定順序排，不照資料庫給的順序；不認得的欄位排最後', () => {
+    expect(auditChanges(null, { zzz: 1, reason: '保養', end_hour: 12, date: '2026-12-21', start_hour: 10 }))
+      .toEqual(['日期 2026-12-21', '開始 10:00', '結束 12:00', '原因 保養', 'zzz 1'])
+  })
+
+  it('內部編號、照片網址不顯示', () => {
+    expect(auditChanges(null, { venue_id: 3, photo_url: 'https://x/y.png', photo: 'y.png' })).toEqual(['照片 y.png'])
+  })
+
+  it('兩邊都是空的：沒有任何一行', () => {
+    expect(auditChanges(null, null)).toEqual([])
+    expect(auditChanges({}, {})).toEqual([])
+  })
+})
+
+describe('auditChanges 照片的操作紀錄', () => {
+  it('上傳：照片檔名和第幾張，不顯示完整網址', () => {
+    expect(auditChanges(null, { photo: '正面.jpg', position: 1, photo_url: 'https://…' })).toEqual(['照片 正面.jpg', '位置 第 1 張'])
+  })
+
+  it('調整順序：前後一樣的檔名只寫一次，位置寫「第 2 張 → 第 1 張」', () => {
+    expect(auditChanges({ photo: '側面.png', position: 2 }, { photo: '側面.png', position: 1 })).toEqual(['照片 側面.png', '位置 第 2 張 → 第 1 張'])
+  })
+
+  it('其他修改照舊顯示「前 → 後」', () => {
+    expect(auditChanges({ price_per_hour: 300 }, { price_per_hour: 350 })).toEqual(['價格（每小時） $300 → $350'])
+  })
+})
+
 describe('會員管理的操作紀錄（D4、E3）', () => {
   it('三種操作有中文，也會出現在類型選單', () => {
     expect(auditActionText('user.suspend')).toBe('停權')
@@ -33,7 +120,7 @@ describe('會員管理的操作紀錄（D4、E3）', () => {
   })
 })
 
-// 公告（D5，migration 025）的操作紀錄。這個檔是 auditText 的測試（會員管理之外也放在這裡）
+// 公告（D5，migration 025；12/22 起到分，migration 026）
 describe('公告的操作紀錄（D5）', () => {
   it('四種操作有中文，也會出現在類型選單', () => {
     expect(auditActionText('announcement.create')).toBe('發布公告')
@@ -69,4 +156,3 @@ describe('公告的操作紀錄（D5）', () => {
     expect(auditChanges({ title: '颱風停館', order: 2 }, { title: '颱風停館', order: 1 })).toEqual(['內容 颱風停館', '順序 第 2 則 → 第 1 則'])
   })
 })
-

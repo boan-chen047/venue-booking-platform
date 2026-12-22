@@ -1,15 +1,15 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { RefundStatus } from '#shared/types/status'
-import type { QueryResult } from '../../server/utils/bank'
-import { autoCheckStopped, confirmRefund, shouldConfirm } from '../../server/utils/refunds'
-import { confirmOpenRefunds } from '../../server/utils/scheduled'
+import type { QueryResult } from '../../../../../../server/utils/bank'
+import { autoCheckStopped, confirmRefund, shouldConfirm } from '../../../../../../server/utils/refunds'
+import { confirmOpenRefunds } from '../../../../../../server/utils/scheduled'
 
 const { queryTransferMock, transferMock } = vi.hoisted(() => ({
   queryTransferMock: vi.fn<(ref: string) => Promise<QueryResult>>(),
   transferMock: vi.fn(),
 }))
 
-vi.mock('../../server/utils/bank', () => ({
+vi.mock('../../../../../../server/utils/bank', () => ({
   queryTransfer: queryTransferMock,
   transfer: transferMock,
 }))
@@ -23,7 +23,7 @@ const MEMBER_ID = 1
 const BOOKING_ID = 12
 const ago = (ms: number) => new Date(NOW - ms).toISOString()
 
-type RefundCheckHandler = typeof import('../../server/api/bookings/[id]/refund-check.post').default
+type RefundCheckHandler = typeof import('../../../../../../server/api/bookings/[id]/refund-check.post').default
 const fakeEvent = {} as Parameters<RefundCheckHandler>[0]
 
 interface RefundRow {
@@ -183,7 +183,7 @@ describe('退款查詢端點與排程邏輯', () => {
       const { db, writes } = createFakeDb(row)
       const originalStatus = row.status
       setupGlobals(db)
-      const { default: getBooking } = await import('../../server/api/bookings/[id]/index.get')
+      const { default: getBooking } = await import('../../../../../../server/api/bookings/[id]/index.get')
 
       const res = await getBooking(fakeEvent)
 
@@ -203,7 +203,7 @@ describe('退款查詢端點與排程邏輯', () => {
     setupGlobals(db)
     queryTransferMock.mockResolvedValueOnce({ kind: 'transferred', transferRef: 'MB0000000101' })
 
-    const { default: refundCheck } = await import('../../server/api/bookings/[id]/refund-check.post')
+    const { default: refundCheck } = await import('../../../../../../server/api/bookings/[id]/refund-check.post')
 
     expect(await refundCheck(fakeEvent)).toEqual({ checked: true })
     expect(queryTransferMock.mock.calls).toEqual([['101']])
@@ -215,7 +215,7 @@ describe('退款查詢端點與排程邏輯', () => {
     const { db, writes } = createFakeDb(row)
     setupGlobals(db)
 
-    const { default: refundCheck } = await import('../../server/api/bookings/[id]/refund-check.post')
+    const { default: refundCheck } = await import('../../../../../../server/api/bookings/[id]/refund-check.post')
 
     expect(await refundCheck(fakeEvent)).toEqual({ checked: false })
     expect(queryTransferMock).not.toHaveBeenCalled()
@@ -230,7 +230,7 @@ describe('退款查詢端點與排程邏輯', () => {
     const { db, writes } = createFakeDb(row)
     setupGlobals(db)
 
-    const { default: refundCheck } = await import('../../server/api/bookings/[id]/refund-check.post')
+    const { default: refundCheck } = await import('../../../../../../server/api/bookings/[id]/refund-check.post')
 
     expect(await refundCheck(fakeEvent)).toEqual({ checked: false })
     expect(await confirmOpenRefunds()).toEqual({ checked: 0, errors: 0 })
@@ -243,7 +243,7 @@ describe('退款查詢端點與排程邏輯', () => {
     const { db, writes } = createFakeDb(row)
     setupGlobals(db)
 
-    const { default: refundCheck } = await import('../../server/api/bookings/[id]/refund-check.post')
+    const { default: refundCheck } = await import('../../../../../../server/api/bookings/[id]/refund-check.post')
 
     expect(await refundCheck(fakeEvent)).toEqual({ checked: false })
     expect(await confirmOpenRefunds()).toEqual({ checked: 0, errors: 0 })
@@ -262,7 +262,7 @@ describe('退款查詢端點與排程邏輯', () => {
         calls.push(`bank:${ref}:${row.status}`)
         return { kind: 'no_answer' }
       })
-      const { default: refundCheck } = await import('../../server/api/bookings/[id]/refund-check.post')
+      const { default: refundCheck } = await import('../../../../../../server/api/bookings/[id]/refund-check.post')
 
       const expectCheck = async (checked: boolean) => {
         if (run === 'post') {
@@ -307,7 +307,7 @@ describe('退款查詢端點與排程邏輯', () => {
     setupGlobals(db, otherBookingId)
     queryTransferMock.mockResolvedValue({ kind: 'transferred', transferRef: 'MB0000000101' })
 
-    const { default: refundCheck } = await import('../../server/api/bookings/[id]/refund-check.post')
+    const { default: refundCheck } = await import('../../../../../../server/api/bookings/[id]/refund-check.post')
 
     await expect(refundCheck(fakeEvent)).rejects.toMatchObject({
       statusCode: 404,

@@ -1,7 +1,7 @@
 # language: zh-TW
 # 來源：docs/情境討論/C_付款與退款.md 的 C2（規則 R1～R6、C2-Q1、C2-Q2）
 # 共同假資料見 features/README.md。日期是「離今天幾天」，見 tests/steps/support/dates.ts
-# 「11/10 17:45:00 可以、17:45:01 不行」要把現在固定在某一秒，寫在單元測試 tests/unit/refund.test.ts。
+# 「11/10 17:45:00 可以、17:45:01 不行」要把現在固定在某一秒，寫在單元測試 tests/unit/shared/utils/slot.test.ts。
 # 這裡用「今天這個小時已經開場」的預約，確認過了期限畫面和後端都擋得住。
 # 退款帳戶的檢查見 C3，退款轉帳的結果見 C4；這個檔的退款都用會直接成功的帳號。
 

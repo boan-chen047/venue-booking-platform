@@ -1,7 +1,7 @@
 # language: zh-TW
 # 來源：docs/情境討論/C_付款與退款.md 的 C3（規則 R1～R4、C3-Q1～Q3）
 # 共同假資料見 features/README.md。
-# 各家銀行的位數、遮罩的每一種長度由單元測試檢查（tests/unit/bankAccount.test.ts）；
+# 各家銀行的位數、遮罩的每一種長度由單元測試檢查（tests/unit/shared/utils/bankAccount.test.ts）；
 # 這裡只看畫面上找得到銀行、擋得住位數不對、送出後畫面只顯示遮罩、資料庫記下完整帳號，以及繞過畫面送出時後端也會擋。
 
 功能: C3 退款帳戶

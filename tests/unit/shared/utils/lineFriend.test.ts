@@ -1,6 +1,6 @@
 // 「加入好友」按鈕的網址（shared/utils/lineFriend.ts，A1，12/21）
 import { describe, expect, it } from 'vitest'
-import { lineFriendUrl } from '../../shared/utils/lineFriend'
+import { lineFriendUrl } from '#shared/utils/lineFriend'
 
 describe('lineFriendUrl', () => {
   it('官方帳號 ID 換成加好友的網址，@ 要編碼', () => {

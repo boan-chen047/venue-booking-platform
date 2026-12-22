@@ -1,7 +1,7 @@
 # language: zh-TW
 # 來源：docs/情境討論/B_場地與預約.md（B1，問題 B1-Q1～Q3 已於 11/07 決定）、docs/02_需求與規格書.md「首頁場地卡片」
 # 共同假資料見 features/README.md。日期是「離今天幾天」，見 tests/steps/support/dates.ts
-# 沒選時段時顯示「下一個還能預約的時段」（B1-Q1）跟現在幾點有關，由單元測試 tests/unit/slot.test.ts 檢查
+# 沒選時段時顯示「下一個還能預約的時段」（B1-Q1）跟現在幾點有關，由單元測試 tests/unit/shared/utils/slot.test.ts 檢查
 
 功能: B1 首頁場地卡片與查空檔
   不用登入就能在首頁看到每個場地在某個時段的狀態，

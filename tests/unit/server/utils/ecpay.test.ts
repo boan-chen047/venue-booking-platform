@@ -1,5 +1,19 @@
-import { describe, expect, it } from 'vitest'
-import { buildCheckout, checkMacValue, formatTradeDate, newTradeNo, parseNotification, parseTradeDate, tradeQueryStatus, verifyCheckMac } from '../../server/utils/ecpay'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import {
+  buildCheckout,
+  checkMacValue,
+  ecpayConfig,
+  formatTradeDate,
+  newTradeNo,
+  parseNotification,
+  parseTradeDate,
+  queryTrade,
+  tradeQueryStatus,
+  verifyCheckMac,
+  type EcpayConfig,
+  type EcpayParams,
+} from '../../../../server/utils/ecpay'
+import { fakeCreateError } from '../../support/fakeDb'
 
 // 綠界公開的測試特店金鑰（https://developers.ecpay.com.tw/2856/）
 const KEY = 'pwFHCqoQZGmho4w6'
@@ -165,5 +179,138 @@ describe('tradeQueryStatus：查詢訂單的 TradeStatus（12/07 ACID 檢查 F2�
     [undefined, 'unknown'],
   ] as const)('%s → %s', (code, expected) => {
     expect(tradeQueryStatus(code)).toBe(expected)
+  })
+})
+
+// 主動向綠界查詢訂單（server/utils/ecpay.ts queryTrade）與綠界設定（ecpayConfig）。
+// 回應的檢查碼不對、不是同一個特店或同一筆訂單、查不到或逾時，都不能採用。
+
+const CONFIG: EcpayConfig = { merchantId: '3002607', hashKey: KEY, hashIv: IV, baseUrl: 'https://payment-stage.ecpay.com.tw' }
+const TRADE_NO = 'T20261221000012'
+const NOW = Date.parse('2026-12-21T02:00:00.000Z')
+
+interface FetchOptions { method: string, headers: Record<string, string>, body: string, responseType: string, timeout: number }
+const ecpayFetch = vi.fn<(url: string, opts: FetchOptions) => Promise<string>>()
+
+/** 綠界的回應：a=1&b=2，附上用同一組金鑰算的檢查碼 */
+function response(overrides: EcpayParams = {}, key = CONFIG.hashKey): string {
+  const params: EcpayParams = {
+    MerchantID: CONFIG.merchantId,
+    MerchantTradeNo: TRADE_NO,
+    TradeStatus: '1',
+    TradeAmt: '300',
+    TradeNo: '2412211000001',
+    PaymentType: 'Credit_CreditCard',
+    PaymentDate: '2026/12/21 10:00:00',
+    ...overrides,
+  }
+  params.CheckMacValue = checkMacValue(params, key, CONFIG.hashIv)
+  return new URLSearchParams(params).toString()
+}
+
+describe('queryTrade 向綠界查詢訂單', () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(NOW)
+    ecpayFetch.mockReset()
+    vi.stubGlobal('$fetch', ecpayFetch)
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+  })
+  afterEach(() => {
+    vi.useRealTimers()
+    vi.unstubAllGlobals()
+    vi.restoreAllMocks()
+  })
+
+  it('送出的請求：特店、訂單編號、現在的時間戳記，附上驗得過的檢查碼；15 秒逾時', async () => {
+    ecpayFetch.mockResolvedValue(response())
+    await queryTrade(CONFIG, TRADE_NO)
+    const [url, opts] = ecpayFetch.mock.calls[0]!
+    expect(url).toBe('https://payment-stage.ecpay.com.tw/Cashier/QueryTradeInfo/V5')
+    expect(opts).toMatchObject({ method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' }, responseType: 'text', timeout: 15_000 })
+    const sent = Object.fromEntries(new URLSearchParams(opts.body))
+    expect(sent).toMatchObject({ MerchantID: '3002607', MerchantTradeNo: TRADE_NO, TimeStamp: String(NOW / 1000) })
+    expect(verifyCheckMac(sent, CONFIG.hashKey, CONFIG.hashIv)).toBe(true)
+  })
+
+  it('已付款：整理成入帳用的結果', async () => {
+    ecpayFetch.mockResolvedValue(response())
+    expect(await queryTrade(CONFIG, TRADE_NO)).toEqual({
+      status: 'paid',
+      result: {
+        tradeNo: TRADE_NO, paid: true, awaiting: false, amount: 300, ecpayTradeNo: '2412211000001',
+        paymentType: 'Credit_CreditCard', simulated: false, paidAt: '2026-12-21T10:00:00+08:00',
+      },
+    })
+  })
+
+  it.each([
+    ['0', 'unpaid'],
+    ['10200095', 'unpaid'],
+  ])('TradeStatus %s：還沒付款', async (tradeStatus, status) => {
+    ecpayFetch.mockResolvedValue(response({ TradeStatus: tradeStatus, TradeNo: '', PaymentType: '', PaymentDate: '' }))
+    expect(await queryTrade(CONFIG, TRADE_NO)).toEqual({
+      status,
+      result: { tradeNo: TRADE_NO, paid: false, awaiting: false, amount: 300, ecpayTradeNo: null, paymentType: null, simulated: false, paidAt: null },
+    })
+  })
+
+  it('不認得的 TradeStatus：unknown，不當成失敗，記在伺服器', async () => {
+    ecpayFetch.mockResolvedValue(response({ TradeStatus: '10200047' }))
+    const r = await queryTrade(CONFIG, TRADE_NO)
+    expect(r).toMatchObject({ status: 'unknown', result: { paid: false } })
+    expect(console.error).toHaveBeenCalledWith(`[ecpay] 查詢訂單 ${TRADE_NO} 回了不認得的狀態 10200047`)
+  })
+
+  it.each([
+    ['回應的檢查碼是別的金鑰算的', () => response({}, 'otherHashKey0000')],
+    ['回應被改過金額（檢查碼對不上）', () => response().replace('TradeAmt=300', 'TradeAmt=3')],
+    ['回應沒有檢查碼', () => new URLSearchParams({ MerchantID: CONFIG.merchantId, MerchantTradeNo: TRADE_NO, TradeStatus: '1' }).toString()],
+    ['回應是別的特店的', () => response({ MerchantID: '2000132' })],
+    ['回應是別筆訂單的', () => response({ MerchantTradeNo: 'T20261221000099' })],
+    ['回應是空的', () => ''],
+  ])('%s：不採用，回 null', async (_label, make) => {
+    ecpayFetch.mockResolvedValue(make())
+    expect(await queryTrade(CONFIG, TRADE_NO)).toBeNull()
+    expect(console.error).toHaveBeenCalled()
+  })
+
+  it('查詢失敗或逾時：回 null，記下錯誤訊息', async () => {
+    ecpayFetch.mockRejectedValue(new Error('timeout'))
+    expect(await queryTrade(CONFIG, TRADE_NO)).toBeNull()
+    expect(console.error).toHaveBeenCalledWith('[ecpay] 查詢訂單失敗：', 'timeout')
+  })
+})
+
+describe('ecpayConfig 綠界設定', () => {
+  beforeEach(() => {
+    vi.stubGlobal('createError', fakeCreateError)
+    vi.stubEnv('ECPAY_MERCHANT_ID', '3002607')
+    vi.stubEnv('ECPAY_HASH_KEY', 'key')
+    vi.stubEnv('ECPAY_HASH_IV', 'iv')
+    vi.stubEnv('ECPAY_ENV', undefined)
+  })
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    vi.unstubAllEnvs()
+  })
+
+  it('沒特別設定：用測試環境，避免還沒準備好就收真的錢', () => {
+    expect(ecpayConfig()).toEqual({ merchantId: '3002607', hashKey: 'key', hashIv: 'iv', baseUrl: 'https://payment-stage.ecpay.com.tw' })
+  })
+
+  it('ECPAY_ENV=production：正式環境', () => {
+    vi.stubEnv('ECPAY_ENV', 'production')
+    expect(ecpayConfig().baseUrl).toBe('https://payment.ecpay.com.tw')
+  })
+
+  it.each(['Production', 'prod', 'true'])('ECPAY_ENV=%s：不是剛好 production 就還是測試環境', (value) => {
+    vi.stubEnv('ECPAY_ENV', value)
+    expect(ecpayConfig().baseUrl).toBe('https://payment-stage.ecpay.com.tw')
+  })
+
+  it.each(['ECPAY_MERCHANT_ID', 'ECPAY_HASH_KEY', 'ECPAY_HASH_IV'])('缺 %s：500 SERVER_MISCONFIGURED', (name) => {
+    vi.stubEnv(name, '')
+    expect(() => ecpayConfig()).toThrow(expect.objectContaining({ statusCode: 500, statusMessage: 'SERVER_MISCONFIGURED' }))
   })
 })

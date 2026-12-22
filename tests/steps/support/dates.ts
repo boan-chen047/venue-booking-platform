@@ -7,7 +7,7 @@
 // 規則都是以「今天起第幾天」算的，換算後結果一樣。
 // 分鐘、秒的邊界（開場前 15 分鐘、第 13 分鐘）不靠這裡：
 //   * 「N 分鐘前送出」直接把資料庫裡那筆預約的時間往前調
-//   * 「現在是 18:45」這種固定時刻的例子，由單元測試（tests/unit/slot.test.ts）檢查
+//   * 「現在是 18:45」這種固定時刻的例子，由單元測試（tests/unit/shared/utils/slot.test.ts）檢查
 import { todayTaipei } from '../../../shared/utils/slot'
 
 const DAY = 24 * 3600e3
