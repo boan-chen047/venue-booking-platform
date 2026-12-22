@@ -199,7 +199,7 @@ export const test = base.extend<{ world: World }>({
     const last = await db.from('audit_logs').select('id').order('id', { ascending: false }).limit(1).maybeSingle()
     if (last.error) throw new Error(`查操作紀錄：${last.error.message}`)
     w.auditBaseline = last.data?.id ?? 0
-    // 清掉上一個情境指定的綠界、銀行查詢結果（測試替身，server/utils/testDoubles.ts）
+    // 清掉上一個情境指定的綠界、銀行查詢結果，和假 LINE 收到的推播（測試替身，server/utils/testDoubles.ts）
     await fetch(`${w.baseURL}/api/dev/test-doubles`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ reset: true }) })
     await use(w)
     await w.close()

@@ -328,3 +328,20 @@ export interface AdminExports {
     updated_at: string
   }[]
 }
+
+/** GET /api/admin/reminders?month=：推播失敗的 LINE 提醒（E2，排程紀錄頁） */
+export interface AdminReminders {
+  items: {
+    id: number
+    /** 遮罩後的顧客姓名 */
+    customer: string
+    venue_name: string
+    date: string
+    start_hour: number
+    hours: number
+    /** 推了幾次（含第一次），最多 4 次 */
+    attempts: number
+    error: string | null
+    updated_at: string
+  }[]
+}

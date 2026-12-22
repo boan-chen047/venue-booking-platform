@@ -42,6 +42,9 @@ export async function settlePayment(result: EcpayResult): Promise<{ outcome: Set
     }
     if (error) dbError('mark_paid', error)
     const r = data as { result: SettleOutcome, booking_id?: number }
+    // 21:00 之後才付款成功的隔天場次，立刻提醒（E2 規則 4）。already_paid 也要：上次入帳後就中斷、還沒提醒到的，綠界重送時補上；
+    // 提醒過的不會再推，推不出去也不影響入帳
+    if ((r.result === 'paid' || r.result === 'already_paid') && r.booking_id) await sendInstantReminder(r.booking_id)
     return { outcome: r.result, bookingId: r.booking_id ?? null }
   }
 }

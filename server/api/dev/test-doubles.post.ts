@@ -7,8 +7,10 @@
 //   { bank_no_answer: { ref, on: true | false } }                                     ref 是退款編號
 //   { drive: { fail_daily?, fail_all?, put? } }  假 Google Drive（E4）：fail_daily 寫每日備份時回的錯誤、fail_all 寫任何檔案都回的錯誤
 //                                                （null 是恢復正常）；put 先放一份備份檔 { kind, period }（測刪舊檔）
+//   { line: { fail?: { user, on }, friend?: { user, is_friend }, after_reminder_time?: true | false } }
+//                                                假 LINE（E2）：推給 user 會不會失敗、LINE 說 user 是不是好友、現在算不算過了 21:00
 //   { reset: true }                                                                    全部清掉（每個情境開始前）
-// 回傳假 Drive 上目前的檔案（測試用來看備份檔的內容），只送 {} 就是單純查看。
+// 回傳假 Drive 上目前的檔案、假 LINE 收到的推播（測試用來看內容），只送 {} 就是單純查看。
 import type { FakeEcpayQuery } from '~~/server/utils/testDoubles'
 import type { BackupKind } from '~~/server/utils/drive'
 
@@ -23,6 +25,7 @@ export default defineEventHandler(async (event) => {
     ecpay_query?: { trade_no?: unknown, result?: unknown }
     bank_no_answer?: { ref?: unknown, on?: unknown }
     drive?: { fail_daily?: unknown, fail_all?: unknown, put?: { kind?: unknown, period?: unknown } }
+    line?: { fail?: { user?: unknown, on?: unknown }, friend?: { user?: unknown, is_friend?: unknown }, after_reminder_time?: unknown }
   }
   const bad = () => createError({ statusCode: 400, statusMessage: 'VALIDATION_FAILED' })
 
@@ -30,6 +33,7 @@ export default defineEventHandler(async (event) => {
     doubles.ecpayQuery.clear()
     doubles.bankNoAnswer.clear()
     doubles.drive = emptyDrive()
+    doubles.line = emptyLine()
   }
   if (body.ecpay_query) {
     const { trade_no: tradeNo, result } = body.ecpay_query
@@ -56,5 +60,18 @@ export default defineEventHandler(async (event) => {
       doubles.drive.files.set(key, { kind, period: put.period, name: `${put.period}.csv`, csv: '', id: `fake-${key}`, folder: `${put.period.slice(0, 4)}/${put.period.slice(5, 7)}` })
     }
   }
-  return { ok: true, drive: [...doubles.drive.files.values()] }
+  if (body.line) {
+    const { fail, friend, after_reminder_time: after } = body.line
+    if (fail) {
+      if (typeof fail.user !== 'string' || !fail.user) throw bad()
+      if (fail.on) doubles.line.failFor.add(fail.user)
+      else doubles.line.failFor.delete(fail.user)
+    }
+    if (friend) {
+      if (typeof friend.user !== 'string' || !friend.user) throw bad()
+      doubles.line.friends.set(friend.user, friend.is_friend === true)
+    }
+    if (after !== undefined) doubles.line.afterReminderTime = after === true
+  }
+  return { ok: true, drive: [...doubles.drive.files.values()], line: doubles.line.pushes }
 })

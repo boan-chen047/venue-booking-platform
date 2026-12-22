@@ -28,19 +28,39 @@ const notification = (overrides: EcpayParams = {}): EcpayParams => ({
   ...overrides,
 })
 
+const sendInstantReminder = vi.fn(async (_id: number) => {})
+
 function setup(rpc: Parameters<typeof fakeDb>[1] = () => ({ data: { result: 'paid', booking_id: 12 } }), update: { error: unknown } = { error: null }) {
   const fake = fakeDb(() => update, rpc)
   vi.stubGlobal('useDb', () => fake.db)
   vi.stubGlobal('dbError', fakeDbError)
   vi.stubGlobal('createError', fakeCreateError)
   vi.stubGlobal('parseNotification', parseNotification)
+  vi.stubGlobal('sendInstantReminder', sendInstantReminder)
   return fake
 }
 
-beforeEach(() => vi.useFakeTimers())
+beforeEach(() => {
+  vi.useFakeTimers()
+  sendInstantReminder.mockClear()
+})
 afterEach(() => {
   vi.useRealTimers()
   vi.unstubAllGlobals()
+})
+
+describe('settlePayment 之後的 LINE 提醒（E2 規則 4）', () => {
+  it.each(['paid', 'already_paid'])('%s：交給 sendInstantReminder 判斷要不要立刻推', async (result) => {
+    setup(() => ({ data: { result, booking_id: 12 } }))
+    await settlePayment(paidResult())
+    expect(sendInstantReminder).toHaveBeenCalledExactlyOnceWith(12)
+  })
+
+  it.each(['refund_pending', 'duplicate_paid', 'amount_mismatch', 'not_found'])('%s：預約沒有成立，不推', async (result) => {
+    setup(() => ({ data: { result, booking_id: 12 } }))
+    await settlePayment(paidResult())
+    expect(sendInstantReminder).not.toHaveBeenCalled()
+  })
 })
 
 describe('settlePayment 入帳', () => {

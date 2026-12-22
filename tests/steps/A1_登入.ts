@@ -1,7 +1,7 @@
 // A1 LINE 登入與第一次登入（features/A1_LINE登入與第一次登入.feature）
 import { expect, type Page } from '@playwright/test'
-import { Given, Then, When } from './fixtures'
-import { D, H, P, submitBooking } from './共用'
+import { Given, Then, When, type World } from './fixtures'
+import { D, H, P, submitBooking, testDoubles } from './共用'
 import { PEOPLE, check, db, displayName, type PersonName } from './support/db'
 import { realDate } from './support/dates'
 import { DEV_LINE_CHANNEL_SECRET, lineSignature } from '../../server/utils/lineWebhook'
@@ -182,10 +182,11 @@ Then(re(`${P}完成註冊，可以預約`), async ({ world }, who: string) => {
 
 // 加好友要在 LINE App 裡按，測試沒辦法操作：改成照 LINE 的格式送一則「加入好友」通知給後端（跟真的加好友時 LINE 送來的一樣，帶簽章）。
 // 密鑰跟開發伺服器讀同一個 .env；沒設時兩邊都用開發用的假密鑰
-When(re(`${P}在 LINE 加入官方帳號好友`), async ({ world }, who: string) => {
+/** 照 LINE 的格式送一則加入好友（follow）或封鎖（unfollow）通知。E2 也用 */
+export async function sendLineEvent(world: World, who: string, type: 'follow' | 'unfollow') {
   const body = JSON.stringify({
     destination: 'Udev',
-    events: [{ type: 'follow', mode: 'active', timestamp: Date.now(), source: { type: 'user', userId: PEOPLE[who as PersonName].lineUserId }, follow: { isUnblocked: false } }],
+    events: [{ type, mode: 'active', timestamp: Date.now(), source: { type: 'user', userId: PEOPLE[who as PersonName].lineUserId }, ...(type === 'follow' && { follow: { isUnblocked: false } }) }],
   })
   const secret = process.env.LINE_MESSAGING_CHANNEL_SECRET || DEV_LINE_CHANNEL_SECRET
   const r = await fetch(`${world.baseURL}/api/webhooks/line`, {
@@ -194,6 +195,21 @@ When(re(`${P}在 LINE 加入官方帳號好友`), async ({ world }, who: string)
     body,
   })
   expect(r.status, await r.text()).toBe(200)
+}
+
+When(re(`${P}在 LINE 加入官方帳號好友`), async ({ world }, who: string) => {
+  await sendLineEvent(world, who, 'follow')
+})
+
+// 登入時會跟 LINE 查一次好友狀態（12/22）：LINE 說是好友，但我們沒記到
+Given(re(`${P}(?:還沒註冊，就先加了官方帳號好友|加了官方帳號好友，但系統沒收到 LINE 的通知)`), async ({ world }, who: string) => {
+  await testDoubles(world, { line: { friend: { user: PEOPLE[who as PersonName].lineUserId, is_friend: true } } })
+})
+
+Then(re(`${P}不用再回答要不要加好友，直接回到首頁`), async ({ world }, who: string) => {
+  const page = (await world.actor(who)).page
+  await expect(page).toHaveURL(url => url.pathname === '/')
+  await expect(friendQuestion(page)).toHaveCount(0)
 })
 
 const isFriend = async (who: string) => check(await db.from('users').select('is_line_friend').eq('line_user_id', PEOPLE[who as PersonName].lineUserId).single(), '查好友狀態').is_line_friend

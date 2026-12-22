@@ -3,6 +3,7 @@
 // 三步：1 同意隱私權說明 → 2 填姓名和手機 → 3 要不要加入官方帳號好友（12/21）。
 // 第 2 步送出時後端才建立帳號，所以按「不同意」或在前兩步離開都不會留下資料，下次登入從第 1 步重新開始（A1-Q3）。
 // 第 3 步時已經完成註冊：按「先不要」或直接離開都可以預約，只是收不到前一天的 LINE 提醒（E2）。
+// 已經是好友的人（先加好友才來註冊）不用再問，直接回到原本的頁面。
 // 加好友是開新分頁到 LINE，加完由 LINE 通知後端記下來（POST /api/webhooks/line），這頁不用等。
 import type { MeResponse } from '#shared/types/me'
 import { normalizePhone } from '#shared/utils/phone'
@@ -57,7 +58,8 @@ async function submit() {
       method: 'PUT',
       body: { agree: true, name: name.value, phone: phone.value },
     })
-    step.value = 3
+    if (auth.value.state === 'member' && auth.value.is_line_friend) await navigateTo(redirect)
+    else step.value = 3
   }
   catch (err: unknown) {
     const info = (err as { data?: { data?: { code?: string, errors?: Record<string, string> } } }).data?.data

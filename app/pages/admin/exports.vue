@@ -2,15 +2,19 @@
 // 後台・排程紀錄（第 9 頁，11/26 新增；E4 資料備份，12/10 需求方看過畫面）。
 // 每天 00:00 把前一天的預約、付款、退款備份到 Google Drive；每月 1 日產生上個月的月報表。
 // 失敗的整列標紅、寫原因，可以按「重新備份」（覆蓋同一天的檔案和紀錄，會記進操作紀錄）。
-// 推播失敗的提醒是第 11 週 LINE 提醒做好後才放進來。
-import type { AdminExports } from '#shared/types/admin'
+// 下面列推播失敗的 LINE 提醒（E2，12/22）：每天 21:00 推，失敗會自動重試 3 次，還是失敗的列在這裡。
+import type { AdminExports, AdminReminders } from '#shared/types/admin'
+import { formatHour, formatSlotDate } from '#shared/utils/slot'
 
 definePageMeta({ layout: 'admin', middleware: 'admin' })
 useHead({ title: '排程紀錄｜後台' })
 
 const route = useRoute()
 const query = computed(() => ({ month: route.query.month }))
-const { data, refresh } = await useFetch<AdminExports>('/api/admin/exports', { query })
+const [{ data, refresh }, { data: reminders }] = await Promise.all([
+  useFetch<AdminExports>('/api/admin/exports', { query }),
+  useFetch<AdminReminders>('/api/admin/reminders', { query }),
+])
 const months = recentMonths()
 
 const retrying = ref<number | null>(null)
@@ -40,7 +44,7 @@ const periodText = (kind: 'daily' | 'monthly', period: string) => (kind === 'dai
 
 <template>
   <div>
-    <PageHead title="排程紀錄" description="每天 00:00 把前一天的資料備份到 Google Drive；每月 1 日產生上個月的月報表。失敗的可以按「重新備份」。">
+    <PageHead title="排程紀錄" description="每天 00:00 把前一天的資料備份到 Google Drive；每月 1 日產生上個月的月報表。失敗的可以按「重新備份」。推播失敗的 LINE 提醒也列在這裡。">
       <select class="tool-input w-[148px]" aria-label="月份" :value="data?.month" @change="navigateTo({ query: { month: ($event.target as HTMLSelectElement).value } })">
         <option v-for="m in months" :key="m" :value="m">{{ monthText(m) }}</option>
       </select>
@@ -80,7 +84,29 @@ const periodText = (kind: 'daily' | 'monthly', period: string) => (kind === 'dai
           </table>
         </div>
       </AppPanel>
-      <p class="text-[13px] text-muted-foreground">推播失敗的提醒：LINE 提醒做好後放在這裡（第 11 週）。</p>
+
+      <section aria-labelledby="reminders-title">
+        <h2 id="reminders-title" class="mb-2 mt-3 text-[18px] font-black">推播失敗的 LINE 提醒</h2>
+        <AppPanel body="white" class="[&>div]:p-0">
+          <p v-if="!reminders?.items.length" class="p-[22px] text-muted-foreground">這個月沒有推播失敗的提醒。</p>
+          <div v-else class="overflow-x-auto">
+            <table class="data-table min-w-[760px]">
+              <thead>
+                <tr><th>最後一次推播</th><th>顧客</th><th>場次</th><th class="!text-right">推了幾次</th><th>失敗原因</th></tr>
+              </thead>
+              <tbody>
+                <tr v-for="r in reminders.items" :key="r.id" class="alert">
+                  <td class="whitespace-nowrap">{{ shortDateTime(r.updated_at) }}</td>
+                  <td class="whitespace-nowrap font-bold">{{ r.customer }}</td>
+                  <td class="whitespace-nowrap">{{ r.venue_name }} {{ formatSlotDate(r.date) }} {{ formatHour(r.start_hour) }}–{{ formatHour(r.start_hour + r.hours) }}</td>
+                  <td class="text-right">{{ r.attempts }}</td>
+                  <td class="text-destructive">{{ r.error }}</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </AppPanel>
+      </section>
     </div>
   </div>
 </template>

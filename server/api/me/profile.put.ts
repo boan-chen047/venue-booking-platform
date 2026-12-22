@@ -56,12 +56,15 @@ export default defineEventHandler(async (event): Promise<MeResponse> => {
     if (clearError) dbError('profile.carry.clear', clearError)
   }
 
+  // 先加了官方帳號好友才來註冊的人：LINE 通知來的時候還沒有帳號，這裡補查一次（E2）
+  const isLineFriend = await syncLineFriend({ id: data.id, lineUserId: auth.line.lineUserId, isFriend: data.is_line_friend })
+
   clearSignup(event)
   await setSession(event, { userId: data.id, tokenVersion: data.token_version })
   return toMeResponse({
     state: 'member',
     user: {
-      id: data.id, name, phone, role: data.role === 'admin' ? 'admin' : 'customer', is_line_friend: data.is_line_friend,
+      id: data.id, name, phone, role: data.role === 'admin' ? 'admin' : 'customer', is_line_friend: isLineFriend,
       suspended_at: data.suspended_at, suspend_reason: data.suspend_reason, banned_until: data.banned_until, ban_reason: data.ban_reason,
     },
   })

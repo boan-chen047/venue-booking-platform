@@ -11,7 +11,7 @@ import { WELCOME_PATH } from '#shared/utils/paths'
 export async function completeLogin(event: H3Event, line: { userId: string, displayName: string }, redirect: string): Promise<string> {
   const db = useDb()
   const { data: user, error } = await db.from('users')
-    .select('id, name, phone, token_version, deletion_requested_at')
+    .select('id, name, phone, token_version, deletion_requested_at, is_line_friend')
     .eq('line_user_id', line.userId).maybeSingle()
   if (error) dbError('completeLogin.find', error)
 
@@ -29,6 +29,7 @@ export async function completeLogin(event: H3Event, line: { userId: string, disp
     .update({ line_display_name: line.displayName, ...(user.deletion_requested_at && { deletion_requested_at: null, line_id_hash: null }) })
     .eq('id', user.id)
   if (updateError) dbError('completeLogin.update', updateError)
+  await syncLineFriend({ id: user.id, lineUserId: line.userId, isFriend: user.is_line_friend })
 
   clearSignup(event)
   await setSession(event, { userId: user.id, tokenVersion: user.token_version })

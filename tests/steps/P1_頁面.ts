@@ -40,6 +40,12 @@ async function openProfile(page: Page) {
 
 Given(re(`${P}已登入，不是官方帳號好友`), async ({ world }, who: string) => {
   await world.login(who)
+  // 小美一開始沒有帳號（共同假資料）：先完成第一次登入
+  if (!world.users.has(who)) {
+    const r = await world.api(who, 'PUT', '/api/me/profile', { agree: true, name: who, phone: '0912345678' })
+    expect(r.status, JSON.stringify(r.body)).toBe(200)
+    world.users.set(who, Number(r.body.id))
+  }
   check(await db.from('users').update({ is_line_friend: false }).eq('id', world.userId(who)), '設成不是好友')
 })
 
