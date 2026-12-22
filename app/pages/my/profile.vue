@@ -164,7 +164,7 @@ async function save() {
         <form v-else ref="formEl" class="grid gap-4" novalidate @submit.prevent="save">
           <div class="grid gap-4 sm:grid-cols-2">
             <FormField label="姓名" for="name" hint="之後開的收據會用新名字，已開的不會變。" :error="errors.name">
-              <TextInput id="name" v-model="name" autocomplete="name" :invalid="!!errors.name" />
+              <TextInput id="name" v-model="name" autocomplete="name" maxlength="50" :invalid="!!errors.name" />
             </FormField>
             <FormField label="手機號碼" for="phone" hint="只用來聯絡預約相關的事，不會公開。" :error="errors.phone">
               <TextInput id="phone" v-model="phone" inputmode="tel" autocomplete="tel" :invalid="!!errors.phone" />

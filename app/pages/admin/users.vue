@@ -22,7 +22,20 @@ const { data: detail, refresh: refreshDetail, error: detailError, status: detail
   { watch: [selectedId] },
 )
 
-const pick = (id: number) => navigateTo({ query: { ...route.query, id: String(id) } })
+// 手機、平板的會員資料在列表下面：按「查看」、資料讀到（或讀取失敗）後捲過去
+const detailEl = useTemplateRef<HTMLElement>('detailEl')
+const showDetail = () => revealPanel(detailEl.value, '(min-width: 80rem)')
+let picked = false
+async function pick(id: number) {
+  if (String(id) === selectedId.value) return showDetail()
+  picked = true
+  await navigateTo({ query: { ...route.query, id: String(id) } })
+}
+watch(detailStatus, (s) => {
+  if (!picked || (s !== 'success' && s !== 'error')) return
+  picked = false
+  showDetail()
+}, { flush: 'post' })
 
 const STATE: Record<AdminUserState, [label: string, look: string]> = {
   normal: ['正常', 'bg-off-bg text-off-fg'],
@@ -104,17 +117,20 @@ async function act(path: 'suspend' | 'unsuspend' | 'lift-ban', body?: Record<str
       <AppPanel body="white" class="[&>div]:p-0">
         <p v-if="!data.items.length" class="p-[22px] text-muted-foreground">找不到符合的會員。</p>
         <div v-else class="overflow-x-auto">
-          <table class="data-table">
-            <thead><tr><th>姓名</th><th>電話</th><th>本月未付款</th><th>狀態</th><th /></tr></thead>
+          <!-- 手機放不下五欄：電話、未付款次數改寫在姓名下面，「查看」不用往右滑就看得到（12/22） -->
+          <table class="data-table max-sm:[&_td]:px-2 max-sm:[&_th]:px-2">
+            <thead><tr><th>姓名</th><th class="max-sm:hidden">電話</th><th class="max-sm:hidden">本月未付款</th><th>狀態</th><th /></tr></thead>
             <tbody>
               <tr v-for="u in data.items" :key="u.id" :class="String(u.id) === selectedId && '[&>td]:bg-field'">
-                <td>
+                <td class="whitespace-nowrap">
                   <b v-if="u.name">{{ u.name }}</b>
                   <span v-else class="text-muted-foreground">已刪除帳號</span>
-                  <small v-if="u.role === 'admin'" class="ml-1.5 rounded-[6px] bg-field px-1.5 py-0.5 font-bold text-primary">管理者</small>
+                  <small v-if="u.role === 'admin'" class="ml-1.5 rounded-[6px] bg-field px-1.5 py-0.5 font-bold text-primary max-sm:ml-0 max-sm:block max-sm:w-fit">管理者</small>
+                  <small v-if="u.phone" class="block text-muted-foreground sm:hidden">{{ u.phone }}</small>
+                  <small v-if="u.unpaid_count && u.state !== 'deleted'" class="block text-destructive sm:hidden">本月未付款 {{ u.unpaid_count }} 次</small>
                 </td>
-                <td class="whitespace-nowrap">{{ u.phone || '—' }}</td>
-                <td>
+                <td class="whitespace-nowrap max-sm:hidden">{{ u.phone || '—' }}</td>
+                <td class="max-sm:hidden">
                   <!-- 三個點：紅的是這個月沒付款的次數 -->
                   <span v-if="u.state !== 'deleted'" class="inline-flex gap-1" :aria-label="`${u.unpaid_count} 次`">
                     <i v-for="n in UNPAID_LIMIT" :key="n" :class="['size-3 rounded-full', n <= u.unpaid_count ? 'bg-destructive' : 'bg-surface-highest']" />
@@ -122,7 +138,7 @@ async function act(path: 'suspend' | 'unsuspend' | 'lift-ban', body?: Record<str
                   <span v-else>—</span>
                 </td>
                 <td>
-                  <span :class="['inline-flex h-7 w-24 items-center justify-center rounded-full text-[12px] font-bold whitespace-nowrap', STATE[u.state][1]]">{{ STATE[u.state][0] }}</span>
+                  <span :class="['inline-flex h-7 w-24 items-center justify-center rounded-full text-[12px] font-bold whitespace-nowrap max-sm:w-20', STATE[u.state][1]]">{{ STATE[u.state][0] }}</span>
                   <small v-if="u.deletion_date" class="block text-muted-foreground">{{ dateText(u.deletion_date) }}{{ u.state === 'deleting' ? ' 刪除' : '' }}</small>
                 </td>
                 <td class="text-right"><ActionButton kind="ghost" size="sm" class="w-[72px]" @click="pick(u.id)">查看</ActionButton></td>
@@ -132,6 +148,7 @@ async function act(path: 'suspend' | 'unsuspend' | 'lift-ban', body?: Record<str
         </div>
       </AppPanel>
 
+      <div ref="detailEl" tabindex="-1" class="min-w-0 scroll-mt-4 outline-none">
       <AppPanel v-if="detail" :title="detail.name || '已刪除帳號'">
         <template #actions>
           <span :class="['inline-flex h-7 w-24 items-center justify-center rounded-full text-[12px] font-bold', STATE[detail.state][1]]">{{ STATE[detail.state][0] }}</span>
@@ -168,8 +185,9 @@ async function act(path: 'suspend' | 'unsuspend' | 'lift-ban', body?: Record<str
       </AppPanel>
       <LoadFailed v-else-if="detailError" what="這位會員的資料" :error="detailError" :busy="detailStatus === 'pending'" @retry="refreshDetail()" />
       <AppPanel v-else body="white">
-        <p class="text-muted-foreground">在左邊按「查看」，這裡會顯示那位會員的完整資料。</p>
+        <p class="text-muted-foreground">在列表按「查看」，這裡會顯示那位會員的完整資料。</p>
       </AppPanel>
+      </div>
     </div>
   </div>
 </template>

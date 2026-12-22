@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { previousMonth, runScheduledBackup } from '../../../../server/utils/backup'
+import { dailyCsv, previousMonth, runScheduledBackup } from '../../../../server/utils/backup'
+import { fetchAll } from '../../../../server/utils/fetchAll'
 import { called, fakeDb, fakeDbError } from '../../support/fakeDb'
 
 // 資料備份（server/utils/backup.ts）：上個月怎麼算、每天要做哪幾份、漏跑時補做哪幾份。
@@ -43,6 +44,7 @@ describe('runScheduledBackup', () => {
     save.mockClear()
     purgeBefore.mockClear()
     vi.stubGlobal('dbError', fakeDbError)
+    vi.stubGlobal('fetchAll', fetchAll)
     vi.stubGlobal('dayRange', () => ({ from: '2026-12-31T00:00:00+08:00', to: '2027-01-01T00:00:00+08:00' }))
     vi.stubGlobal('buildReport', async () => ({ received: 0, refunded: 0, refunding: 0, net: 0, venues: [] }))
   })
@@ -89,5 +91,28 @@ describe('runScheduledBackup', () => {
     setup('2026-12-31T16:10:00Z', [], { message: 'boom' })
     await expect(runScheduledBackup({ catchUp: true })).rejects.toThrow()
     expect(saved()).toEqual([])
+  })
+})
+
+describe('dailyCsv 每日備份的內容', () => {
+  afterEach(() => { vi.unstubAllGlobals() })
+
+  it('一天有變動的超過 1000 筆：全部都備份到（Supabase 一次最多回 1000 筆）', async () => {
+    const all = Array.from({ length: 1001 }, (_, i) => ({
+      id: i + 1, user_id: 7, date: '2026-12-25', start_hour: 18, hours: 1, amount: 300, status: 'paid',
+      created_at: '2026-12-22T02:00:00Z', updated_at: '2026-12-22T02:00:00Z', venue: { name: 'A 羽球場' },
+    }))
+    const fake = fakeDb((q) => {
+      if (q.table !== 'bookings') return { data: [] }
+      const [from, to] = (q.calls.find(c => c.method === 'range')?.args ?? [0, 999]) as [number, number]
+      return { data: all.slice(from, to + 1) }
+    })
+    vi.stubGlobal('useDb', () => fake.db)
+    vi.stubGlobal('dbError', fakeDbError)
+    vi.stubGlobal('fetchAll', fetchAll)
+    vi.stubGlobal('dayRange', () => ({ from: '2026-12-22T00:00:00+08:00', to: '2026-12-23T00:00:00+08:00' }))
+    const { csv, rows } = await dailyCsv('2026-12-22')
+    expect(rows).toBe(1001)
+    expect(csv).toContain('預約,1001,1001,')
   })
 })

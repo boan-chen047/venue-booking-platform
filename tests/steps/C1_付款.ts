@@ -248,7 +248,7 @@ Given(re(`${P}這個月已經有 ([0-9]) 次未付款`), async ({ world }, who: 
   check(await db.from('users').update({ unpaid_count: Number(n), unpaid_month: taipeiMonth() }).eq('id', world.userId(who)), '設定未付款次數')
 })
 
-// 排程（pg_cron）還沒開：照送出的先後，一筆一筆呼叫排程會用的資料庫函式。
+// 不等正式排程（它會跳過測試帳號）：照送出的先後，一筆一筆呼叫排程會用的資料庫函式。
 // 不呼叫 expire_bookings()：它會把資料庫裡所有逾時的預約都處理掉，包含不是測試建的。
 When(re(`排程把${P}逾時的預約都改成「已失效」`), async ({ world }, who: string) => {
   for (const id of (await world.actor(who)).bookingIds) {

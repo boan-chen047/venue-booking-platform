@@ -39,6 +39,11 @@ async function reloadAnnouncements() {
 // 目前套用的條件；一開始都不帶，後端回「下一個還能預約的時段」
 const applied = ref<VenueQuery>({})
 const { data, refresh, error } = await useFetch('/api/venues', { query: applied })
+// 每 3 秒自動重讀時偶爾失敗，useFetch 會把資料清掉、卡片整片消失：條件沒換的話留著上一次的，上面說明一下。
+// 換了條件還讀不到，就不能拿舊時段的卡片充數，照樣顯示「暫時讀不到」（12/22 專案檢查）
+const last = shallowRef({ data: data.value, query: applied.value })
+watch(data, (v) => { if (v) last.value = { data: v, query: applied.value } })
+const cards = computed(() => data.value ?? (last.value.query === applied.value ? last.value.data : null))
 // 所有啟用場地的開放時間（各場地可以不同），時段選單只列至少一個場地有開的整點
 const ranges = computed(() => data.value?.ranges ?? [DEFAULT_RANGE])
 
@@ -223,8 +228,9 @@ function pickType(t: string) {
         <h2 class="font-brand text-[22px] leading-8 font-bold md:text-[26px] md:leading-9">{{ summary.when }} 即時場況</h2>
         <p class="text-muted-foreground">每筆預約最多連續 3 小時・送出後保留 15 分鐘付款</p>
       </div>
-      <div v-if="data?.venues.length" class="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
-        <VenueCard v-for="v in data.venues" :key="v.id" :venue="v" :time-slot="data.slot" />
+      <NoticeBox v-if="error && cards?.venues.length" tone="warn" class="mb-4">暫時讀不到最新的場況，下面是上一次讀到的，會自動再試。</NoticeBox>
+      <div v-if="cards?.venues.length" class="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
+        <VenueCard v-for="v in cards.venues" :key="v.id" :venue="v" :time-slot="cards.slot" />
       </div>
       <!-- 場地 API 失敗（例如資料庫連不上）：不能一片空白（11/27 決定的文字） -->
       <AppPanel v-else-if="error" title="暫時讀不到場地資料" body="white">

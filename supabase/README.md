@@ -31,6 +31,7 @@
 | `20261207000021_payment_consistency.sql` | 付款、退款、綠界一致性修正（決策紀錄 12/07，需求方要求收退兩邊、綠界都符合 ACID）：所有金流函式統一鎖順序「預約 → 付款 → 退款 → 會員 → 場地 → 時段 → 收據編號」，期限和開場用拿到鎖之後的時間判斷；重複付款照樣入帳、顧客填帳戶退回；金額不符記在付款上、後台標紅；綠界通知處理完才標記，中途失敗由排程重播；付款查詢加領取時間，兩輪排程不會同時問同一筆；付款建立後 2、24 小時再對帳；後台付款、退款「重新查詢」；收據編號過 9999 不截斷。資料庫測試 30 條（`tests/db/payment_consistency.test.ts`），Codex、agy 審 7 輪 | ✅ 12/07 22:10 套用，12/08 01:01 部署程式 |
 | `20261210000022_drive_exports_is_test.sql` | E4 資料備份：備份紀錄表 `drive_exports` 加「是不是測試」（`is_test`），BDD 在正式資料庫跑的測試備份不會蓋掉同一天正式排程的紀錄 | ✅ 12/10 |
 | `20261210000023_enable_cron_backup.sql` | 打開正式排程第 4 批：每天台灣 00:00（UTC 16:00）備份前一天的預約、付款、退款到 Google 雲端硬碟（`daily-backup`，呼叫 `/api/cron/backup`）。前置：正式環境手動備份 12/09 成功（需求方同意） | ✅ 12/10，12/11 00:00 第一次自動備份成功 |
+| `20261221000024_member_admin_and_deletion.sql` | 會員管理（D4）和刪除帳號（A2）：停權、解除停權、提前解除禁約的函式（同一個交易寫操作紀錄）；申請刪除帳號、還沒處理完的項目、滿 30 天清空個資的函式，和每天台灣 00:05 的排程 `purge-deleted-accounts`；「是不是測試帳號」改成當過就一直是，刪除帳號後也認得出來 | ✅ 12/21 |
 | `20261221000025_admin_announcements.sql` | 後台公告（D5）：`announcements` 加 `sort_order`（手動排序，12/21 使用者決定；舊公告照開始日由新到舊編號）；`admin_create_announcement`（排最前面）、`admin_update_announcement`（只記改了的欄位，沒改不寫）、`admin_delete_announcement`、`admin_move_announcement`（跟還沒結束的旁邊那一則對調），同一個交易確認管理者、鎖公告表、寫入、記操作紀錄。顯示期間用台灣日期（結束日隔天 00:00 結束）。**要先套這支再推程式**：新程式的首頁和後台列表都照 `sort_order` 排 | ✅ 12/21（用 `supabase db push`） |
 | `20261222000026_announcement_times.sql` | 公告的顯示期間精確到分（D5）：新增收時間的 `admin_create_announcement`、`admin_update_announcement`；第 25 支收日期的兩支改成換算後呼叫新的，舊程式照常能用。操作紀錄改記開始、結束的時間。資料表不變。**要先套這支再推程式** | ✅ 12/22（用 `supabase db push`） |
 | `20261222000027_reminder_attempts.sql` | 前一天 LINE 提醒（E2）：`line_reminders.attempts` 的上限從 3 改成 4（第一次＋重試 3 次） | ✅ 12/22 |
@@ -40,7 +41,7 @@
 
 正式資料庫的 pg_cron 現在有 7 個排程：`confirm-refunds`（每分鐘查退款）、`expire-bookings`（每分鐘釋放逾時的待付款）、`query-payments`（每 5 分鐘查付款）、`reset-unpaid`（每月 1 日歸零未付款次數）、`daily-backup`（每天 00:00 備份）、`daily-backup-catch-up`（每天 00:10、00:30、06:10、06:30 補做沒成功的備份）、`purge-deleted-accounts`（每天 00:05 清空刪除滿 30 天的帳號）。前四個 11/29 打開（第 12～14 支），備份 12/10 打開（第 23 支），清空帳號 12/21 打開（第 24 支），備份補做 12/22 打開（第 29 支）。
 
-`待套用/` 放還不能套用的 SQL，現在有一份 `第5批_LINE提醒.sql`：每天 21:00 推播（21:10、21:30 補跑）、每分鐘重試的排程。要等新版網站部署、Vercel 設好推播金鑰才能打開，檔案開頭寫了條件；打開時搬到 `migrations/`。
+`待套用/` 放還不能套用的 SQL，現在有一份 `第5批_LINE提醒.sql`：每天 21:00 推播（21:10、21:30 補跑）、每分鐘重試的排程。網站已經部署，等 Vercel 設好推播金鑰就能打開，檔案開頭寫了條件；打開時搬到 `migrations/`。
 
 ## 套用到 Supabase
 

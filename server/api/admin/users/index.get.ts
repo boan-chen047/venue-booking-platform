@@ -17,15 +17,15 @@ export default defineEventHandler(async (event): Promise<AdminUsers> => {
   const period = parsePeriodFilter(query, todayTaipei(), { allowAll: true, defaultAll: true })
   const state = STATES.find(s => s === query.state)
 
-  const { data, error } = await useDb().from('users')
+  // 會員可能超過 1000 位，要全部讀完才查得到比較早加入的（12/22 專案檢查）
+  const users = await fetchAll('admin.users.list', (from, to) => useDb().from('users')
     .select('id, name, phone, role, unpaid_count, unpaid_month, suspended_at, banned_until, deleted_at, deletion_requested_at, created_at')
-    .order('created_at', { ascending: false }).limit(1000)
-  if (error) dbError('admin.users.list', error)
+    .order('created_at', { ascending: false }).order('id', { ascending: false }).range(from, to))
 
   const now = Date.now()
   return {
     period,
-    items: (data ?? [])
+    items: users
       // 用原始的姓名、電話比對，回給前端的才遮罩
       .filter(u => inPeriod(period, u.created_at) && matchesKeyword(q, u.name, u.phone))
       .map(u => ({

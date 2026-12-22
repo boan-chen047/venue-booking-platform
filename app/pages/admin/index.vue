@@ -44,7 +44,12 @@ const TONES: Record<Tone, string> = {
 
 // 待付款的剩餘時間要跟著時間走；伺服器和瀏覽器算畫面的時間差一點點，所以掛上之後才開始算，避免兩邊畫面對不上
 const now = useState('admin-overview-now', () => Date.now())
-onMounted(() => { now.value = Date.now() })
+let clock: ReturnType<typeof setInterval> | undefined
+onMounted(() => {
+  now.value = Date.now()
+  clock = setInterval(() => { now.value = Date.now() }, 30e3)
+})
+onBeforeUnmount(() => clearInterval(clock))
 
 /** 每個場地這一天的色塊，照開始的小時分好 */
 const blocks = computed(() => {

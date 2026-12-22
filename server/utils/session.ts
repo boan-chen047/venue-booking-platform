@@ -82,6 +82,10 @@ export async function readSession(event: H3Event): Promise<SessionClaims | null>
     : null
 }
 
+export function clearLoginCookie(event: H3Event) {
+  deleteCookie(event, SESSION_COOKIE, { path: '/' })
+}
+
 // ───────── signup：還沒完成第一次登入 ─────────
 export async function setSignup(event: H3Event, claims: SignupClaims) {
   setCookie(event, SIGNUP_COOKIE, await sign('signup', { ...claims }, SIGNUP_SECONDS), cookieOptions(SIGNUP_SECONDS))

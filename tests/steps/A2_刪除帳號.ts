@@ -310,10 +310,14 @@ Then(re(`${P}的刪除申請被取消`), async ({ world }, who: string) => {
 Then(re(`${P}看得到以前的預約和收據`), async ({ world }, who: string) => {
   expect((await world.api(who, 'GET', '/api/me')).body.state).toBe('member')
   const page = await world.use(who)
-  await open(page, '/my/bookings')
-  await expect(page.getByRole('heading', { level: 1, name: '我的預約' })).toBeVisible()
-  await open(page, '/my/payments')
-  await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
+  // 情境先建好的那一筆：「已完成」列表找得到，收據打得開、編號一樣
+  const { booking, receipt } = rows(world)
+  if (!booking || !receipt) throw new Error('情境要先有「之前付款預約…」')
+  await open(page, '/my/bookings?section=done')
+  await expect(page.locator(`a[href="/my/bookings/${booking}"]`).first()).toBeVisible()
+  await open(page, `/my/bookings/${booking}/receipt`)
+  await expect(page.getByRole('heading', { level: 1, name: '付款收據' })).toBeVisible()
+  await expect(page.getByText(receipt).first()).toBeVisible()
 })
 
 // ─────────────── 每日排程 ───────────────

@@ -124,7 +124,7 @@ Then(re(`${P}可以按「列印」`), async ({ world }, who: string) => {
 
 const ADMIN_PAGES: Record<string, string> = {
   預約總覽: '/admin', 場地設定: '/admin/venues', 公告: '/admin/announcements', 付款記錄: '/admin/payments',
-  退款記錄: '/admin/refunds', 報表: '/admin/reports', 會員管理: '/admin/users', 操作紀錄: '/admin/audit-logs',
+  退款記錄: '/admin/refunds', 報表: '/admin/reports', 會員管理: '/admin/users', 操作紀錄: '/admin/audit-logs', 排程紀錄: '/admin/exports',
 }
 
 When(re(`${P}把網址改成後台`), async ({ world }, who: string) => {
@@ -180,6 +180,13 @@ When(re(`${P}查看電話「(.+)」的會員`), async ({ world }, who: string, p
   await waitHydrated(page)
   await page.getByRole('row').filter({ hasText: phone }).getByRole('button', { name: '查看' }).click()
   await expect(page).toHaveURL(/[?&]id=\d+/)
+})
+
+// 手機的會員資料在列表下面：按「查看」後要自己捲過去，焦點也跟著移（12/22）；電腦左右並排，本來就看得到
+Then('會員的完整資料就在畫面上', async ({ world }) => {
+  await expect(world.page.getByText('預約次數')).toBeInViewport()
+  const stacked = await world.page.evaluate(() => !window.matchMedia('(min-width: 80rem)').matches)
+  if (stacked) await expect.poll(() => world.page.evaluate(() => document.activeElement?.textContent?.includes('預約次數'))).toBe(true)
 })
 
 // ─────────────── 規則 5：讀不到資料 ───────────────

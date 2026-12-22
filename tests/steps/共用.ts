@@ -38,7 +38,7 @@ Given(re('管理者停用「(.+)」'), async ({ world }, venue: string) => {
   check(await db.from('venues').update({ is_active: false }).eq('id', world.venueId(venue)), '停用場地')
 })
 
-// 後台的暫停開放（D1）還沒做，先直接寫進資料庫：一筆暫停開放，加上它占住的時段
+// 不經過後台畫面，直接寫進資料庫（後台的操作在 D1 測）：一筆暫停開放，加上它占住的時段
 Given(re(`管理者把「(.+)」${D} ${H}～${H} 設成暫停開放`), async ({ world }, venue: string, date: string, from: string, to: string) => {
   const venueId = world.venueId(venue)
   const day = realDate(date, world.anchor)
@@ -216,7 +216,7 @@ Given(re(`${P}被禁約到 ${D}`), async ({ world }, who: string, date: string) 
   check(await db.from('users').update({ banned_until: taipeiTime(realDate(date, world.anchor), 12).toISOString() }).eq('id', world.userId(who)), '禁約')
 })
 
-// 排程（pg_cron）還沒開，先直接呼叫排程會呼叫的資料庫函式（E1）
+// 不等正式排程（它會跳過測試帳號），直接呼叫排程會呼叫的資料庫函式（E1）
 Given(re(`排程已經把${P}的預約改成「已失效」`), async ({ world }, who: string) => {
   check(await db.rpc('expire_booking', { p_booking_id: world.lastBooking(who as PersonName) }), '釋放逾時預約')
   const b = check(await db.from('bookings').select('status').eq('id', world.lastBooking(who as PersonName)).single(), '查預約')

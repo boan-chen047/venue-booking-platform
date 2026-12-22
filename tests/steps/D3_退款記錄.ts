@@ -219,13 +219,15 @@ When(re(`${P}依序打開後台的「退款記錄」「預約總覽」「會員�
     ['退款記錄・要處理', '/admin/refunds'],
     ['退款記錄・全部記錄', '/admin/refunds?tab=all'],
     ['預約總覽', `/admin?date=${date}`],
-    ['會員管理', `/admin/users/${world.userId(customer)}`],
+    ['會員管理', `/admin/users?id=${world.userId(customer)}`],
   ]
   const texts: { name: string, text: string }[] = []
   for (const [name, url] of pages) {
     await open(page, url)
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
     await waitHydrated(page)
+    // 確定真的打開了那位會員的資料，不是空的面板
+    if (name === '會員管理') await expect(page.getByText('預約次數')).toBeVisible()
     texts.push({ name, text: await page.locator('body').innerText() })
   }
   visited.set(world, texts)

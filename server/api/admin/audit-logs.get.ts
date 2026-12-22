@@ -81,6 +81,8 @@ export default defineEventHandler(async (event): Promise<AdminAuditLogs> => {
       const title = asObject(l.after)?.title ?? asObject(l.before)?.title
       if (title) return `公告「${String(title)}」`
     }
+    if (l.target_type === 'payment') return `付款 #${l.target_id}`
+    if (l.target_type === 'refund') return `退款 #${l.target_id}`
     return l.target_id ? `${l.target_type} #${l.target_id}` : l.target_type
   }
 

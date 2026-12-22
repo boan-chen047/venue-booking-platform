@@ -104,11 +104,14 @@ function resetForm() {
   Object.assign(form, emptyForm())
   touched.clear()
 }
+// 手機、平板的表單在列表下面，按「修改」後捲過去
+const formPanel = useTemplateRef<HTMLElement>('formPanel')
 function startEdit(a: Item) {
   editing.value = a
   Object.assign(form, { title: a.title, note: a.note, start_date: a.start_date, start_time: a.start_time, end_date: a.end_date, end_time: a.end_time })
   touched.clear()
   formMessage.value = null
+  revealPanel(formPanel.value, '(min-width: 80rem)')
 }
 
 async function submit() {
@@ -224,7 +227,10 @@ async function confirmDelete() {
           <NoticeBox v-if="listMessage" :tone="listMessage.tone">{{ listMessage.text }}</NoticeBox>
           <p v-if="!all.length" class="text-[15px] text-muted-foreground">還沒有公告。</p>
           <p v-else-if="!items.length" class="text-[15px] text-muted-foreground">找不到符合條件的公告。</p>
-          <NoticeBox v-if="filtering && open.length" tone="info">正在篩選，先不能調整順序；要調整請清掉查詢條件。</NoticeBox>
+          <NoticeBox v-if="filtering && open.length" tone="info">
+            正在篩選，先不能調整順序。
+            <button type="button" class="inline-flex min-h-11 cursor-pointer items-center font-bold text-primary underline" @click="navigateTo({ query: {} })">清除查詢條件</button>
+          </NoticeBox>
 
           <ol v-if="open.length" class="grid gap-3" aria-label="還沒結束的公告，照首頁的順序">
             <li
@@ -282,6 +288,7 @@ async function confirmDelete() {
         </div>
       </AppPanel>
 
+      <div ref="formPanel" tabindex="-1" class="grid min-w-0 scroll-mt-4 outline-none">
       <AppPanel :title="editing ? '修改公告' : '新增公告'">
         <form class="grid gap-4" novalidate @submit.prevent="submit">
           <NoticeBox v-if="formMessage" :tone="formMessage.tone">{{ formMessage.text }}</NoticeBox>
@@ -299,14 +306,14 @@ async function confirmDelete() {
           <!-- 日期和時間（到分），開始、結束上下各一列（表單窄，並排放不下）。結束是最後顯示的那一分鐘，預設 23:59＝結束日整天都還在 -->
           <div class="grid gap-4">
             <FormField label="開始日" for="ann-start" :error="fieldError('start_date') ?? fieldError('start_time')">
-              <div class="flex gap-2">
-                <input id="ann-start" v-model="form.start_date" class="tool-input min-w-0 flex-1" type="date" :aria-invalid="!!fieldError('start_date') || undefined" @change="touched.add('start_date')">
+              <div class="flex flex-wrap gap-2">
+                <input id="ann-start" v-model="form.start_date" class="tool-input min-w-[170px] flex-1" type="date" :aria-invalid="!!fieldError('start_date') || undefined" @change="touched.add('start_date')">
                 <input v-model="form.start_time" class="tool-input w-[156px]" type="time" step="60" aria-label="開始時間" :aria-invalid="!!fieldError('start_time') || undefined" @change="touched.add('start_time')">
               </div>
             </FormField>
             <FormField label="結束日（必填）" for="ann-end" hint="顯示到這一分鐘為止" :error="fieldError('end_date') ?? fieldError('end_time')">
-              <div class="flex gap-2">
-                <input id="ann-end" v-model="form.end_date" class="tool-input min-w-0 flex-1" type="date" :min="form.start_date" :aria-invalid="!!fieldError('end_date') || undefined" @change="touched.add('end_date')" @blur="touched.add('end_date')">
+              <div class="flex flex-wrap gap-2">
+                <input id="ann-end" v-model="form.end_date" class="tool-input min-w-[170px] flex-1" type="date" :min="form.start_date" :aria-invalid="!!fieldError('end_date') || undefined" @change="touched.add('end_date')" @blur="touched.add('end_date')">
                 <input v-model="form.end_time" class="tool-input w-[156px]" type="time" step="60" aria-label="結束時間" :aria-invalid="!!fieldError('end_time') || undefined" @change="touched.add('end_time')">
               </div>
             </FormField>
@@ -325,6 +332,7 @@ async function confirmDelete() {
           </div>
         </form>
       </AppPanel>
+      </div>
     </div>
 
     <ConfirmDialog v-model:open="deleteOpen" title="刪除公告" confirm-text="確定刪除" danger :busy="busy" @confirm="confirmDelete">

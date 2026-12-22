@@ -84,12 +84,13 @@ export async function countEstablishedBookings(date: string): Promise<number> {
 /** 一段日期裡已成立的預約占了哪些整點（每個場地的每個整點各算一次；首頁「熱門時段」） */
 export async function establishedHours(from: string, to: string): Promise<number[]> {
   // bookings!inner：只留有對應預約、而且預約狀態符合的列（暫停開放的列沒有預約，會被拿掉）
-  const { data, error } = await useDb().from('booking_slots')
+  // 近 30 天可能超過 1000 個小時，一次讀不完（12/22 專案檢查）；照主鍵排序，分頁才不會重複或漏掉
+  const rows = await fetchAll('establishedHours', (a, b) => useDb().from('booking_slots')
     .select('hour, booking:bookings!inner(status)')
     .gte('date', from).lte('date', to)
     .in('booking.status', ESTABLISHED)
-  if (error) dbError('establishedHours', error)
-  return data.map(r => r.hour)
+    .order('venue_id').order('date').order('hour').range(a, b))
+  return rows.map(r => r.hour)
 }
 
 /** 顯示期間內的公告，照後台排的順序最多 3 則（D5；12/21 改成手動排序）。跑馬燈只放標題 */

@@ -66,11 +66,11 @@ const failureNote = (reason: string | null) => (reason === 'invalid_account' ? '
     <div class="mb-4 flex gap-2" role="tablist" aria-label="退款記錄分頁">
       <NuxtLink
         role="tab" :aria-selected="tab === 'todo'" :to="{ query: { ...route.query, tab: undefined } }"
-        :class="['inline-flex h-10 w-[132px] items-center justify-center rounded-full text-[14px] font-bold', tab === 'todo' ? 'bg-primary text-primary-foreground' : 'bg-muted text-muted-foreground']"
+        :class="['inline-flex h-11 w-[132px] items-center justify-center rounded-full text-[14px] font-bold', tab === 'todo' ? 'bg-primary text-primary-foreground' : 'bg-muted text-muted-foreground']"
       >要處理{{ data ? `（${data.todo.length}）` : '' }}</NuxtLink>
       <NuxtLink
         role="tab" :aria-selected="tab === 'all'" :to="{ query: { ...route.query, tab: 'all' } }"
-        :class="['inline-flex h-10 w-[132px] items-center justify-center rounded-full text-[14px] font-bold', tab === 'all' ? 'bg-primary text-primary-foreground' : 'bg-muted text-muted-foreground']"
+        :class="['inline-flex h-11 w-[132px] items-center justify-center rounded-full text-[14px] font-bold', tab === 'all' ? 'bg-primary text-primary-foreground' : 'bg-muted text-muted-foreground']"
       >全部記錄</NuxtLink>
     </div>
 

@@ -67,7 +67,8 @@ export async function pushLine(push: LinePush): Promise<PushResult> {
 }
 
 /**
- * 這個人現在是不是官方帳號好友：LINE 只給好友（而且沒封鎖）的個人檔案，其他人回 404。
+ * 這個人現在是不是官方帳號好友：查得到個人檔案就當作是，404 就不是。
+ * 例外：沒加好友、但傳過訊息給官方帳號的人也查得到（LINE 文件），會被當成好友，提醒可能送不到。人數很少，先不處理
  * 沒設金鑰、LINE 沒回應或回其他錯誤 → null（不知道，照原本記的）
  */
 export async function fetchLineFriend(lineUserId: string): Promise<boolean | null> {

@@ -45,28 +45,27 @@ export async function dailyCsv(date: string): Promise<{ csv: string, rows: numbe
   const db = useDb()
   const touched = touchedOn(date)
   const BOOKING = 'user_id, date, start_hour, hours, venue:venues(name), user:users!inner(is_test)'
+  // 一天有變動的可能超過 1000 筆，要全部讀完，不然備份會少資料、紀錄卻是「成功」（12/22 專案檢查）
   const [bookings, payments, refunds, banks] = await Promise.all([
-    db.from('bookings').select('id, user_id, date, start_hour, hours, amount, status, created_at, updated_at, venue:venues(name), user:users!inner(is_test)')
-      .or(touched).eq('user.is_test', IS_TEST).order('id').limit(10000),
-    db.from('payments').select(`id, booking_id, amount, received_amount, status, receipt_no, receipt_customer_name, merchant_trade_no, created_at, updated_at, booking:bookings!inner(${BOOKING})`)
-      .or(touched).eq('booking.user.is_test', IS_TEST).order('id').limit(10000),
-    db.from('refunds').select(`id, booking_id, amount, status, refund_receipt_no, receipt_customer_name, bank_code, account_masked, created_at, updated_at, booking:bookings!inner(${BOOKING})`)
-      .or(touched).eq('booking.user.is_test', IS_TEST).order('id').limit(10000),
+    fetchAll('backup.daily.bookings', (a, b) => db.from('bookings').select('id, user_id, date, start_hour, hours, amount, status, created_at, updated_at, venue:venues(name), user:users!inner(is_test)')
+      .or(touched).eq('user.is_test', IS_TEST).order('id').range(a, b)),
+    fetchAll('backup.daily.payments', (a, b) => db.from('payments').select(`id, booking_id, amount, received_amount, status, receipt_no, receipt_customer_name, merchant_trade_no, created_at, updated_at, booking:bookings!inner(${BOOKING})`)
+      .or(touched).eq('booking.user.is_test', IS_TEST).order('id').range(a, b)),
+    fetchAll('backup.daily.refunds', (a, b) => db.from('refunds').select(`id, booking_id, amount, status, refund_receipt_no, receipt_customer_name, bank_code, account_masked, created_at, updated_at, booking:bookings!inner(${BOOKING})`)
+      .or(touched).eq('booking.user.is_test', IS_TEST).order('id').range(a, b)),
     db.from('banks').select('code, name'),
   ])
-  for (const [where, r] of Object.entries({ bookings, payments, refunds, banks })) {
-    if (r.error) dbError(`backup.daily.${where}`, r.error)
-  }
+  if (banks.error) dbError('backup.daily.banks', banks.error)
   const bankName = new Map((banks.data ?? []).map(b => [b.code, b.name]))
 
   const rows: CsvCell[][] = [
-    ...(bookings.data ?? []).map(b => ['預約', b.id, b.id, b.user_id, '', b.venue?.name ?? '', b.date, slotText(b.start_hour, b.hours), b.amount,
+    ...bookings.map(b => ['預約', b.id, b.id, b.user_id, '', b.venue?.name ?? '', b.date, slotText(b.start_hour, b.hours), b.amount,
       BOOKING_STATUS[b.status] ?? b.status, '', '', '', '', taipeiText(b.created_at), taipeiText(b.updated_at)]),
     // 金額不符的寫綠界實際收到的
-    ...(payments.data ?? []).map(p => ['付款', p.id, p.booking_id, p.booking.user_id, p.receipt_customer_name, p.booking.venue?.name ?? '', p.booking.date,
+    ...payments.map(p => ['付款', p.id, p.booking_id, p.booking.user_id, p.receipt_customer_name, p.booking.venue?.name ?? '', p.booking.date,
       slotText(p.booking.start_hour, p.booking.hours), p.received_amount ?? p.amount, PAYMENT_STATUS[p.status] ?? p.status, p.receipt_no, p.merchant_trade_no,
       '', '', taipeiText(p.created_at), taipeiText(p.updated_at)]),
-    ...(refunds.data ?? []).map(r => ['退款', r.id, r.booking_id, r.booking.user_id, r.receipt_customer_name, r.booking.venue?.name ?? '', r.booking.date,
+    ...refunds.map(r => ['退款', r.id, r.booking_id, r.booking.user_id, r.receipt_customer_name, r.booking.venue?.name ?? '', r.booking.date,
       slotText(r.booking.start_hour, r.booking.hours), r.amount, REFUND_STATUS[r.status] ?? r.status, r.refund_receipt_no, '',
       bankName.get(r.bank_code) ?? r.bank_code, r.account_masked, taipeiText(r.created_at), taipeiText(r.updated_at)]),
   ]

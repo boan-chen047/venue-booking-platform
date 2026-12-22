@@ -352,7 +352,12 @@ async function cancelClosure(id: number) {
 // 換場地時右邊捲回最上面，不然會停在上一個場地捲到的位置；一打開頁面，左邊捲到選中的場地
 const listPane = ref<HTMLElement>()
 const formPane = ref<HTMLElement>()
-watch(() => current.value?.id, () => { formPane.value?.scrollTo({ top: 0 }) })
+watch(() => current.value?.id, () => {
+  formPane.value?.scrollTo({ top: 0 })
+  showForm()
+}, { flush: 'post' })
+/** 手機、平板的場地內容在列表下面，選了場地後捲過去 */
+const showForm = () => revealPanel(formPane.value, '(min-width: 64rem)')
 // 打開時把選中的場地捲進左欄看得到的地方。只在電腦版兩欄各自捲動時做（條件跟 main.css 的 desk 一樣），而且只捲左欄自己：
 // 手機、平板左欄沒有自己的捲動區，用 scrollIntoView 會把整頁拉下去、跳過頁首（12/07 審查）
 onMounted(() => {
@@ -401,6 +406,7 @@ onMounted(() => {
               :to="{ query: { id: v.id } }"
               :aria-current="v.id === current?.id ? 'true' : undefined"
               :class="['grid grid-cols-[64px_1fr_auto] items-center gap-3.5 rounded-lg border-[1.5px] border-transparent p-2.5 hover:bg-card aria-[current=true]:border-primary aria-[current=true]:bg-card', !v.is_active && 'opacity-60']"
+              @click="v.id === current?.id && showForm()"
             >
               <span class="relative block h-11 w-16 overflow-hidden rounded-md"><VenueArt :type="v.type" :photo-url="v.photo_urls[0]" fill /></span>
               <span class="min-w-0">
@@ -414,7 +420,7 @@ onMounted(() => {
       </AppPanel>
       </div>
 
-      <div v-if="current" ref="formPane" class="grid min-h-0 auto-rows-max content-start gap-5 desk:overflow-y-auto desk:overscroll-contain desk:pr-1 desk:pb-1">
+      <div v-if="current" ref="formPane" tabindex="-1" class="grid min-h-0 scroll-mt-4 outline-none auto-rows-max content-start gap-5 desk:overflow-y-auto desk:overscroll-contain desk:pr-1 desk:pb-1">
         <AppPanel :title="current.name">
 
           <form class="grid gap-4" @submit.prevent="save">

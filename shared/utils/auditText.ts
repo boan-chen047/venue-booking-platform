@@ -16,6 +16,8 @@ export const AUDIT_ACTIONS: Record<string, string> = {
   'venue.photo_add': '上傳照片',
   'venue.photo_delete': '刪除照片',
   'venue.photo_move': '調整照片順序',
+  'payment_recheck': '重新查詢付款',
+  'refund_recheck': '重新查詢退款',
   'export.retry': '重新備份',
   'user.suspend': '停權',
   'user.unsuspend': '解除停權',
@@ -36,7 +38,7 @@ const FIELD: Record<string, string> = {
   price_per_hour: '價格（每小時）', open_hour: '開門', close_hour: '關門', is_active: '狀態',
   venue_name: '場地', date: '日期', start_hour: '開始', end_hour: '結束', reason: '原因',
   photo: '照片', position: '位置',
-  period: '備份日期', status: '結果', error: '失敗原因',
+  period: '備份日期', status: '結果', error: '失敗原因', failure_reason: '失敗原因',
   banned_until: '禁約到', ban_reason: '禁約原因', unpaid_count: '本月未付款',
   title: '內容', note: '備註', start_date: '開始日', end_date: '結束日', order: '順序',
   // 公告 12/22 起到分（migration 026）：資料庫記的結束是消失的那一刻，畫面跟後台表單一樣顯示「顯示到」最後那一分鐘
@@ -44,7 +46,15 @@ const FIELD: Record<string, string> = {
 }
 
 /** 不顯示的欄位：內部編號、照片的完整網址（留著查問題用，畫面看檔名就好） */
-const HIDDEN = new Set(['venue_id', 'photo_url'])
+const HIDDEN = new Set(['venue_id', 'photo_url', 'new_refund_id'])
+
+/** 「結果」欄：備份、重新查詢付款和退款 */
+const STATUS_TEXT: Record<string, string> = {
+  success: '成功', failed: '失敗',
+  pending: '待付款', paid: '已付款', refund_pending: '已付款，待退款', duplicate_paid: '重複付款，待退款', amount_mismatch: '金額不符',
+  processing: '退款處理中', confirming: '退款確認中', succeeded: '退款成功',
+}
+const REFUND_FAILURE: Record<string, string> = { invalid_account: '帳號有誤', not_transferred: '銀行沒有轉出，自動重轉', retry_limit: '重轉 3 次都沒有成功' }
 
 function show(key: string, value: unknown): string {
   if (value === null || value === undefined || value === '') return '（空）'
@@ -57,7 +67,8 @@ function show(key: string, value: unknown): string {
   if (key === 'start_date' || key === 'end_date') return String(value).replaceAll('-', '/')
   if (key === 'starts_at') return String(value).replaceAll('-', '/')
   if (key === 'ends_at') return taipeiDateTime(new Date(Date.parse(`${String(value).replace(' ', 'T')}:00+08:00`) - 60e3).toISOString())
-  if (key === 'status' && (value === 'success' || value === 'failed')) return value === 'success' ? '成功' : '失敗'
+  if (key === 'status') return STATUS_TEXT[String(value)] ?? String(value)
+  if (key === 'failure_reason') return REFUND_FAILURE[String(value)] ?? String(value)
   if (key === 'banned_until') return taipeiDateTime(String(value))
   if (key === 'ban_reason') return value === 'cancel_limit' ? '一天內取消太多次' : '未付款累計 3 次'
   if (key === 'unpaid_count') return `${value} 次`

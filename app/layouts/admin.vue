@@ -13,6 +13,18 @@ const GROUPS = [
 const route = useRoute()
 const { me, logout } = useMe()
 
+// 手機、平板的選單是橫的一排：目前這一頁的項目捲到看得見的地方（只捲選單，不動整頁）
+const menu = useTemplateRef<HTMLElement>('menu')
+function showCurrent() {
+  const box = menu.value
+  const item = box?.querySelector<HTMLElement>('[aria-current="page"]')
+  if (!box || !item || box.scrollWidth <= box.clientWidth) return
+  const [b, i] = [box.getBoundingClientRect(), item.getBoundingClientRect()]
+  box.scrollLeft += i.left - b.left - (b.width - i.width) / 2
+}
+onMounted(showCurrent)
+watch(() => route.path, showCurrent, { flush: 'post' })
+
 async function onLogout() {
   await logout()
   await navigateTo('/')
@@ -24,7 +36,7 @@ async function onLogout() {
     <!-- 平板以下選單在頂端一排：列高固定「選單自己的高度＋其餘給內容」（12/07 修）。
          以前沒指定列高，內容很短的頁面（付款記錄、退款記錄）多出來的高度會平分給選單列，深藍色被拉長一大塊 -->
     <!-- 樣式照 Stitch 設計稿 12/06：240px 深藍側欄、螢光綠站標、目前所在頁主色底；名字和「回顧客網站｜登出」放在側欄最下面 -->
-    <aside class="flex gap-1.5 overflow-x-auto bg-navy p-2.5 text-navy-foreground lg:sticky lg:top-0 lg:flex lg:h-screen lg:flex-col lg:justify-between lg:overflow-y-auto lg:p-0">
+    <aside ref="menu" class="flex gap-1.5 overflow-x-auto bg-navy p-2.5 text-navy-foreground lg:sticky lg:top-0 lg:flex lg:h-screen lg:flex-col lg:justify-between lg:overflow-y-auto lg:p-0">
       <div class="contents lg:block lg:p-6">
         <NuxtLink to="/admin" class="hidden items-center gap-2 border-b border-white/15 pb-4 no-underline lg:flex">
           <AppLogo tone="volt" />

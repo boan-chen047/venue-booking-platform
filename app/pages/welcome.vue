@@ -38,6 +38,10 @@ const expired = ref(false)
 // 送出時有欄位填錯，焦點移到第一個填錯的欄位（用鍵盤、螢幕報讀軟體的人才知道要改哪裡）
 const formEl = useTemplateRef<HTMLFormElement>('formEl')
 
+// 換步驟後，焦點移到步驟列上目前那一步：不然焦點會掉回頁面最上面，用鍵盤、報讀軟體的人不知道換步驟了（12/22）
+const stepsEl = useTemplateRef<HTMLElement>('stepsEl')
+watch(step, () => stepsEl.value?.querySelector<HTMLElement>('[aria-current="step"]')?.focus(), { flush: 'post' })
+
 async function decline() {
   // 不同意：清掉暫存的 LINE 身分，回首頁，還是訪客。資料庫沒有建立任何資料（A1）
   await logout()
@@ -97,11 +101,12 @@ async function submit() {
 
     <AppPanel v-reveal class="reveal" body="white">
       <!-- 步驟列：做到哪一步（做完和正在做的是藍色） -->
-      <ol class="mb-[18px] grid grid-cols-3 gap-2">
+      <ol ref="stepsEl" class="mb-[18px] grid grid-cols-3 gap-2">
         <li
           v-for="(label, i) in STEPS"
           :key="label"
-          class="grid gap-2 text-[13px] font-bold"
+          tabindex="-1"
+          class="grid gap-2 text-[13px] font-bold outline-none"
           :class="i + 1 === step ? 'text-foreground' : 'text-muted-foreground'"
           :aria-current="i + 1 === step ? 'step' : undefined"
         >

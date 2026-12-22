@@ -67,28 +67,30 @@ const view = computed(() => {
   if (b.status === 'pending') return okReads.value >= 3 && !error.value ? 'unpaid' : timedOut.value ? 'unknown' : 'wait'
   // 預約先失效、才付完被導回：時段已經釋放，不能用「時段會幫你保留」的等待畫面
   if (b.late_payment_checking) return 'late_check'
+  // 取消中：錢還沒退回去，時段也還沒放出來，不能說「已經釋放」（12/22 專案檢查）
+  if (b.status === 'cancelling') return 'cancelling'
   return 'closed' // 已失效、已取消
 })
 
 /** 標題列上面那一行小字（設計稿的螢光綠小標） */
 const KICKER: Record<string, string> = {
   ok: 'MATCH READY・準備上場', wait: 'MATCH READY・即將開打', late: '時段繼續保留', refund: '款項會全額退還',
-  late_check: '正在向綠界確認', unpaid: '時段還幫你保留著', unknown: '付款狀態待確認', closed: '時段已經釋放',
+  late_check: '正在向綠界確認', unpaid: '時段還幫你保留著', unknown: '付款狀態待確認', closed: '時段已經釋放', cancelling: '退款處理中',
 }
 
 // 還在轉圈的畫面：等付款通知（30 秒內），或預約失效後還在確認付款
 const spinning = computed(() => view.value === 'wait' || (view.value === 'late_check' && !timedOut.value))
 // 圓圈裡的百分比：已經等了多久 ÷ 最多等 30 秒（只是讓顧客知道還在跑，不是真的進度）
 const percent = computed(() => Math.min(99, Math.round((waited.value / MAX_WAIT_MS) * 100)))
-const icon = computed(() => ({ ok: CircleCheck, late: Hourglass, unknown: Hourglass, refund: Undo2, unpaid: RefreshCw, closed: CircleX }[view.value as string] ?? Loader))
-const iconColor = computed(() => ({ ok: 'text-success', refund: 'text-book', closed: 'text-muted-foreground', unpaid: 'text-book' }[view.value as string] ?? 'text-primary'))
+const icon = computed(() => ({ ok: CircleCheck, late: Hourglass, unknown: Hourglass, refund: Undo2, unpaid: RefreshCw, closed: CircleX, cancelling: Undo2 }[view.value as string] ?? Loader))
+const iconColor = computed(() => ({ ok: 'text-success', refund: 'text-book', closed: 'text-muted-foreground', unpaid: 'text-book', cancelling: 'text-book' }[view.value as string] ?? 'text-primary'))
 
 /** 三個步驟：時段鎖定 → 付款 → 準備上場。失效、退款的不顯示（時段已經不是你的了） */
 type StepState = 'done' | 'active' | 'todo'
 const steps = computed(() => {
   const v = view.value
   // 待付款但保留期限已過：時段不一定還是顧客的，不顯示「時段已鎖定」
-  if (v === 'refund' || v === 'closed' || v === 'late_check' || (booking.value.status === 'pending' && !held.value)) return []
+  if (v === 'refund' || v === 'closed' || v === 'cancelling' || v === 'late_check' || (booking.value.status === 'pending' && !held.value)) return []
   const pay: StepState = v === 'ok' ? 'done' : v === 'unpaid' ? 'todo' : 'active'
   return [
     { label: '1. 時段已鎖定', state: 'done' as StepState, icon: Lock },
@@ -144,6 +146,7 @@ const summary = computed(() => {
               <template v-else-if="view === 'late_check'">付款結果確認中</template>
               <template v-else-if="view === 'unpaid'">付款沒有完成</template>
               <template v-else-if="view === 'unknown'">暫時無法確認付款結果</template>
+              <template v-else-if="view === 'cancelling'">預約已經取消，正在退款</template>
               <template v-else>這筆預約已經結束</template>
             </h1>
           </div>
@@ -199,6 +202,9 @@ const summary = computed(() => {
             </template>
             <template v-else-if="view === 'unknown'">
               <p class="text-muted-foreground">目前讀不到最新的付款狀態，請先不要再付一次。{{ held ? '時段還幫你保留著，' : '' }}請按「重新確認」，或稍後到預約明細查看。</p>
+            </template>
+            <template v-else-if="view === 'cancelling'">
+              <p class="text-muted-foreground">這筆預約已經取消，正在退款。退款進度請到預約明細查看。</p>
             </template>
             <template v-else>
               <p class="text-muted-foreground">預約已失效或已取消，時段已經釋放。</p>

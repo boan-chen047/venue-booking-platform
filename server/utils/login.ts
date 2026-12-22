@@ -19,6 +19,8 @@ export async function completeLogin(event: H3Event, line: { userId: string, disp
   // 這時不建立帳號，只把 LINE 身分暫存在 Cookie；填完姓名電話送出時才建立（PUT /api/me/profile）。
   // 所以按「不同意」或填到一半離開，資料庫不會留下任何資料，下次從隱私權說明重新開始（A1、A1-Q3）。
   if (!user || !user.name || !user.phone) {
+    // 同一個瀏覽器可能還登入著另一個帳號：先清掉，不然會直接用到那個帳號，也進不了註冊頁（12/22 專案檢查）
+    clearLoginCookie(event)
     await setSignup(event, { lineUserId: line.userId, lineDisplayName: line.displayName })
     return `${WELCOME_PATH}?redirect=${encodeURIComponent(redirect)}`
   }
