@@ -10,6 +10,7 @@ import { check, db, displayName } from './support/db'
 import { open, waitHydrated } from './support/ui'
 import { auditActionText } from '../../shared/utils/auditText'
 import { maskName } from '../../shared/utils/mask'
+import { todayTaipei } from '../../shared/utils/slot'
 import type { AdminAuditLogs } from '../../shared/types/admin'
 
 const re = (s: string) => new RegExp(`^${s}$`)
@@ -89,7 +90,7 @@ When(re(`${P}打開後台的「報表」，選這個月`), async ({ world }, who
   const page = await world.use(who)
   // 報表沒帶參數就是這個月（app/pages/admin/reports.vue）
   await open(page, '/admin/reports')
-  await expect(page.getByRole('combobox', { name: '月份' })).toBeVisible()
+  await expect(page.getByLabel('月', { exact: true })).toHaveValue(todayTaipei().slice(5, 7))
 })
 
 When('有人直接對資料庫下指令，修改這筆操作紀錄', async ({ world }) => {

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { hasLateReturnChecking, isLateReturnChecking, lateReturnAdminStatus, type PaymentCheckFields } from '#shared/utils/latePayment'
+import { RECONCILE_LIMIT, hasLateReturnChecking, isAbandonedPayment, isLateReturnChecking, lateReturnAdminStatus, type PaymentCheckFields } from '#shared/utils/latePayment'
+import { RECONCILE_MINUTES } from '../../server/utils/scheduled'
 
 const returnedPending: PaymentCheckFields = {
   status: 'pending',
@@ -66,5 +67,41 @@ describe('lateReturnAdminStatus：後台付款記錄依查詢次數顯示狀態'
 
   it.each(excluded)('$reason，照原本的付款狀態顯示', ({ bookingStatus, payment }) => {
     expect(lateReturnAdminStatus(bookingStatus, payment)).toBeNull()
+  })
+})
+
+describe('isAbandonedPayment：後台的「放棄付款」（12/22）', () => {
+  // 12/07 的實際情況：同一筆預約先開一次付款頁沒付（這筆），又開一次刷卡成功，之後取消退款
+  const abandoned = { status: 'pending', returned_at: null, query_count: 0, reconcile_count: 2 }
+
+  it('對帳次數跟排程一樣是 2 次（第 2、24 小時）', () => {
+    expect(RECONCILE_LIMIT).toBe(RECONCILE_MINUTES.length)
+  })
+
+  it('沒被導回、兩次對帳都查完、預約已經不等這筆付款 → 放棄付款', () => {
+    for (const booking of ['expired', 'cancelled', 'paid', 'cancelling', 'refund_pending']) {
+      expect(isAbandonedPayment(booking, abandoned)).toBe(true)
+    }
+  })
+
+  it('預約還在等付款（待付款、付款確認中）→ 不是', () => {
+    expect(isAbandonedPayment('pending', abandoned)).toBe(false)
+    expect(isAbandonedPayment('payment_confirming', abandoned)).toBe(false)
+  })
+
+  it('對帳還沒查完（0、1 次、沒有紀錄）→ 不是：綠界的結果可能還在路上', () => {
+    expect(isAbandonedPayment('cancelled', { ...abandoned, reconcile_count: 1 })).toBe(false)
+    expect(isAbandonedPayment('cancelled', { ...abandoned, reconcile_count: 0 })).toBe(false)
+    expect(isAbandonedPayment('cancelled', { ...abandoned, reconcile_count: null })).toBe(false)
+  })
+
+  it('有被導回（綠界說付款成功）→ 不是，照確認中／未查到付款顯示', () => {
+    expect(isAbandonedPayment('cancelled', { ...abandoned, returned_at: '2026-12-07T00:19:00+08:00' })).toBe(false)
+  })
+
+  it('已付款、付款失敗、已退款 → 不是', () => {
+    for (const status of ['paid', 'failed', 'refunded']) {
+      expect(isAbandonedPayment('cancelled', { ...abandoned, status })).toBe(false)
+    }
   })
 })

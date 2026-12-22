@@ -50,5 +50,7 @@ const print = () => window.print()
       stamp="已退款"
       footer="本收據為本平台的退款證明。"
     />
+
+    <ReceiptBack :booking-id="booking.id" />
   </main>
 </template>

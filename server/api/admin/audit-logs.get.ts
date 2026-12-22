@@ -1,8 +1,11 @@
-// GET /api/admin/audit-logs?from=&to=&admin_id=&action=：操作紀錄（04 API 表 E3）。只有查詢，沒有修改刪除。
-// from、to 是台北日期（含頭含尾），沒帶都是今天；篩選直接交給資料庫（原本先抓 1000 筆再篩，舊資料會被截掉）。
+// GET /api/admin/audit-logs?y=&m=&d=&admin_id=&action=&q=：操作紀錄（04 API 表 E3）。只有查詢，沒有修改刪除。
+// 12/22 改用後台共用的查詢列：年月日（沒帶是這個月，原本是起訖日期）、操作人、類型、關鍵字。
+// 期間、操作人、類型直接交給資料庫；關鍵字（模糊搜尋）比對對象、操作人、類型和修改內容的文字，在程式裡比。
 import type { AdminAuditLogs } from '#shared/types/admin'
-import { AUDIT_ACTIONS } from '#shared/utils/auditText'
-import { formatHour, formatSlotDate } from '#shared/utils/slot'
+import { AUDIT_ACTIONS, auditActionText, auditChanges } from '#shared/utils/auditText'
+import { matchesKeyword } from '#shared/utils/keyword'
+import { parsePeriodFilter, periodRange } from '#shared/utils/period'
+import { formatHour, formatSlotDate, todayTaipei } from '#shared/utils/slot'
 
 /** 一次最多回幾筆；範圍太大時畫面會提示縮小範圍 */
 const LIMIT = 500
@@ -10,16 +13,16 @@ const LIMIT = 500
 export default defineEventHandler(async (event): Promise<AdminAuditLogs> => {
   await requireAdmin(event)
   const query = getQuery(event)
-  let from = dateParam(query.from ?? query.date)
-  let to = dateParam(query.to ?? query.date)
-  if (to < from) [from, to] = [to, from]
+  const period = parsePeriodFilter(query, todayTaipei())!
+  const { from, to } = periodRange(period)
+  const keyword = String(query.q ?? '').trim()
   const adminId = Number(query.admin_id)
   const byAdmin = Number.isSafeInteger(adminId) && adminId > 0
   const action = typeof query.action === 'string' && Object.hasOwn(AUDIT_ACTIONS, query.action) ? query.action : ''
   const db = useDb()
 
   let q = db.from('audit_logs').select('id, created_at, admin_id, action, target_type, target_id, before, after')
-    .gte('created_at', dayRange(from).from).lt('created_at', dayRange(to).to)
+    .gte('created_at', from).lt('created_at', to)
     .order('created_at', { ascending: false }).order('id', { ascending: false }).limit(LIMIT)
   if (byAdmin) q = q.eq('admin_id', adminId)
   if (action) q = q.eq('action', action)
@@ -81,18 +84,20 @@ export default defineEventHandler(async (event): Promise<AdminAuditLogs> => {
     return l.target_id ? `${l.target_type} #${l.target_id}` : l.target_type
   }
 
+  const items = (logs ?? []).map(l => ({
+    id: l.id,
+    created_at: new Date(l.created_at).toISOString(),
+    admin: nameOf.get(l.admin_id) ?? `管理者 ${l.admin_id}`,
+    action: l.action,
+    target: target(l),
+    before: asObject(l.before),
+    after: asObject(l.after),
+  }))
   return {
-    from,
-    to,
-    items: (logs ?? []).map(l => ({
-      id: l.id,
-      created_at: new Date(l.created_at).toISOString(),
-      admin: nameOf.get(l.admin_id) ?? `管理者 ${l.admin_id}`,
-      action: l.action,
-      target: target(l),
-      before: asObject(l.before),
-      after: asObject(l.after),
-    })),
+    period,
+    // 看查到幾筆，不是篩完剩幾筆：關鍵字只在這 500 筆裡找，更舊的可能沒找到，畫面要提示
+    truncated: (logs ?? []).length >= LIMIT,
+    items: items.filter(i => matchesKeyword(keyword, i.target, i.admin, auditActionText(i.action), ...auditChanges(i.before, i.after))),
     admins: (people ?? []).map(p => ({ id: p.id, name: nameOf.get(p.id)! })),
     actions: Object.keys(AUDIT_ACTIONS),
   }

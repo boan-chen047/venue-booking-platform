@@ -1,43 +1,29 @@
 <script setup lang="ts">
 // 後台・操作紀錄（設計稿 docs/設計稿/後台_操作紀錄.html、功能清單 E3）。
 // 管理者所有會改資料的操作都記在這裡：誰、什麼時候、做了什麼、修改前後的值。
-// 可以依日期範圍、操作人、類型查（11/26 補日期和操作人）。只能看，不能改也不能刪。
+// 可以依日期、操作人、類型查（11/26 補日期和操作人）。只能看，不能改也不能刪。
+// 12/22 改用後台共用的查詢列：年月日（原本是起訖日期）、操作人、類型、關鍵字（對象或修改內容，模糊搜尋）。
 import type { AdminAuditLogs } from '#shared/types/admin'
 import { auditActionText, auditChanges } from '#shared/utils/auditText'
-import { todayTaipei } from '#shared/utils/slot'
 
 definePageMeta({ layout: 'admin', middleware: 'admin' })
 useHead({ title: '操作紀錄｜後台' })
 
 const route = useRoute()
-const query = computed(() => ({ from: route.query.from, to: route.query.to, admin_id: route.query.admin_id, action: route.query.action }))
+const query = computed(() => ({ y: route.query.y, m: route.query.m, d: route.query.d, admin_id: route.query.admin_id, action: route.query.action, q: route.query.q }))
 const { data } = await useFetch<AdminAuditLogs>('/api/admin/audit-logs', { query })
 
-// 起訖日用後端實際查的那組（起日晚於迄日時後端會對調），網址和畫面才會一致
-function go(patch: Record<string, string>) {
-  const next: Record<string, string> = {}
-  const base = { ...route.query, ...(data.value ? { from: data.value.from, to: data.value.to } : {}) }
-  for (const [k, v] of Object.entries({ ...base, ...patch })) if (typeof v === 'string' && v) next[k] = v
-  return navigateTo({ query: next })
-}
+// 查詢列（共用的 QueryBar）：操作人、類型的選項後端給（已卸任但有紀錄的管理者也列）
+const selects = computed(() => [
+  { key: 'admin_id', label: '操作人', all: '全部操作人', width: 'w-[148px]', options: (data.value?.admins ?? []).map(a => ({ value: String(a.id), label: a.name })) },
+  { key: 'action', label: '類型', all: '全部類型', width: 'w-[156px]', options: (data.value?.actions ?? []).map(a => ({ value: a, label: auditActionText(a) })) },
+])
 </script>
 
 <template>
   <div>
     <PageHead title="操作紀錄" description="管理者所有會改資料的操作都記在這裡，只能看、不能改。">
-      <div class="flex flex-wrap items-end gap-2.5">
-        <input class="tool-input" type="date" aria-label="開始日期" :value="data?.from" @change="go({ from: ($event.target as HTMLInputElement).value || todayTaipei() })">
-        <span class="self-center text-muted-foreground">到</span>
-        <input class="tool-input" type="date" aria-label="結束日期" :value="data?.to" @change="go({ to: ($event.target as HTMLInputElement).value || todayTaipei() })">
-        <select class="tool-input w-[148px]" aria-label="操作人" :value="route.query.admin_id ?? ''" @change="go({ admin_id: ($event.target as HTMLSelectElement).value })">
-          <option value="">全部操作人</option>
-          <option v-for="a in data?.admins ?? []" :key="a.id" :value="String(a.id)">{{ a.name }}</option>
-        </select>
-        <select class="tool-input w-[156px]" aria-label="類型" :value="route.query.action ?? ''" @change="go({ action: ($event.target as HTMLSelectElement).value })">
-          <option value="">全部類型</option>
-          <option v-for="a in data?.actions ?? []" :key="a" :value="a">{{ auditActionText(a) }}</option>
-        </select>
-      </div>
+      <QueryBar :period="{ value: data?.period }" :selects="selects" :search="{ placeholder: '對象或修改內容' }" />
     </PageHead>
 
     <AppPanel v-if="data" body="white" class="[&>div]:p-0">
@@ -60,7 +46,7 @@ function go(patch: Record<string, string>) {
           </tbody>
         </table>
       </div>
-      <p v-if="data.items.length >= 500" class="border-t border-border px-[22px] py-3.5 text-[13px] text-muted-foreground">只顯示最新的 500 筆，請縮小日期範圍或加上篩選條件。</p>
+      <p v-if="data.truncated" class="border-t border-border px-[22px] py-3.5 text-[13px] text-muted-foreground">這段期間超過 500 筆，只查最新的 500 筆；要找更早的，請縮小日期範圍，或選操作人、類型。</p>
     </AppPanel>
   </div>
 </template>

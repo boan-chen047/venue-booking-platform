@@ -2,6 +2,7 @@
 // 王經理的動作都在後台畫面上按（/admin/venues），跟真的管理者一樣；「假設」準備資料、「繞過畫面」才直接寫資料庫或打 API。
 import { expect, type Locator, type Page } from '@playwright/test'
 import { Given, Then, When, type World } from './fixtures'
+import { EQUIPMENT_ICONS } from '../../shared/utils/equipment'
 import { BOOKING_STATUS, D, H, P, ensureMember, payLatest, startPayment, submitBooking } from './共用'
 import { check, db, type PersonName } from './support/db'
 import { CLOCK_MARGIN_MS, realDate } from './support/dates'
@@ -129,9 +130,43 @@ When(re(`${P}把「(.+)」的開放時間改成 ${H} 到 ${H}`), async ({ world 
 When(re(`${P}把「(.+)」的可容納人數改成 (\\d+) 人、設備加上「(.+)」`), async ({ world }, _who: string, venue: string, capacity: string, item: string) => {
   const page = await adminPage(world, venue)
   await page.locator('#v-cap').fill(String(capacity))
-  const equipment = await page.locator('#v-equip').inputValue()
-  await page.locator('#v-equip').fill(equipment ? `${equipment}\n${item}` : item)
+  // 設備一項一列（12/22 可以挑圖示）：按「新增一項」，在新的那一列打字
+  const rows = page.getByRole('textbox', { name: /^設備第 \d+ 項$/ })
+  const before = await rows.count()
+  await page.getByRole('button', { name: '新增一項設備' }).click()
+  await expect(rows).toHaveCount(before + 1)
+  await rows.last().fill(item)
   await saveVenue(page)
+})
+
+// 設備的圖示（12/22）：新增一列、打字、按左邊的圖示，從清單挑
+When(re(`${P}在「(.+)」新增設備「(.+)」，圖示選「(.+)」`), async ({ world }, _who: string, venue: string, item: string, icon: string) => {
+  const page = await adminPage(world, venue)
+  const rows = page.getByRole('textbox', { name: /^設備第 \d+ 項$/ })
+  const before = await rows.count()
+  await page.getByRole('button', { name: '新增一項設備' }).click()
+  await expect(rows).toHaveCount(before + 1)
+  await rows.last().fill(item)
+  await page.getByRole('button', { name: new RegExp(`^第 ${before + 1} 項的圖示：`) }).click()
+  await page.getByRole('listbox', { name: `第 ${before + 1} 項的圖示` }).getByRole('option', { name: icon, exact: true }).click()
+  await expect(page.getByRole('button', { name: `第 ${before + 1} 項的圖示：${icon}，按了換圖示` })).toBeVisible()
+  await saveVenue(page)
+})
+
+// 注意事項也是一項一列（12/22），沒有圖示
+When(re(`${P}在「(.+)」新增注意事項「(.+)」`), async ({ world }, _who: string, venue: string, item: string) => {
+  const page = await adminPage(world, venue)
+  const rows = page.getByRole('textbox', { name: /^注意事項第 \d+ 項$/ })
+  const before = await rows.count()
+  await page.getByRole('button', { name: '新增一項注意事項' }).click()
+  await expect(rows).toHaveCount(before + 1)
+  await rows.last().fill(item)
+  await saveVenue(page)
+})
+
+Then(re(`${P}看到注意事項「(.+)」`), async ({ world }, who: string, item: string) => {
+  const page = (await world.actor(who)).page
+  await expect(page.locator('main').getByText(item, { exact: true })).toBeVisible()
 })
 
 When(re(`${P}(停用|重新啟用)「(.+)」`), async ({ world }, _who: string, action: string, venue: string) => {
@@ -189,6 +224,13 @@ When(re(`${P}送出預約「(.+)」${D} ${H} 共 (\\d) 小時`), async ({ world 
 })
 
 // ─────────────── 規則 5：場地資訊與照片 ───────────────
+
+Then(re(`${P}看到設備「(.+)」的圖示是「(.+)」`), async ({ world }, who: string, item: string, icon: string) => {
+  const page = (await world.actor(who)).page
+  const key = EQUIPMENT_ICONS.find(i => i.label === icon)?.key
+  expect(key, `沒有叫「${icon}」的圖示`).toBeTruthy()
+  await expect(page.locator('main').getByRole('listitem').filter({ hasText: item })).toHaveAttribute('data-icon', key!)
+})
 
 When(re(`${P}打開「(.+)」的場地詳細頁`), async ({ world }, who: string, venue: string) => {
   await open(await world.use(who), `/venues/${world.venueId(venue)}`)

@@ -20,7 +20,7 @@ const props = withDefaults(defineProps<{
 const kinds: Record<Kind, string> = {
   book: 'bg-book text-white hover:bg-book-hover',                      // 預約、送出並前往付款
   primary: 'bg-primary text-primary-foreground hover:bg-primary-hover', // 繼續付款、儲存
-  danger: 'bg-destructive text-white hover:bg-[#981414]',              // 取消並退款、刪除帳號
+  danger: 'bg-destructive text-white hover:bg-[#981414]',              // 所有刪除、取消並退款（12/22 使用者要求：刪除一律用這個紅）
   line: 'bg-[#07A04A] text-white hover:bg-[#068A40]',                   // 加入好友（LINE 綠調暗一階）
   ghost: 'bg-field text-foreground border border-border hover:bg-muted',
 }
@@ -38,7 +38,10 @@ const classes = computed(() => cn(
   props.kind !== 'ghost' && 'border-0 shadow-soft',
   kinds[props.kind],
   sizes[props.size],
-  props.disabled && 'pointer-events-none border-0 bg-surface-high text-muted-foreground shadow-none',
+  // 停用時一般按鈕變灰；刪除類的保留淡紅色，看得出是刪除、只是現在不能按（12/22 使用者要求）
+  props.disabled && (props.kind === 'danger'
+    ? 'pointer-events-none border-0 bg-destructive/40 text-white shadow-none'
+    : 'pointer-events-none border-0 bg-surface-high text-muted-foreground shadow-none'),
   props.class,
 ))
 </script>

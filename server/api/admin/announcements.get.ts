@@ -1,7 +1,7 @@
 // GET /api/admin/announcements：公告列表（04 API 表 D5）。
 // 還沒結束的（顯示中、還沒開始）照首頁的順序排在前面（12/21 改成手動排序）；已經結束的排在後面，最近結束的在前，最多 100 則。
 import type { AdminAnnouncements } from '#shared/types/admin'
-import { announcementDates, announcementState } from '#shared/utils/announcement'
+import { announcementState, announcementTimes } from '#shared/utils/announcement'
 
 const COLUMNS = 'id, title, content, starts_at, ends_at'
 
@@ -28,7 +28,7 @@ export default defineEventHandler(async (event): Promise<AdminAnnouncements> => 
         note: a.content,
         starts_at: starts,
         ends_at: ends,
-        ...announcementDates(starts, ends),
+        ...announcementTimes(starts, ends),
         state: announcementState(starts, ends, now),
       }
     }),

@@ -886,11 +886,16 @@ export type Database = {
       admin_unsuspend_user: { Args: { p_admin_id: number; p_user_id: number }; Returns: Json }
       admin_lift_ban: { Args: { p_admin_id: number; p_user_id: number }; Returns: Json }
       admin_create_announcement: {
-        Args: { p_admin_id: number; p_title: string; p_note: string; p_start_date: string; p_end_date: string }
+        // 026 起後台用收時間的版本（p_starts_at、p_ends_at）；收日期的保留給舊程式
+        Args:
+          | { p_admin_id: number; p_title: string; p_note: string; p_starts_at: string; p_ends_at: string }
+          | { p_admin_id: number; p_title: string; p_note: string; p_start_date: string; p_end_date: string }
         Returns: Json
       }
       admin_update_announcement: {
-        Args: { p_admin_id: number; p_id: number; p_title: string; p_note: string; p_start_date: string; p_end_date: string }
+        Args:
+          | { p_admin_id: number; p_id: number; p_title: string; p_note: string; p_starts_at: string; p_ends_at: string }
+          | { p_admin_id: number; p_id: number; p_title: string; p_note: string; p_start_date: string; p_end_date: string }
         Returns: Json
       }
       admin_delete_announcement: { Args: { p_admin_id: number; p_id: number }; Returns: Json }

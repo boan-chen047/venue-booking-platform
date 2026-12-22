@@ -63,6 +63,39 @@ When(re(`${P}新增公告「(.+)」，顯示期間 ${D} 到 ${D}`), async ({ wor
   await fillForm(await announcementsPage(world, admin), world, title, start, end)
 })
 
+// ── 顯示期間到分（12/22）──
+const T = '(\\d{2}:\\d{2})'
+
+async function fillTimes(page: Page, start: string, end: string) {
+  await page.getByLabel('開始時間').fill(start)
+  await page.getByLabel('結束時間').fill(end)
+}
+
+When(re(`${P}發布公告「(.+)」，顯示期間 ${D} ${T} 到 ${D} ${T}`), async ({ world }, admin: string, title: string, start: string, from: string, end: string, to: string) => {
+  const page = await announcementsPage(world, admin)
+  await fillForm(page, world, title, start, end)
+  await fillTimes(page, from, to)
+  await pressAndWait(page, page.getByRole('button', { name: '發布' }), 'POST', /^\/api\/admin\/announcements$/)
+})
+
+When(re(`${P}新增公告「(.+)」，顯示期間 ${D} ${T} 到 ${D} ${T}`), async ({ world }, admin: string, title: string, start: string, from: string, end: string, to: string) => {
+  const page = await announcementsPage(world, admin)
+  await fillForm(page, world, title, start, end)
+  await fillTimes(page, from, to)
+})
+
+Then(re(`「(.+)」的顯示期間是 ${D} ${T} 到 ${D} ${T}`), async ({ world }, title: string, start: string, from: string, end: string, to: string) => {
+  const page = world.page
+  const [s, e] = [realDate(start, world.anchor), realDate(end, world.anchor)]
+  await expect(page.getByTestId('announcement-item').filter({ hasText: title }))
+    .toContainText(`顯示期間 ${s.replaceAll('-', '/')} ${from}–${e.replaceAll('-', '/')} ${to}`)
+  await page.getByRole('button', { name: `修改「${title}」` }).click()
+  await expect(page.getByLabel('開始日')).toHaveValue(s)
+  await expect(page.getByLabel('開始時間')).toHaveValue(from)
+  await expect(page.getByLabel('結束日（必填）')).toHaveValue(e)
+  await expect(page.getByLabel('結束時間')).toHaveValue(to)
+})
+
 When(re(`${P}新增公告「(.+)」，顯示期間從 ${D} 開始，沒填結束日`), async ({ world }, admin: string, title: string, start: string) => {
   const page = await announcementsPage(world, admin)
   await fillForm(page, world, title, start, null)

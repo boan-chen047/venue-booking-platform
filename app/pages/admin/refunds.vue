@@ -18,15 +18,9 @@ const query = computed(() => ({ y: route.query.y, m: route.query.m, d: route.que
 const tab = computed(() => (route.query.tab === 'all' ? 'all' : 'todo'))
 const { data } = await useFetch<AdminRefunds>('/api/admin/refunds', { query })
 
-const keyword = ref(typeof route.query.q === 'string' ? route.query.q : '')
-/** 改一個條件：其他條件留著，空的不放進網址 */
-function go(patch: Record<string, string>) {
-  const next: Record<string, string> = {}
-  for (const [k, v] of Object.entries({ ...route.query, ...patch })) if (typeof v === 'string' && v) next[k] = v
-  return navigateTo({ query: next })
-}
-
 const STATUS_OPTIONS: [RefundStatus, string][] = [['processing', '處理中'], ['confirming', '確認中'], ['succeeded', '退款成功'], ['failed', '退款失敗']]
+// 查詢列（共用的 QueryBar）：年月日、狀態、收據編號或姓名（模糊搜尋）
+const statusSelect = [{ key: 'status', label: '狀態', all: '全部狀態', options: STATUS_OPTIONS.map(([value, label]) => ({ value, label })) }]
 const rangeText = computed(() => (data.value ? periodText(data.value.period) : ''))
 
 // 重新查詢（12/07 ACID 檢查 F12）：確認中超過 30 分鐘、自動查詢已經停了的，用原本的序號向銀行再查一次
@@ -66,15 +60,7 @@ const failureNote = (reason: string | null) => (reason === 'invalid_account' ? '
 <template>
   <div>
     <PageHead title="退款記錄" description="退款由系統自動轉帳，這裡只看狀態。紅色是 30 分鐘還查不到結果、或綠界收到的金額跟資料庫不符的。">
-      <form v-if="tab === 'all'" class="flex flex-wrap items-end gap-2.5" role="search" @submit.prevent="go({ q: keyword.trim() })">
-        <PeriodPicker :period="data?.period" @change="go" />
-        <select class="tool-input w-[132px]" aria-label="狀態" :value="route.query.status ?? ''" @change="go({ status: ($event.target as HTMLSelectElement).value })">
-          <option value="">全部狀態</option>
-          <option v-for="[value, label] in STATUS_OPTIONS" :key="value" :value="value">{{ label }}</option>
-        </select>
-        <input v-model="keyword" class="tool-input w-[190px] font-medium" type="search" aria-label="收據編號或姓名" placeholder="收據編號或姓名">
-        <ActionButton kind="ghost" type="submit" class="h-11 w-[72px]">搜尋</ActionButton>
-      </form>
+      <QueryBar v-if="tab === 'all'" :period="{ value: data?.period }" :selects="statusSelect" :search="{ placeholder: '收據編號或姓名' }" />
     </PageHead>
 
     <div class="mb-4 flex gap-2" role="tablist" aria-label="退款記錄分頁">

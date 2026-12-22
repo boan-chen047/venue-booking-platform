@@ -29,7 +29,7 @@ export const CONFIRMING_QUERY_MINUTES = [10, 20, 40]
  * 一般查詢最晚在導回後 40 分鐘結束；之後綠界才確認成功、通知又全部沒到的，靠這兩次找回來。
  * 長度要跟資料庫 finish_reconcile 的 2 一樣（最後一次還不知道結果才標「需人工對帳」）
  */
-export const RECONCILE_MINUTES = [120, 1440]
+export const RECONCILE_MINUTES = [120, 1440] // 長度要等於 shared/utils/latePayment.ts 的 RECONCILE_LIMIT（後台「放棄付款」用）
 
 /** 每輪最多處理幾筆（F15） */
 const BATCH = 200

@@ -1,6 +1,7 @@
 // 場地、時段、公告的資料存取。API 路由只呼叫這裡的函式，不直接寫查詢；
 // 這樣查詢集中在一個地方，資料表有變動時只要改這個檔。
 import type { Announcement, VenueDetail } from '#shared/types/venue'
+import { parseEquipment } from '#shared/utils/equipment'
 import { rangeState, slotState, type OccupiedSlot, type SlotState } from '#shared/utils/slotStatus'
 
 /** venues 資料表的一列裡，畫面用得到的欄位 */
@@ -35,10 +36,10 @@ export async function getActiveVenue(id: number): Promise<VenueRow | null> {
   return data
 }
 
-/** 資料表的設備、注意事項是一段文字、一行一項；拆成陣列再給前端 */
+/** 資料表的設備、注意事項是一段文字、一行一項；拆成陣列再給前端。設備每一項可以帶圖示（12/22，shared/utils/equipment.ts） */
 export function toVenueDetail(v: VenueRow): VenueDetail {
   const lines = (s: string) => s.split('\n').map(x => x.trim()).filter(Boolean)
-  return { ...v, equipment: lines(v.equipment), notes: lines(v.notes) }
+  return { ...v, equipment: parseEquipment(v.equipment), notes: lines(v.notes) }
 }
 
 /**

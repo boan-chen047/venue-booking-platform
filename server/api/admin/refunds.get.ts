@@ -3,10 +3,11 @@
 // todo 是「要處理」分頁（12/08）：不看期間與狀態篩選，要追的可能是上個月的，照月份篩會漏掉。
 // 「全部記錄」的期間是年、月、日分開查（12/10 需求方確認，跟付款記錄同一套，shared/utils/period.ts）；照錢真的動的時間分：
 //   退款成功的照轉帳成功的時間，其他（處理中、確認中、失敗）照申請時間。
-// q 打收據編號（退款收據 F、原付款收據 R 開頭）就不管期間，直接找；打姓名是在期間裡用程式比對，不放進資料庫查詢條件。
+// q 打收據編號（退款收據 F、原付款收據 R 開頭）就不管期間，直接找；打姓名（或只打編號的數字）是在期間裡用程式比對，不放進資料庫查詢條件。
 import type { AdminRefunds, AdminRefundTodo } from '#shared/types/admin'
 import type { RefundStatus } from '#shared/types/status'
-import { isReceiptQuery, parsePeriod, periodRange } from '#shared/utils/period'
+import { matchesKeyword } from '#shared/utils/keyword'
+import { parsePeriod, periodRange, receiptKeyword } from '#shared/utils/period'
 import { todayTaipei } from '#shared/utils/slot'
 
 type Item = AdminRefunds['items'][number]
@@ -21,7 +22,8 @@ export default defineEventHandler(async (event): Promise<AdminRefunds> => {
   const period = parsePeriod(query, todayTaipei())
   const status = STATUSES.find(s => s === query.status)
   const q = String(query.q ?? '').trim()
-  const byReceipt = isReceiptQuery(q)
+  const receiptQ = receiptKeyword(q)
+  const byReceipt = receiptQ !== null
   const { from, to } = periodRange(period)
   const db = useDb()
 
@@ -32,12 +34,12 @@ export default defineEventHandler(async (event): Promise<AdminRefunds> => {
     db.from('refunds').select(COLS).eq('status', 'succeeded').gte('succeeded_at', from).lt('succeeded_at', to).order('succeeded_at', { ascending: false }).limit(MAX_ROWS),
     // 還沒成功（處理中、確認中、失敗）、這段期間申請的
     db.from('refunds').select(COLS).neq('status', 'succeeded').gte('created_at', from).lt('created_at', to).order('created_at', { ascending: false }).limit(MAX_ROWS),
-    // 打收據編號：不管期間（isReceiptQuery 只放行 R／F 開頭的數字和「-」，不會帶進 % 或 _）
-    !byReceipt
+    // 打收據編號：不管期間（receiptKeyword 只會給 R／F 開頭的數字和「-」，不會帶進 % 或 _）
+    receiptQ === null
       ? empty
-      : /^[Ff]/.test(q)
-        ? db.from('refunds').select(COLS).ilike('refund_receipt_no', `%${q}%`).order('id', { ascending: false }).limit(MAX_ROWS)
-        : db.from('refunds').select(COLS).ilike('payment.receipt_no', `%${q}%`).order('id', { ascending: false }).limit(MAX_ROWS),
+      : receiptQ.startsWith('F')
+        ? db.from('refunds').select(COLS).ilike('refund_receipt_no', `%${receiptQ}%`).order('id', { ascending: false }).limit(MAX_ROWS)
+        : db.from('refunds').select(COLS).ilike('payment.receipt_no', `%${receiptQ}%`).order('id', { ascending: false }).limit(MAX_ROWS),
     db.from('banks').select('code, name'),
   ])
   for (const [where, r] of Object.entries({ succeededIn, othersIn, receipts, banks })) {
@@ -73,7 +75,7 @@ export default defineEventHandler(async (event): Promise<AdminRefunds> => {
     return [...seen.values()].map(toRow).sort((a, b) => Date.parse(b.item.time) - Date.parse(a.item.time) || b.item.id - a.item.id)
   }
 
-  const rows = byReceipt ? merge(receipts.data) : merge(succeededIn.data, othersIn.data).filter(r => !q || r.name.includes(q))
+  const rows = byReceipt ? merge(receipts.data) : merge(succeededIn.data, othersIn.data).filter(r => matchesKeyword(q, r.name, r.item.refund_receipt_no, r.item.payment_receipt_no))
   const matched = rows.filter(r => !status || r.item.status === status).map(r => r.item)
   // 只看這次真的拿來列的查詢：打收據編號時，期間裡的筆數再多也不算超過
   const capped = (byReceipt ? [receipts] : [succeededIn, othersIn]).some(r => (r.data ?? []).length >= MAX_ROWS)

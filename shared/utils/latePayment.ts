@@ -11,6 +11,9 @@ export const EXPIRED_QUERY_MINUTES = [20, 40]
 /** 付款確認中查了幾次還沒付就讓預約失效（server/utils/scheduled.ts 的 CONFIRMING_QUERY_MINUTES 的長度） */
 export const CONFIRMING_QUERY_LIMIT = 3
 
+/** 對帳的次數：server/utils/scheduled.ts 的 RECONCILE_MINUTES（第 2、24 小時）的長度，也是資料庫 finish_reconcile 的 2 */
+export const RECONCILE_LIMIT = 2
+
 /** 判斷要用到的付款欄位 */
 export interface PaymentCheckFields {
   status: string
@@ -53,4 +56,17 @@ export function lateReturnAdminStatus(bookingStatus: string, p: PaymentCheckFiel
   if (p.query_count >= CONFIRMING_QUERY_LIMIT) return 'confirm_timeout'
   if (p.query_count >= EXPIRED_QUERY_MINUTES.length) return 'late_unconfirmed'
   return 'late_checking'
+}
+
+/** 預約還在等付款結果的狀態：待付款、付款確認中。其他狀態（失效、取消、已由別筆付款成立…）都不再等這筆付款 */
+const WAITING = new Set(['pending', 'payment_confirming'])
+
+/**
+ * 後台付款記錄的「放棄付款」（12/22 使用者決定）：顧客開了綠界付款頁、沒付就離開，這筆付款不會再有結果。
+ *   付款還是待付款、顧客沒有被導回（綠界沒說付款成功）、兩次對帳都查完了、預約已經不在等這筆付款
+ * 只是顯示：資料照樣是待付款，之後綠界的付款通知真的到了照樣入帳。
+ * 例如 12/07 同一筆預約先開了一次付款頁沒付、又開一次刷卡成功，第一筆以前一直顯示「還沒付款」。
+ */
+export function isAbandonedPayment(bookingStatus: string, p: PaymentCheckFields & { reconcile_count: number | null }): boolean {
+  return p.status === 'pending' && p.returned_at === null && (p.reconcile_count ?? 0) >= RECONCILE_LIMIT && !WAITING.has(bookingStatus)
 }

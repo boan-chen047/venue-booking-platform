@@ -5,7 +5,7 @@ export default defineEventHandler(async (event): Promise<{ changed: boolean }> =
   const id = idParam(event)
   const f = await readAnnouncementForm(event)
   const r = await callAdminFunction<{ changed: boolean }>('admin_update_announcement', {
-    p_admin_id: admin.id, p_id: id, p_title: f.title, p_note: f.note, p_start_date: f.start_date, p_end_date: f.end_date,
+    p_admin_id: admin.id, p_id: id, p_title: f.title, p_note: f.note, p_starts_at: f.starts_at, p_ends_at: f.ends_at,
   })
   return { changed: r.changed === true }
 })

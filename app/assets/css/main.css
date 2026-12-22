@@ -73,6 +73,14 @@
   --color-off-bg: #CBD4E2;   --color-off-bd: #CBD4E2;   --color-off-fg: #191B24;
   --color-warn-bg: #FF5722;  --color-warn-bd: #FF5722;  --color-warn-fg: #2B0800;   /* 取消中、待退款 */
 
+  /* 報表圖表（12/22）：四個類別色，照這個順序用、不輪替（dataviz 驗證過：亮度、色盲分辨都通過，
+     橘、綠、黃跟底色對比不到 3:1，所以圖上一定有數字或「看表格」）。熱力圖用 chart-1 由淺到深 */
+  --color-chart-1: #1652F0;
+  --color-chart-2: #F47230;
+  --color-chart-3: #00B894;
+  --color-chart-4: #F2A600;
+  --color-chart-grid: #DCE3EE;
+
   --radius-sm: 8px;
   --radius-md: 12px;
   --radius-lg: 16px;
@@ -149,5 +157,7 @@
   border: 1px solid var(--color-border); border-radius: var(--radius-md); background: var(--color-card);
 }
 .tool-input:focus-visible { outline: 3px solid var(--color-ring); outline-offset: 2px; }
+/* 停用、鎖住的（例如沒選年，月、日不能選）：灰底淡字，滑鼠移上去是禁止符號，看得出現在不能選 */
+.tool-input:disabled { background: var(--color-muted); color: color-mix(in srgb, var(--color-muted-foreground) 70%, transparent); border-color: var(--color-muted); cursor: not-allowed; }
 /* 日期欄位整格都能點開日曆（plugins/date-picker.client.ts），游標跟著變成手指 */
 input[type="date"]:not(:disabled, [readonly]) { cursor: pointer; }

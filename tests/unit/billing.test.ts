@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest'
 import type { BookingListItem } from '#shared/types/booking'
 import type { BookingStatus } from '#shared/types/status'
-import { billingAction, billingChip, billingGroupOf, listPageOf, sortBilling } from '#shared/utils/billing'
+import { billingAction, billingChip, billingGroupOf, listPageOf, receiptBackTo, sortBilling } from '#shared/utils/billing'
 
 function item(id: number, status: BookingStatus, extra: Partial<BookingListItem> = {}): BookingListItem {
   return {
@@ -103,5 +103,19 @@ describe('listPageOf：麵包屑和回上一頁要回哪個列表', () => {
   it('沒付款就結束的兩邊都不列 → null', () => {
     expect(g('expired')).toBeNull()
     expect(g('cancelled')).toBeNull()
+  })
+})
+
+describe('receiptBackTo（收據頁的回上一頁）', () => {
+  it('從這筆預約的明細、退款進度點進來 → 回原頁（網址的參數照留）', () => {
+    expect(receiptBackTo('/my/bookings/12', 12)).toBe('/my/bookings/12')
+    expect(receiptBackTo('/my/bookings/12/refund', 12)).toBe('/my/bookings/12/refund')
+    expect(receiptBackTo('/my/bookings/12?from=pay', 12)).toBe('/my/bookings/12?from=pay')
+  })
+
+  it('沒有上一頁、別的預約、別的頁面、站外網址 → 回這筆預約的明細', () => {
+    for (const back of [undefined, null, 123, '', '/my/bookings/120', '/my/bookings/1', '/my/bookings/12/cancel', '/my/payments?tab=refund', '/', 'https://evil.example/my/bookings/12', '//evil.example/my/bookings/12']) {
+      expect(receiptBackTo(back, 12)).toBe('/my/bookings/12')
+    }
   })
 })

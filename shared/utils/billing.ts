@@ -90,3 +90,16 @@ export function listPageOf(b: GroupInput): { label: string, to: string } | null 
   if (group) return { label: '付／退款', to: `/my/payments?tab=${group}` }
   return null
 }
+
+/**
+ * 收據頁（付款收據、退款收據）的「回上一頁」要去哪（12/22 使用者要求）。
+ * 收據是從預約明細或退款進度點進來的：上一頁是這筆預約的這兩頁就回那裡；
+ * 從別的地方（重新整理、別的預約、站外、直接打網址）進來的，回這筆預約的明細。
+ * back 是 vue-router 放在 history.state.back 的上一頁網址。
+ */
+export function receiptBackTo(back: unknown, bookingId: number): string {
+  const detail = `/my/bookings/${bookingId}`
+  if (typeof back !== 'string') return detail
+  const path = back.split(/[?#]/)[0]
+  return path === detail || path === `${detail}/refund` ? back : detail
+}

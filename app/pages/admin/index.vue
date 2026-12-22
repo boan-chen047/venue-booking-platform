@@ -7,7 +7,7 @@
 // 場地、狀態也記在網址上（venue_id、status）。
 import type { AdminOverview } from '#shared/types/admin'
 import { formatHour, formatSlotDate, todayTaipei } from '#shared/utils/slot'
-import { ChevronLeft, ChevronRight, CircleCheck, Timer, Zap } from '@lucide/vue'
+import { CircleCheck, Timer, Zap } from '@lucide/vue'
 
 definePageMeta({ layout: 'admin', middleware: 'admin' })
 useHead({ title: '預約總覽｜後台' })
@@ -15,19 +15,8 @@ useHead({ title: '預約總覽｜後台' })
 const route = useRoute()
 const date = computed(() => (typeof route.query.date === 'string' ? route.query.date : todayTaipei()))
 const venueQuery = computed(() => route.query.venue_id)
-const { data } = await useFetch<AdminOverview>('/api/admin/bookings', { query: { date, venue_id: venueQuery } })
-
-/** 改一個條件：其他條件留著，空的不放進網址；今天不寫 date */
-function setQuery(patch: Record<string, string>) {
-  const next: Record<string, string> = {}
-  for (const [k, v] of Object.entries({ ...route.query, ...patch })) if (typeof v === 'string' && v) next[k] = v
-  if (next.date === todayTaipei()) delete next.date
-  return navigateTo({ query: next })
-}
-
-const DAY_MS = 24 * 3600e3
-const shift = (days: number) => new Date(Date.parse(`${date.value}T00:00:00Z`) + days * DAY_MS).toISOString().slice(0, 10)
-const go = (d: string) => setQuery({ date: d })
+const keywordQuery = computed(() => route.query.q)
+const { data } = await useFetch<AdminOverview>('/api/admin/bookings', { query: { date, venue_id: venueQuery, q: keywordQuery } })
 
 /** 時間軸上要畫的場地：選了場地就只剩那一列 */
 const shownVenues = computed(() => (data.value?.venues ?? []).filter(v => data.value?.venue_id == null || v.id === data.value.venue_id))
@@ -89,7 +78,12 @@ const LEGEND: [string, string][] = [['已付款', 'bg-success'], ['待付款', '
 type Item = AdminOverview['bookings'][number]
 const STATUS_OPTIONS: [Item['status'], string][] = [['paid', '已付款'], ['pending', '待付款'], ['payment_confirming', '付款確認中'], ['cancelling', '取消中']]
 const statusFilter = computed(() => STATUS_OPTIONS.find(([k]) => k === route.query.status)?.[0] ?? null)
-const items = computed(() => (data.value?.bookings ?? []).filter(b => !statusFilter.value || b.status === statusFilter.value))
+const items = computed(() => (data.value?.bookings ?? []).filter(b => b.keyword_hit && (!statusFilter.value || b.status === statusFilter.value)))
+// 查詢列（共用的 QueryBar，12/22）：一天、場地、狀態、顧客姓名（模糊搜尋）。場地會改時間軸和上面的數字；狀態、姓名只篩下面的清單
+const selects = computed(() => [
+  { key: 'venue_id', label: '場地', all: '全部場地', width: 'w-[200px]', options: (data.value?.venues ?? []).map(v => ({ value: String(v.id), label: v.name })) },
+  { key: 'status', label: '狀態', all: '全部狀態', options: STATUS_OPTIONS.map(([value, label]) => ({ value, label })) },
+])
 const CHIP: Record<Item['status'], string> = {
   paid: 'bg-free-bg text-free-fg',
   pending: 'bg-hold-bg text-hold-fg',
@@ -111,12 +105,7 @@ function statusText(b: Item) {
         <span v-if="data" class="rounded-full bg-volt px-2.5 py-1 text-[13px] font-semibold text-volt-foreground">{{ data.venues.length }} 面場地營運中</span>
       </div>
       <p class="mt-1.5 text-muted-foreground">{{ formatSlotDate(date) }} 所有場地的預約排程與營運指標。</p>
-      <div class="mt-4 flex flex-wrap items-center gap-2">
-        <ActionButton kind="ghost" class="h-11 w-11" aria-label="前一天" @click="go(shift(-1))"><ChevronLeft class="size-5" aria-hidden="true" /></ActionButton>
-        <input class="tool-input" type="date" aria-label="日期" :value="date" @change="go(($event.target as HTMLInputElement).value || todayTaipei())">
-        <ActionButton kind="ghost" class="h-11 w-11" aria-label="後一天" @click="go(shift(1))"><ChevronRight class="size-5" aria-hidden="true" /></ActionButton>
-        <ActionButton kind="primary" class="h-11 w-[72px]" @click="go(todayTaipei())">今天</ActionButton>
-      </div>
+      <QueryBar class="mt-4" :day="{ value: date }" :selects="selects" :search="{ placeholder: '顧客姓名' }" />
     </div>
 
     <div v-if="data" class="grid gap-8">
@@ -130,14 +119,6 @@ function statusText(b: Item) {
             <div class="h-full rounded-full bg-primary" :style="{ width: `${Math.min(100, data.kpi.usage_pct)}%` }" />
           </div>
         </AdminKpi>
-      </div>
-
-      <div class="-mb-4 flex flex-wrap items-center gap-2.5">
-        <label for="overview-venue" class="font-semibold">場地</label>
-        <select id="overview-venue" class="tool-input w-[200px]" aria-label="場地" :value="data.venue_id ?? ''" @change="setQuery({ venue_id: ($event.target as HTMLSelectElement).value })">
-          <option value="">全部場地</option>
-          <option v-for="v in data.venues" :key="v.id" :value="v.id">{{ v.name }}</option>
-        </select>
       </div>
 
       <AppPanel title="場地 × 小時時間軸" body="white" class="[&>div]:p-0">
@@ -174,14 +155,6 @@ function statusText(b: Item) {
           </div>
         </div>
       </AppPanel>
-
-      <div class="-mb-4 flex flex-wrap items-center gap-2.5">
-        <label for="overview-status" class="font-semibold">狀態</label>
-        <select id="overview-status" class="tool-input w-[160px]" aria-label="狀態" :value="statusFilter ?? ''" @change="setQuery({ status: ($event.target as HTMLSelectElement).value })">
-          <option value="">全部</option>
-          <option v-for="[value, label] in STATUS_OPTIONS" :key="value" :value="value">{{ label }}</option>
-        </select>
-      </div>
 
       <AppPanel title="預約清單" body="white" class="[&>div]:p-0">
         <p v-if="!items.length" class="p-[22px] text-muted-foreground">{{ formatSlotDate(date) }}沒有符合條件的預約。</p>

@@ -2,7 +2,8 @@
 //   年一定要有；月、日可以不填：只填年看整年、填到月看整個月、三個都填看那一天。
 //   大的沒填，小的不能填：沒填月，日不算數。
 //   網址上沒帶年（第一次打開）＝這個月。
-// 收據編號查詢不管年月日（免得日期填錯找不到），判斷在 isReceiptQuery。
+// 收據編號查詢不管年月日（免得日期填錯找不到），判斷在 receiptKeyword。
+import { normalizeKeyword } from './keyword'
 
 export interface Period {
   /** YYYY */
@@ -30,6 +31,33 @@ export function parsePeriod(q: { y?: unknown, m?: unknown, d?: unknown }, today:
   return { year: y, month: m, day: d }
 }
 
+/** 期間最細可以選到哪一級：會員管理這種用不到「哪一天」的，選到月就好，日的選單鎖起來（12/22 使用者要求） */
+export type PeriodFinest = 'year' | 'month' | 'day'
+
+/** 後台查詢列的期間設定（app/components/QueryBar.vue） */
+export interface PeriodOptions {
+  /** 最細到哪一級，預設 day */
+  finest?: PeriodFinest
+  /** 年的選單最前面有「全部」（不限時間） */
+  allowAll?: boolean
+  /** 網址上沒帶年時看全部（要 allowAll）；不設就是看這個月 */
+  defaultAll?: boolean
+}
+
+/**
+ * 網址上的 y、m、d → 要查的期間；null 是「全部」（不限時間）。
+ * y=all 是選了「全部」；比 finest 細的那幾格不算數（例如只到月，網址上的 d 不管）。
+ */
+export function parsePeriodFilter(q: { y?: unknown, m?: unknown, d?: unknown }, today: string, opts: PeriodOptions = {}): Period | null {
+  if (opts.allowAll && (q.y === 'all' || (opts.defaultAll && (q.y === undefined || q.y === '')))) return null
+  const p = parsePeriod(q, today)
+  // 網址上沒帶年＝這個月；只到年的，這個月改成今年
+  const finest = opts.finest ?? 'day'
+  if (finest === 'year') return { year: p.year, month: null, day: null }
+  if (finest === 'month') return { ...p, day: null }
+  return p
+}
+
 /** 期間的日期範圍 [firstDate, endDate)（YYYY-MM-DD，台北時間的日曆） */
 export function periodDates(p: Period): { firstDate: string, endDate: string } {
   const y = Number(p.year)
@@ -46,14 +74,22 @@ export function periodRange(p: Period): { from: string, to: string } {
   return { from: `${firstDate}T00:00:00+08:00`, to: `${endDate}T00:00:00+08:00` }
 }
 
-/** 「2026 年」「2026 年 11 月」「2026 年 11 月 6 日」 */
-export function periodText(p: Period): string {
+/** 「2026 年」「2026 年 11 月」「2026 年 11 月 6 日」；null 是「全部期間」 */
+export function periodText(p: Period | null): string {
+  if (!p) return '全部期間'
   return `${p.year} 年${p.month ? ` ${Number(p.month)} 月` : ''}${p.day ? ` ${Number(p.day)} 日` : ''}`
 }
 
-/** 打的是收據編號：付款收據 R、退款收據 F 開頭接數字（R20261106-0001、F20261106-0001，打一部分也算） */
-export function isReceiptQuery(q: string): boolean {
-  return /^[RFrf]\d[\d-]*$/.test(q.trim())
+/**
+ * 打的是收據編號：付款收據 R、退款收據 F 開頭接數字（R20261106-0001、F20261106-0001，打一部分也算）。
+ * 回傳拿去資料庫比對的寫法；不是收據編號回 null。
+ * 跟關鍵字一樣是模糊搜尋（12/22）：不管大小寫、全形半形、空白、有沒有打連字號（Ｒ２０２６１１０６０００１ → R20261106-0001）。
+ */
+export function receiptKeyword(q: string): string | null {
+  const t = normalizeKeyword(q).toUpperCase()
+  if (!/^[RF]\d+$/.test(t)) return null
+  // 開頭字母＋8 碼日期，後面是流水號，中間有連字號
+  return t.length > 9 ? `${t.slice(0, 9)}-${t.slice(9)}` : t
 }
 
 /** 綠界的付款方式代碼 → 畫面上的字（PaymentType，例如 Credit_CreditCard）；還沒付款或沒記到是 null */
@@ -65,4 +101,19 @@ export function paymentMethodText(type: string | null | undefined): string | nul
   if (type.startsWith('CVS')) return '超商代碼'
   if (type.startsWith('BARCODE')) return '超商條碼'
   return type
+}
+
+/** 一段日期（含頭含尾，YYYY-MM-DD）跟期間有沒有重疊；期間是 null（全部）一律算。公告的顯示期間用 */
+export function periodOverlaps(p: Period | null, start: string, end: string): boolean {
+  if (!p) return true
+  const { firstDate, endDate } = periodDates(p)
+  return start < endDate && end >= firstDate
+}
+
+/** 一個時間點（ISO）落不落在期間裡（台北時間）；期間是 null（全部）一律算 */
+export function inPeriod(p: Period | null, iso: string): boolean {
+  if (!p) return true
+  const { from, to } = periodRange(p)
+  const t = Date.parse(iso)
+  return t >= Date.parse(from) && t < Date.parse(to)
 }

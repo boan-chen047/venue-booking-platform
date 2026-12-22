@@ -429,11 +429,12 @@ onMounted(() => {
                 <select id="v-close" v-model.number="form.close_hour" class="tool-input h-12"><option v-for="h in HOURS.slice(1)" :key="h" :value="h">{{ formatHour(h) }}</option></select>
               </FormField>
             </div>
-            <FormField label="設備" for="v-equip" hint="一行一項，例如：冷氣、燈光、球拍租借">
-              <textarea id="v-equip" v-model="form.equipment" rows="3" class="tool-input min-h-24 py-2.5" />
+            <!-- 設備、注意事項都是一項一列（12/22 使用者要求）；設備每一項可以挑圖示，注意事項不配圖示 -->
+            <FormField label="設備" for="v-equip" hint="左邊的圖示按了可以換；沒挑的顯示打勾。">
+              <ListEditor id="v-equip" v-model="form.equipment" noun="設備" icons placeholder="例如：冷氣" />
             </FormField>
-            <FormField label="注意事項" for="v-notes" hint="一行一項">
-              <textarea id="v-notes" v-model="form.notes" rows="3" class="tool-input min-h-24 py-2.5" />
+            <FormField label="注意事項" for="v-notes">
+              <ListEditor id="v-notes" v-model="form.notes" noun="注意事項" placeholder="例如：請穿室內運動鞋" :maxlength="100" />
             </FormField>
 
             <NoticeBox v-if="message && messageAt === 'form'" :tone="message.tone">

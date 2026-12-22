@@ -27,7 +27,7 @@ export interface VenueDetail {
   type: string
   name: string
   capacity: number
-  equipment: string[] // 資料表存一段文字、一行一項；後端拆好再給前端
+  equipment: import('#shared/utils/equipment').EquipmentItem[] // 資料表存一段文字、一行一項（可以帶圖示代號，12/22）；後端拆好再給前端
   notes: string[]
   photo_urls: string[]
   price_per_hour: number

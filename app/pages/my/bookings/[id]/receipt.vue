@@ -45,5 +45,7 @@ const print = () => window.print()
       stamp="已付款"
       footer="本收據為本平台的付款證明，不是統一發票。"
     />
+
+    <ReceiptBack :booking-id="booking.id" />
   </main>
 </template>

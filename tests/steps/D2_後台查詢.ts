@@ -126,6 +126,26 @@ Then('報表顯示：', async ({ world }, table: DataTable) => {
   }
 })
 
+When(re(`${P}打開後台的「報表」，選今年`), async ({ world }, who: string) => {
+  await ensureMember(world, who)
+  const page = await world.use(who)
+  await open(page, `/admin/reports?y=${todayTaipei().slice(0, 4)}`)
+  await waitHydrated(page)
+})
+
+Then(re('營收趨勢的表格有 12 個月，這個月多了收款 \\$([0-9,]+)、已退款 \\$([0-9,]+)'), async ({ world }, received: string, refunded: string) => {
+  const base = baselines.get(world)
+  if (!base) throw new Error('還沒記下報表原本的數字')
+  const panel = world.page.locator('section').filter({ has: world.page.getByRole('heading', { name: '營收趨勢' }) })
+  await panel.getByRole('button', { name: '看表格' }).click()
+  const rows = panel.locator('tbody tr')
+  await expect(rows).toHaveCount(12)
+  const cells = rows.nth(Number(todayTaipei().slice(5, 7)) - 1).locator('td')
+  const amount = (n: number, more: string) => `$${(n + Number(more.replace(/,/g, ''))).toLocaleString('en-US')}`
+  await expect(cells.nth(1)).toHaveText(amount(base.received, received))
+  await expect(cells.nth(2)).toHaveText(amount(base.refunded, refunded))
+})
+
 When(re(`${P}打開後台的「報表」，選 ${D}`), async ({ world }, who: string, date: string) => {
   await ensureMember(world, who)
   const page = await world.use(who)

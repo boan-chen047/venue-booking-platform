@@ -2,11 +2,12 @@ import { randomUUID } from 'node:crypto'
 import { Client } from 'pg'
 import { afterAll, beforeAll, beforeEach, afterEach, describe, expect, it } from 'vitest'
 
-// 規則來源：D5（顯示期間、結束日必填）、12/21 使用者決定改成手動排序、E3（操作紀錄）、migration 025。
+// 規則來源：D5（顯示期間、結束日必填）、12/21 使用者決定改成手動排序、E3（操作紀錄）、migration 025；
+// 12/22 顯示期間精確到分（migration 026：收時間的函式，收日期的改成換算後轉呼叫，操作紀錄記開始、結束的台灣時間）。
 // 每個測試在一個交易裡做、做完 rollback，不留資料。交易裡的 now() 固定在交易開始的那一刻。
 const connectionString = process.env.DATABASE_URL
 
-describe.skipIf(!connectionString)('後台公告：發布、修改、刪除、調整順序（第 25 支 migration）', () => {
+describe.skipIf(!connectionString)('後台公告：發布、修改、刪除、調整順序（第 25、26 支 migration）', () => {
   let db: Client
   let adminId: string
 
@@ -79,7 +80,7 @@ describe.skipIf(!connectionString)('後台公告：發布、修改、刪除、�
       const id = await create('球場整修', '2026-11-06', '2026-11-08', '整修三天')
       expect(await lastLog()).toEqual({
         action: 'announcement.create', target_id: id, before: null,
-        after: { title: '球場整修', note: '整修三天', start_date: '2026-11-06', end_date: '2026-11-08' },
+        after: { title: '球場整修', note: '整修三天', starts_at: '2026-11-06 00:00', ends_at: '2026-11-09 00:00' },
       })
     })
 
@@ -96,7 +97,7 @@ describe.skipIf(!connectionString)('後台公告：發布、修改、刪除、�
     })
 
     it('不是管理者、已停權的管理者：FORBIDDEN', async () => {
-      const sql = `select public.admin_create_announcement($1, '球場整修', '', '2026-11-10', '2026-11-12')`
+      const sql = `select public.admin_create_announcement($1, '球場整修', '', '2026-11-10'::date, '2026-11-12'::date)`
       const { id: customer } = await one<{ id: string }>(`
         insert into public.users (line_user_id, line_display_name, name, phone, privacy_agreed_at)
         values ($1, '顧客', '顧客', '0910000026', now()) returning id`, [`dbtest-${randomUUID()}`])
@@ -122,7 +123,7 @@ describe.skipIf(!connectionString)('後台公告：發布、修改、刪除、�
     it('只改結束日：紀錄也帶上內容，看得出是哪一則', async () => {
       const id = await create('球場整修', '2026-11-06', '2026-11-08')
       await update(id, '球場整修', '2026-11-06', '2026-11-10')
-      expect(await lastLog()).toMatchObject({ before: { title: '球場整修', end_date: '2026-11-08' }, after: { title: '球場整修', end_date: '2026-11-10' } })
+      expect(await lastLog()).toMatchObject({ before: { title: '球場整修', ends_at: '2026-11-09 00:00' }, after: { title: '球場整修', ends_at: '2026-11-11 00:00' } })
       expect(await one(`select ends_at = '2026-11-11T00:00+08' as ok from public.announcements where id = $1`, [id])).toEqual({ ok: true })
     })
 
@@ -150,6 +151,47 @@ describe.skipIf(!connectionString)('後台公告：發布、修改、刪除、�
     })
   })
 
+  describe('顯示期間到分（第 26 支）', () => {
+    const createAt = (title: string, start: string, end: string | null) =>
+      one<{ id: string }>(`select (public.admin_create_announcement($1, $2, '', $3::timestamptz, $4::timestamptz))->>'id' as id`, [adminId, title, start, end]).then(r => r.id)
+    const updateAt = (id: string, title: string, start: string, end: string) =>
+      one<{ changed: boolean }>(`select (public.admin_update_announcement($1, $2, $3, '', $4::timestamptz, $5::timestamptz))->'changed' as changed`, [adminId, id, title, start, end]).then(r => r.changed)
+    const times = (id: string) => one<{ s: string, e: string }>(`
+      select to_char(starts_at at time zone 'Asia/Taipei', 'YYYY-MM-DD HH24:MI:SS') as s,
+             to_char(ends_at at time zone 'Asia/Taipei', 'YYYY-MM-DD HH24:MI:SS') as e
+        from public.announcements where id = $1`, [id])
+
+    it('發布：存到分（秒數捨去），操作紀錄記台灣時間', async () => {
+      const id = await createAt('球場整修', '2026-11-06T09:15:42+08:00', '2026-11-08T18:30+08:00')
+      expect(await times(id)).toEqual({ s: '2026-11-06 09:15:00', e: '2026-11-08 18:30:00' })
+      expect(await lastLog()).toMatchObject({ after: { starts_at: '2026-11-06 09:15', ends_at: '2026-11-08 18:30' } })
+    })
+
+    it('結束沒填、不晚於開始（同一分鐘也不行）：VALIDATION_FAILED end_date', async () => {
+      const sql = `select public.admin_create_announcement($1, '球場整修', '', $2::timestamptz, $3::timestamptz)`
+      await expectFail(sql, [adminId, '2026-11-06T09:15+08:00', null], 'VALIDATION_FAILED', 'end_date')
+      await expectFail(sql, [adminId, '2026-11-06T09:15+08:00', '2026-11-06T09:15:30+08:00'], 'VALIDATION_FAILED', 'end_date')
+      await expectFail(sql, [adminId, '2026-11-06T09:15+08:00', '2026-11-06T09:00+08:00'], 'VALIDATION_FAILED', 'end_date')
+      await expectFail(sql, [adminId, null, '2026-11-06T09:00+08:00'], 'VALIDATION_FAILED', 'start_date')
+    })
+
+    it('只改結束時間：紀錄只有結束和內容；什麼都沒變不記', async () => {
+      const id = await createAt('球場整修', '2026-11-06T09:15+08:00', '2026-11-08T18:30+08:00')
+      expect(await updateAt(id, '球場整修', '2026-11-06T09:15+08:00', '2026-11-08T20:00+08:00')).toBe(true)
+      expect(await lastLog()).toEqual({
+        action: 'announcement.update', target_id: id,
+        before: { title: '球場整修', ends_at: '2026-11-08 18:30' }, after: { title: '球場整修', ends_at: '2026-11-08 20:00' },
+      })
+      expect(await updateAt(id, '球場整修', '2026-11-06T09:15+08:00', '2026-11-08T20:00+08:00')).toBe(false)
+    })
+
+    it('用日期修改（舊的函式）：日期沒變就保留到分的時間', async () => {
+      const id = await createAt('球場整修', '2026-11-06T09:15+08:00', '2026-11-08T18:30+08:00')
+      await db.query(`select public.admin_update_announcement($1, $2, '球場整修（改）', '', '2026-11-06'::date, '2026-11-08'::date)`, [adminId, id])
+      expect(await times(id)).toEqual({ s: '2026-11-06 09:15:00', e: '2026-11-08 18:30:00' })
+    })
+  })
+
   describe('刪除', () => {
     it('刪掉、記下刪除前的內容', async () => {
       const id = await create('球場整修', '2026-11-06', '2026-11-08')
@@ -157,7 +199,7 @@ describe.skipIf(!connectionString)('後台公告：發布、修改、刪除、�
       expect(await one(`select count(*)::int as n from public.announcements where id = $1`, [id])).toEqual({ n: 0 })
       expect(await lastLog()).toEqual({
         action: 'announcement.delete', target_id: id,
-        before: { title: '球場整修', note: '', start_date: '2026-11-06', end_date: '2026-11-08' }, after: null,
+        before: { title: '球場整修', note: '', starts_at: '2026-11-06 00:00', ends_at: '2026-11-09 00:00' }, after: null,
       })
     })
 

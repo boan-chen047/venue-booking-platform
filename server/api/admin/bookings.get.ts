@@ -1,13 +1,16 @@
 // GET /api/admin/bookings?date=&venue_id=：預約總覽（04 API 表 D2）。一天裡啟用場地的預約與暫停開放。
 // 列待付款（還沒過期）、付款確認中、已付款、取消中。晚到付款轉成的取消中沒占時段：只放清單、不畫在時間軸（holds_slots）。
 // venue_id 選一個場地時，預約、暫停開放、上面三個數字都只算那個場地（12/16 畫面一，12/07 需求方指定）。
+// q（12/22，後台共用的查詢列）：顧客姓名模糊搜尋，用原始姓名比對，只標在每一筆上（keyword_hit）；時間軸照樣畫全部，清單才篩。
 import type { AdminOverview } from '#shared/types/admin'
+import { matchesKeyword } from '#shared/utils/keyword'
 import { overlapHours } from '#shared/utils/slot'
 
 export default defineEventHandler(async (event): Promise<AdminOverview> => {
   await requireAdmin(event)
   const query = getQuery(event)
   const date = dateParam(query.date)
+  const keyword = String(query.q ?? '').trim()
   const db = useDb()
 
   const [venues, bookings, closures] = await Promise.all([
@@ -39,6 +42,7 @@ export default defineEventHandler(async (event): Promise<AdminOverview> => {
       expires_at: new Date(b.expires_at).toISOString(),
       // 晚到付款轉退款的「取消中」本來就沒占時段：畫上去會蓋掉同一格別人真正的預約
       holds_slots: b.status !== 'cancelling' || (b.slots ?? []).length > 0,
+      keyword_hit: matchesKeyword(keyword, b.user?.deleted_at ? null : b.user?.name),
     }))
   const closed = (closures.data ?? []).filter(c => active.has(c.venue_id))
 

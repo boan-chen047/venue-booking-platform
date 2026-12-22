@@ -17,18 +17,12 @@ const route = useRoute()
 const query = computed(() => ({ y: route.query.y, m: route.query.m, d: route.query.d, status: route.query.status, q: route.query.q }))
 const { data } = await useFetch<AdminPayments>('/api/admin/payments', { query })
 
-const keyword = ref(typeof route.query.q === 'string' ? route.query.q : '')
-/** 改一個條件：其他條件留著，空的不放進網址 */
-function go(patch: Record<string, string>) {
-  const next: Record<string, string> = {}
-  for (const [k, v] of Object.entries({ ...route.query, ...patch })) if (typeof v === 'string' && v) next[k] = v
-  return navigateTo({ query: next })
-}
-
 const STATUS: Record<AdminPaymentStatus, [label: string, look: string]> = {
   paid: ['已付款', 'bg-free-bg text-free-fg'],
   refunded: ['已全額退款', 'bg-off-bg text-off-fg'],
   pending: ['還沒付款', 'bg-hold-bg text-hold-fg'],
+  // 開了付款頁沒付、預約已經不等這筆了（12/22 使用者決定）：灰色，不用處理
+  abandoned: ['放棄付款', 'bg-off-bg text-off-fg'],
   failed: ['付款失敗', 'bg-error-container text-error-foreground'],
   // 12/07 ACID 檢查：金額不符直接寫原因（D2 情境），重複付款是等顧客填帳戶退款；對帳查不出結果的要人工對帳。
   // 「金額不符待退」是核實後的狀態，12/08 起後台不做核實，暫時不會出現（資料庫函式留著，之後要做可以直接接回）
@@ -43,6 +37,8 @@ const STATUS: Record<AdminPaymentStatus, [label: string, look: string]> = {
 }
 // 篩選選單不放「金額不符待退」：12/08 起不做核實，這個狀態不會出現
 const FILTERS = (Object.keys(STATUS) as AdminPaymentStatus[]).filter(k => k !== 'mismatch_refund')
+// 查詢列（共用的 QueryBar）：年月日、狀態、收據編號或姓名（模糊搜尋）
+const statusSelect = [{ key: 'status', label: '狀態', all: '全部狀態', options: FILTERS.map(k => ({ value: k, label: STATUS[k][0] })) }]
 const rangeText = computed(() => (data.value ? periodText(data.value.period) : ''))
 
 type Item = AdminPayments['items'][number]
@@ -85,15 +81,7 @@ const ALERT: AdminPaymentStatus[] = ['anomaly', 'confirm_timeout', 'unresolved']
 <template>
   <div>
     <PageHead title="付款記錄" description="所有線上付款都在這裡對帳。紅色是要處理的：金額跟資料庫對不上、付款確認逾時，或需要人工對帳。">
-      <form class="flex flex-wrap items-end gap-2.5" role="search" @submit.prevent="go({ q: keyword.trim() })">
-        <PeriodPicker :period="data?.period" @change="go" />
-        <select class="tool-input w-[132px]" aria-label="狀態" :value="route.query.status ?? ''" @change="go({ status: ($event.target as HTMLSelectElement).value })">
-          <option value="">全部狀態</option>
-          <option v-for="key in FILTERS" :key="key" :value="key">{{ STATUS[key][0] }}</option>
-        </select>
-        <input v-model="keyword" class="tool-input w-[190px] font-medium" type="search" aria-label="收據編號或姓名" placeholder="收據編號或姓名">
-        <ActionButton kind="ghost" type="submit" class="h-11 w-[72px]">搜尋</ActionButton>
-      </form>
+      <QueryBar :period="{ value: data?.period }" :selects="statusSelect" :search="{ placeholder: '收據編號或姓名' }" />
     </PageHead>
 
     <NoticeBox v-if="notice" :tone="notice.tone" class="mb-4">{{ notice.text }}</NoticeBox>

@@ -356,7 +356,8 @@ When(re(`(?:管理者)?${P}在會員管理查詢${P}`), async ({ world }, _admin
 Then(re(`${P}看到「刪除申請中」，預定刪除日 ${D}`), async ({ world }, _admin: string, date: string) => {
   const page = world.page
   const day = realDate(date, world.anchor).replaceAll('-', '/')
-  await expect(page.getByText('刪除申請中', { exact: true }).first()).toBeVisible()
+  // 只找看得見的：會員管理的「狀態」下拉選單裡也有「刪除申請中」這個選項（12/22）
+  await expect(page.getByText('刪除申請中', { exact: true }).filter({ visible: true }).first()).toBeVisible()
   await expect(page.getByText(day).first()).toBeVisible()
 })
 

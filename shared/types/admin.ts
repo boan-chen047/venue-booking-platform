@@ -20,6 +20,8 @@ export interface AdminOverview {
     expires_at: string
     /** 還占著時段、畫在時間軸上；晚到付款轉成的取消中沒占時段，只出現在清單 */
     holds_slots: boolean
+    /** 符合網址上的顧客姓名關鍵字（沒打關鍵字一律 true）；清單用它篩（12/22） */
+    keyword_hit: boolean
   }[]
   closures: { id: number, venue_id: number, start_hour: number, end_hour: number, reason: string }[]
   kpi: { paid_count: number, pending_count: number, usage_pct: number }
@@ -93,9 +95,10 @@ export interface AdminBookingConflict {
  *   mismatch_refund  金額不符、已核實，等顧客填帳戶退回實收金額（12/08 起後台不做核實，暫時不會出現）
  *   duplicate        重複付款（同一預約第二筆也付成功），等顧客填帳戶退款
  *   unresolved       對帳 24 小時還是不知道有沒有付（被導回過卻查不到、或綠界一直回不認得的代碼），要人工對帳（標紅）
+ *   abandoned        放棄付款：開了付款頁沒付、預約已經不等這筆了（12/22，shared/utils/latePayment.ts 的 isAbandonedPayment）
  */
 export type AdminPaymentStatus = 'pending' | 'paid' | 'failed' | 'refunded' | 'anomaly' | 'confirm_timeout' | 'late_checking' | 'late_unconfirmed'
-  | 'mismatch_refund' | 'duplicate' | 'unresolved'
+  | 'mismatch_refund' | 'duplicate' | 'unresolved' | 'abandoned'
 
 /** GET /api/admin/payments?month=&status=&q= */
 export interface AdminPayments {
@@ -190,8 +193,10 @@ export interface AdminRefundTodo {
 
 export type AdminUserState = 'normal' | 'suspended' | 'banned' | 'deleting' | 'deleted'
 
-/** GET /api/admin/users?q= */
+/** GET /api/admin/users?y=&m=&d=&state=&q= */
 export interface AdminUsers {
+  /** 查的加入期間；null 是全部（會員管理預設看全部，12/22） */
+  period: import('#shared/utils/period').Period | null
   items: {
     id: number
     /** 遮罩後的姓名、電話；已刪除的帳號是空字串 */
@@ -239,17 +244,22 @@ export interface AdminAnnouncements {
     note: string
     starts_at: string
     ends_at: string
-    /** 顯示期間的台灣日期，修改表單用；end_date 是最後一個還顯示的日期 */
+    /** 顯示期間的台灣日期和時間（HH:MM），修改表單用；結束是最後顯示的那一分鐘（12/22 起到分） */
     start_date: string
+    start_time: string
     end_date: string
+    end_time: string
     state: 'showing' | 'upcoming' | 'ended'
   }[]
 }
 
-/** GET /api/admin/reports?period=day&date= 或 ?period=month&month= */
+/** 報表看哪一種期間：一天、一個月、一年（12/22 起可以看整年） */
+export type ReportPeriodKind = 'day' | 'month' | 'year'
+
+/** GET /api/admin/reports?y=&m=&d=：營收與使用率、圖表（12/22 起用後台共用的年月日；舊的 ?period=day&date=、?month= 照樣可以用） */
 export interface AdminReport {
-  period: 'day' | 'month'
-  /** 2026-11-14 或 2026-11 */
+  period: ReportPeriodKind
+  /** 2026-11-14、2026-11 或 2026 */
   value: string
   received: number
   /** 只算轉帳成功的退款 */
@@ -257,14 +267,28 @@ export interface AdminReport {
   /** 處理中、確認中的退款 */
   refunding: number
   net: number
-  venues: { id: number, name: string, paid_hours: number, open_hours: number, usage_pct: number }[]
+  /** 上一期（前一天、上個月、去年），算漲跌用 */
+  previous: { value: string, received: number, refunded: number, net: number }
+  /** 趨勢：一年是每月、一個月是每天、一天是每小時 */
+  trend: { key: string, label: string, received: number, refunded: number }[]
+  /** 熱門時段：cells[星期一到日][第幾個小時] 是已付款場次佔了幾小時，hours 是那幾個小時（場地開放的時間） */
+  heatmap: { hours: number[], cells: number[][] }
+  /** revenue：這段期間這個場地收到的錢（照入帳時間） */
+  venues: { id: number, name: string, paid_hours: number, open_hours: number, usage_pct: number, revenue: number }[]
+  /** 這段期間送出的預約後來怎麼了：付款成功（其中幾筆後來取消退款）、沒付款（逾時、取消）、還在等付款 */
+  funnel: { submitted: number, paid: number, cancelled_after_paid: number, unpaid: number, waiting: number }
+  /** 新加入的會員；有付款的顧客，其中以前就付過款的（回頭客） */
+  customers: { new_members: number, paying: number, returning: number }
+  /** 算出這份報表的時間（畫面每 30 秒重新讀一次，顯示「最後更新」） */
+  updated_at: string
 }
 
-/** GET /api/admin/audit-logs?from=&to=&admin_id=&action=：操作紀錄（E3） */
+/** GET /api/admin/audit-logs?y=&m=&d=&admin_id=&action=&q=：操作紀錄（E3） */
 export interface AdminAuditLogs {
-  /** 查詢的日期範圍（含頭含尾，YYYY-MM-DD） */
-  from: string
-  to: string
+  /** 查詢的期間（年月日，12/22 改用後台共用的查詢列） */
+  period: import('#shared/utils/period').Period
+  /** 這段期間超過一次查的上限，更舊的沒有列（關鍵字也找不到） */
+  truncated: boolean
   items: {
     id: number
     created_at: string

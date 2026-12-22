@@ -4,7 +4,7 @@
 // 11/30 起預約卡上方可以直接換日期（原本要按「看更多日期」到選時段頁才能換）。
 import type { DaySlots, VenueDetail } from '#shared/types/venue'
 import { dateOptions, defaultSlot, formatHour, formatSlotDate, isBookable, todayTaipei, venueRange } from '#shared/utils/slot'
-import { CircleCheck, Info } from '@lucide/vue'
+import { Info } from '@lucide/vue'
 
 // 手機、平板有固定在底部的預約列，版面會在頁尾底下留空間
 definePageMeta({ bottomBar: true })
@@ -121,8 +121,9 @@ const bookTo = computed(() => ({
         <section v-if="venue.equipment.length" v-reveal class="reveal">
           <h2 class="mt-[34px] mb-3.5 text-lg font-bold">設備</h2>
           <ul class="grid grid-cols-[repeat(auto-fill,minmax(130px,1fr))] gap-3">
-            <li v-for="e in venue.equipment" :key="e" class="grid justify-items-center gap-2 rounded-lg border border-border bg-card px-2.5 pt-[18px] pb-3.5 text-center text-[13.5px] font-bold">
-              <CircleCheck class="size-[30px] text-primary" :stroke-width="1.8" />{{ e }}
+            <!-- 每一項的圖示由後台挑（12/22）；沒挑的是打勾 -->
+            <li v-for="e in venue.equipment" :key="e.text" :data-icon="e.icon" class="grid justify-items-center gap-2 rounded-lg border border-border bg-card px-2.5 pt-[18px] pb-3.5 text-center text-[13.5px] font-bold">
+              <EquipmentIcon :icon="e.icon" class="size-[30px] text-primary" />{{ e.text }}
             </li>
           </ul>
         </section>

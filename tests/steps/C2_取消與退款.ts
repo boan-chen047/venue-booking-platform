@@ -91,6 +91,26 @@ When(re(`${P}打開這筆預約的退款收據`), async ({ world }, who: string)
   await open(page, `/my/bookings/${world.lastBooking(who as PersonName)}/refund-receipt`)
 })
 
+// 收據頁的「回上一頁」（12/22，C1-1 的付款收據也用）
+When(re(`${P}從預約明細點「(退款收據|查看與列印)」`), async ({ world }, who: string, link: string) => {
+  const page = await world.use(who)
+  const id = world.lastBooking(who as PersonName)
+  await open(page, `/my/bookings/${id}`)
+  await page.getByRole('main').getByRole('link', { name: link, exact: true }).click()
+  await expect(page).toHaveURL(new RegExp(`/my/bookings/${id}/${link === '退款收據' ? 'refund-receipt' : 'receipt'}$`))
+  // 網址先換、畫面後換：等收據的標題出來，才不會按到預約明細自己的「回上一頁」
+  await expect(page.getByRole('heading', { level: 1, name: link === '退款收據' ? '退款收據' : '付款收據' })).toBeVisible()
+})
+
+When('在收據頁按「回上一頁」', async ({ world }) => {
+  await world.page.getByRole('main').getByRole('link', { name: '回上一頁' }).click()
+})
+
+Then(re('回到這筆預約的明細'), async ({ world }) => {
+  await expect(world.page).toHaveURL(new RegExp(`/my/bookings/${world.lastBooking(world.current!.name)}$`))
+  await expect(world.page.getByRole('heading', { level: 1, name: '預約明細' })).toBeVisible()
+})
+
 // ─────────────── 繞過畫面直接呼叫 API ───────────────
 
 When(re(`${P}繞過畫面取消這筆預約(?:，退款帳戶是${ACCOUNT})?(?:，退款金額改成 \\$(\\d+))?`), async ({ world }, who: string, bank?: string, account?: string, amount?: string) => {

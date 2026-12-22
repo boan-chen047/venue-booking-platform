@@ -1,5 +1,6 @@
 // 操作紀錄（E3）的中文：操作類型代碼 → 中文、修改前後的欄位 → 「價格 300 → 350」這種一行一行的說明。
 // 後端存代碼、前端只在這裡換中文（跟 StatusChip 同一個做法），改說法不用動資料庫。
+import { equipmentText } from './equipment'
 import { formatHour } from './slot'
 
 /** 操作類型代碼 → 中文（E3 情境的「操作類型」欄）；順序就是類型選單的順序 */
@@ -38,6 +39,8 @@ const FIELD: Record<string, string> = {
   period: '備份日期', status: '結果', error: '失敗原因',
   banned_until: '禁約到', ban_reason: '禁約原因', unpaid_count: '本月未付款',
   title: '內容', note: '備註', start_date: '開始日', end_date: '結束日', order: '順序',
+  // 公告 12/22 起到分（migration 026）：資料庫記的結束是消失的那一刻，畫面跟後台表單一樣顯示「顯示到」最後那一分鐘
+  starts_at: '開始', ends_at: '顯示到',
 }
 
 /** 不顯示的欄位：內部編號、照片的完整網址（留著查問題用，畫面看檔名就好） */
@@ -62,10 +65,14 @@ function show(key: string, value: unknown): string {
   if (key === 'position') return `第 ${value} 張`
   if (key === 'order') return `第 ${value} 則`
   if (key === 'start_date' || key === 'end_date') return String(value).replaceAll('-', '/')
+  if (key === 'starts_at') return String(value).replaceAll('-', '/')
+  if (key === 'ends_at') return taipeiDateTime(new Date(Date.parse(`${String(value).replace(' ', 'T')}:00+08:00`) - 60e3).toISOString())
   if (key === 'status' && (value === 'success' || value === 'failed')) return value === 'success' ? '成功' : '失敗'
   if (key === 'banned_until') return taipeiDateTime(String(value))
   if (key === 'ban_reason') return value === 'cancel_limit' ? '一天內取消太多次' : '未付款累計 3 次'
   if (key === 'unpaid_count') return `${value} 次`
+  // 設備一行一項、可以帶圖示代號（12/22）：換成「冷氣（圖示：冷氣）、球拍」，不顯示代號
+  if (key === 'equipment') return equipmentText(String(value)) || '（空）'
   return String(value)
 }
 

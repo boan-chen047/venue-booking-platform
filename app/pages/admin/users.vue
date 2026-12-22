@@ -1,6 +1,7 @@
 <script setup lang="ts">
 // 後台・會員管理（設計稿 docs/設計稿/後台_會員管理.html、功能清單 D4）。
-// 左邊是會員列表（姓名、電話遮罩），點一位在右邊看完整資料。看哪一位、搜尋的字都記在網址上。
+// 左邊是會員列表（姓名、電話遮罩），點一位在右邊看完整資料。看哪一位、查詢條件都記在網址上。
+// 查詢用後台共用的查詢列（12/22）：加入日期（預設全部）、狀態、姓名或電話。
 // 右邊可以停權（要填原因）、解除停權、提前解除禁約（12/21，D4）；兩種禁約都能提前解除，解除時未付款次數歸零。
 import type { AdminUserDetail, AdminUserState, AdminUsers } from '#shared/types/admin'
 
@@ -8,7 +9,9 @@ definePageMeta({ layout: 'admin', middleware: 'admin' })
 useHead({ title: '會員管理｜後台' })
 
 const route = useRoute()
-const { data, refresh: refreshList } = await useFetch<AdminUsers>('/api/admin/users', { query: computed(() => ({ q: route.query.q })) })
+const { data, refresh: refreshList } = await useFetch<AdminUsers>('/api/admin/users', {
+  query: computed(() => ({ y: route.query.y, m: route.query.m, d: route.query.d, state: route.query.state, q: route.query.q })),
+})
 
 const selectedId = computed(() => (typeof route.query.id === 'string' && /^\d+$/.test(route.query.id) ? route.query.id : null))
 // 沒有選人的時候不查
@@ -18,8 +21,6 @@ const { data: detail, refresh: refreshDetail } = await useAsyncData<AdminUserDet
   { watch: [selectedId] },
 )
 
-const keyword = ref(typeof route.query.q === 'string' ? route.query.q : '')
-const search = () => navigateTo({ query: keyword.value.trim() ? { q: keyword.value.trim() } : {} })
 const pick = (id: number) => navigateTo({ query: { ...route.query, id: String(id) } })
 
 const STATE: Record<AdminUserState, [label: string, look: string]> = {
@@ -30,6 +31,8 @@ const STATE: Record<AdminUserState, [label: string, look: string]> = {
   deleted: ['已刪除', 'bg-off-bg text-off-fg'],
 }
 const UNPAID_LIMIT = 3
+// 查詢列（共用的 QueryBar，12/22）：加入日期（預設全部）、狀態、姓名或電話（模糊搜尋）
+const stateSelect = [{ key: 'state', label: '狀態', all: '全部狀態', options: (Object.keys(STATE) as AdminUserState[]).map(k => ({ value: k, label: STATE[k][0] })) }]
 
 const info = computed(() => {
   const u = detail.value
@@ -92,10 +95,7 @@ async function act(path: 'suspend' | 'unsuspend' | 'lift-ban', body?: Record<str
 <template>
   <div>
     <PageHead title="會員管理" description="查詢顧客，查看停權、禁約和未付款次數。">
-      <form class="flex flex-wrap items-end gap-2.5" role="search" @submit.prevent="search">
-        <input v-model="keyword" class="tool-input w-[220px] font-medium" type="search" aria-label="姓名或電話" placeholder="姓名或電話">
-        <ActionButton kind="ghost" type="submit" class="h-11 w-[72px]">搜尋</ActionButton>
-      </form>
+      <QueryBar :period="{ value: data?.period, allowAll: true }" :selects="stateSelect" :search="{ placeholder: '姓名或電話' }" />
     </PageHead>
 
     <div v-if="data" class="grid items-start gap-6 xl:grid-cols-[1fr_380px]">
