@@ -2,8 +2,8 @@
 // 選時段＋確認預約（功能清單 B2；12/06 起畫面照 Stitch 設計稿「顧客端 — 選時段與確認預約」）。
 // 點開始的時段、再點結束的時段，中間自動連起來，最多 3 小時；右邊即時顯示時段和金額，送出後保留 15 分鐘等付款。
 import type { CreateBookingResult, DaySlots, VenueDetail } from '#shared/types/venue'
-import { dateOptions, defaultSlot, formatHour, formatSlotDate, isBookable, maxHours, todayTaipei, venueRange } from '#shared/utils/slot'
-import { pickRange, type HourRange } from '#shared/utils/slotRange'
+import { dateOptions, defaultSlot, formatHour, formatSlotDate, isBookable, todayTaipei, venueRange } from '#shared/utils/slot'
+import { lostSlotText, pickRange, restoreRange, type HourRange } from '#shared/utils/slotRange'
 import { WELCOME_PATH } from '#shared/utils/paths'
 import { ChevronRight, Info, Zap } from '@lucide/vue'
 
@@ -54,21 +54,25 @@ const free = computed(() => (loading.value ? [] : (day.value?.slots ?? []).filte
 const isRealDate = (d: string) => /^\d{4}-\d{2}-\d{2}$/.test(d) && !Number.isNaN(Date.parse(`${d}T00:00:00Z`)) && new Date(`${d}T00:00:00Z`).toISOString().slice(0, 10) === d
 const replacedFrom = isRealDate(qDate) && day.value && day.value.date !== qDate ? qDate : null
 
-// 從前一頁帶來的時段：日期沒被換掉、整段都還空著才先選好
-function initialRange(): HourRange | null {
-  if (replacedFrom) return null
-  const h = Number(route.query.hour)
-  if (!free.value.includes(h)) return null
-  const n = Math.min(Math.max(Number(route.query.hours) || 1, 1), maxHours(h, open.value))
-  for (let i = 0; i < n; i++) if (!free.value.includes(h + i)) return { start: h, end: h }
-  return { start: h, end: h + n - 1 }
-}
-const range = ref<HourRange | null>(initialRange())
+// 從前一頁帶來的時段：日期沒被換掉、整段都還空著才先選好。
+// 時段讀不到時不知道還空不空：不選，也不說被訂走（畫面會顯示讀取失敗）
+const restored = replacedFrom || !day.value ? { range: null, lost: null } : restoreRange(route.query.hour, route.query.hours, free.value)
+const range = ref<HourRange | null>(restored.range)
 const warning = ref<'max' | null>(null)
 // 送出失敗時要給顧客看的說明；null 表示沒有
-const problem = ref<string | null>(replacedFrom && day.value
-  ? `${formatSlotDate(replacedFrom)} 已經沒有能預約的時段，改顯示 ${formatSlotDate(day.value.date)}。請重新選時段。`
-  : null)
+const problem = ref<string | null>(null)
+
+// 帶來的日期或時段已經不能訂（例如登入的時候被別人保留了，A1）：打開頁面就說明原因，請顧客改選。
+// 放在頁面最上面，手機不用往下捲就看得到；重新選了時段就收掉
+function arrivalText(): string | null {
+  if (!day.value) return null
+  if (replacedFrom) return `${formatSlotDate(replacedFrom)} 已經沒有能預約的時段，改顯示 ${formatSlotDate(day.value.date)}。請重新選時段。`
+  const { lost, range: kept } = restored
+  if (lost === null) return null
+  const why = lostSlotText(lost, day.value.slots.find(s => s.hour === lost)?.status)
+  return kept ? `${why}。目前只選了 ${formatHour(kept.start)}，請確認或改選其他時段` : `${why}，請改選其他時段`
+}
+const arrivalNotice = ref(arrivalText())
 
 // 停在這頁跨過了預約截止時間：選好的時段有一段已經不能訂了，清掉選取並說明是哪一個整點。
 // 回傳 true 表示清掉了。時鐘 30 秒才走一次，所以送出前也用當下的時間再檢查一次
@@ -80,6 +84,7 @@ function dropUnbookable(at: Date): boolean {
     if ((!day.value || free.value.includes(h)) && isBookable(date.value, h, at)) continue
     range.value = null
     warning.value = null
+    arrivalNotice.value = null
     problem.value = isBookable(date.value, h, at)
       ? `${formatHour(h)} 已經不能預約了。請重新選時段。`
       : `${formatHour(h)} 已經過了預約截止時間（開場前 15 分鐘）。請重新選時段。`
@@ -112,6 +117,7 @@ function pick(h: number) {
   range.value = r.range
   warning.value = r.warning
   problem.value = null
+  arrivalNotice.value = null
 }
 function pickDate(d: string) {
   // 送出中不能換日期：送出的是哪一天，錯誤說明就要講哪一天
@@ -120,6 +126,7 @@ function pickDate(d: string) {
   range.value = null
   warning.value = null
   problem.value = null
+  arrivalNotice.value = null
 }
 
 const hours = computed(() => (range.value ? range.value.end - range.value.start + 1 : 0))
@@ -188,6 +195,7 @@ async function trySubmit() {
     return login(back)
   }
   problem.value = null
+  arrivalNotice.value = null
   sending.value = true
   try {
     const r = await $fetch<CreateBookingResult>('/api/bookings', {
@@ -304,6 +312,8 @@ async function trySubmit() {
       </div>
       <PriceTag :amount="venue.price_per_hour" class="shrink-0 text-primary sm:justify-end" />
     </div>
+
+    <NoticeBox v-if="arrivalNotice" tone="error" class="mb-6">{{ arrivalNotice }}</NoticeBox>
 
     <div class="grid items-stretch gap-6 lg:grid-cols-12">
       <!-- 電腦版：第二塊（選時段）往下撐滿，底部跟右邊的確認預約卡片切齊（12/07 使用者要求） -->

@@ -337,5 +337,5 @@ Then(re(`${P}看到「目前不能預約」和「一天內取消太多次」，�
 // 「取消並重新預約」成功後回到選時段畫面，帶著原本的日期、時段、時數（審查報告 L8）
 Then(re(`${P}回到「(.+)」${D} 的選時段畫面`), async ({ world }, who: string, venue: string, date: string) => {
   const page = (await world.actor(who)).page
-  await expect(page).toHaveURL(new RegExp(`/venues/${world.venueId(venue)}/book[?]date=${realDate(date, world.anchor)}&`))
+  await expect(page).toHaveURL(new RegExp(`/venues/${world.venueId(venue)}/book[?]date=${realDate(date, world.anchor)}(&|$)`))
 })

@@ -1,7 +1,7 @@
 // A1 LINE 登入與第一次登入（features/A1_LINE登入與第一次登入.feature）
 import { expect, type Page } from '@playwright/test'
 import { Given, Then, When, type World } from './fixtures'
-import { D, H, P, submitBooking, testDoubles } from './共用'
+import { D, H, P, ensureMember, submitBooking, testDoubles } from './共用'
 import { PEOPLE, check, db, displayName, type PersonName } from './support/db'
 import { realDate } from './support/dates'
 import { DEV_LINE_CHANNEL_SECRET, lineSignature } from '../../server/utils/lineWebhook'
@@ -271,6 +271,14 @@ Then(re(`${P}回到「(.+)」${D} 的選時段畫面，${H} 還是選好的`), a
   await expect(page).toHaveURL(new RegExp(`/venues/${world.venueId(venue)}/book\\?date=${realDate(date, world.anchor)}&hour=${Number(hour)}`))
   await expect(slotButton(page, Number(hour))).toHaveAttribute('aria-pressed', 'true')
   await expect(page.getByRole('heading', { level: 1, name: '選時段' })).toBeVisible()
+})
+
+When(re(`${P}登入期間，${P}送出預約「(.+)」${D} ${H}`), async ({ world }, who: string, other: string, venue: string, date: string, hour: string) => {
+  // 先確定已經離開選時段頁、到了 LINE 登入頁，別人才來訂
+  await expect((await world.actor(who)).page.getByRole('heading', { name: 'LINE 登入（測試替身）' })).toBeVisible()
+  await ensureMember(world, other)
+  const r = await submitBooking(world, other, venue, date, hour, '1')
+  expect(r.status, JSON.stringify(r.body)).toBe(201)
 })
 
 // ── 規則 4：停權、禁約的人登入後看到原因（12/21） ──
