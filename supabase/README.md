@@ -38,11 +38,12 @@
 | `20261222000028_account_open_items_fix.sql` | 刪除帳號前「還沒處理完的項目」修正兩個錯（A2）：退款失敗過、後來成功的不再擋住刪除和 30 天後的清空；重複付款還沒填退款帳戶的要擋下。只重新定義 `account_open_items`，資料不動，不用配合部署。資料庫測試 14 條（`tests/db/account_deletion.test.ts`） | ✅ 12/22 |
 | `20261222000029_enable_cron_backup_catchup.sql` | 每日備份漏跑時補做（E4）：新增排程 `daily-backup-catch-up`，每天台灣 00:10、00:30、06:10、06:30 再呼叫一次 `/api/cron/backup`，已經備份成功的跳過。原本 00:00 的排程不動 | ✅ 12/22 |
 | `20261223000030_enable_cron_reminders.sql` | 打開正式排程第 5 批：前一天的 LINE 提醒（E2）。`send-reminders` 每天 21:00 推播，21:10、21:30 補跑；`retry-reminders` 每分鐘重試沒送成功的 | ✅ 12/23（用 `supabase db push`） |
+| `20261223000031_enable_cron_cleanup_logs.sql` | 打開正式排程第 6 批：`cleanup-cron-logs`，每天台灣 04:00 刪掉 14 天以前的排程執行紀錄（`cron.job_run_details`）。不清的話約一年會用滿免費方案的 500 MB | ✅ 12/23（用 `supabase db push`） |
 | `seed.sql` | 範例資料：10 個場地（12/01 從 6 個補到 10 個）、2 個開發用帳號、3 則公告。只在資料庫還沒有場地時才新增；正式資料庫的 4 個新場地 12/01 用 SQL 另外補了（見正式資料快照） | ✅ |
 
-正式資料庫的 pg_cron 現在有 9 個排程：`confirm-refunds`（每分鐘查退款）、`expire-bookings`（每分鐘釋放逾時的待付款）、`query-payments`（每 5 分鐘查付款）、`reset-unpaid`（每月 1 日歸零未付款次數）、`daily-backup`（每天 00:00 備份）、`daily-backup-catch-up`（每天 00:10、00:30、06:10、06:30 補做沒成功的備份）、`purge-deleted-accounts`（每天 00:05 清空刪除滿 30 天的帳號）、`send-reminders`（每天 21:00 推播隔天的場次，21:10、21:30 補跑）、`retry-reminders`（每分鐘重試沒送成功的提醒）。前四個 11/29 打開（第 12～14 支），備份 12/10 打開（第 23 支），清空帳號 12/21 打開（第 24 支），備份補做 12/22 打開（第 29 支），LINE 提醒 12/23 打開（第 30 支）。
+正式資料庫的 pg_cron 現在有 10 個排程：`confirm-refunds`（每分鐘查退款）、`expire-bookings`（每分鐘釋放逾時的待付款）、`query-payments`（每 5 分鐘查付款）、`reset-unpaid`（每月 1 日歸零未付款次數）、`daily-backup`（每天 00:00 備份）、`daily-backup-catch-up`（每天 00:10、00:30、06:10、06:30 補做沒成功的備份）、`purge-deleted-accounts`（每天 00:05 清空刪除滿 30 天的帳號）、`send-reminders`（每天 21:00 推播隔天的場次，21:10、21:30 補跑）、`retry-reminders`（每分鐘重試沒送成功的提醒）、`cleanup-cron-logs`（每天 04:00 清掉 14 天前的排程執行紀錄）。前四個 11/29 打開（第 12～14 支），備份 12/10 打開（第 23 支），清空帳號 12/21 打開（第 24 支），備份補做 12/22 打開（第 29 支），LINE 提醒、清理執行紀錄 12/23 打開（第 30、31 支）。
 
-`待套用/` 放還沒套用的 SQL，現在有一份 `第6批_清理排程紀錄.sql`：每天 04:00 刪掉 14 天以前的排程執行紀錄（`cron.job_run_details`），不清的話約一年會用滿免費方案的 500 MB。等需求方同意就能套用；套用時搬到 `migrations/`。
+`待套用/` 放還沒套用的 SQL，現在是空的。套用時搬到 `migrations/`。
 
 ## 套用到 Supabase
 
