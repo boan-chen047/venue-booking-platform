@@ -1,10 +1,13 @@
-// D4 會員管理（features/D4_會員管理.feature）：停權、解除停權、提前解除禁約。
+// D4 會員管理（features/D4_會員管理.feature）：查會員和他的預約、付款、退款明細（12/23），停權、解除停權、提前解除禁約。
 // 管理者的操作都在後台「會員管理」的畫面上做（按鈕、填原因、確認視窗）；「直接呼叫後台的 API」才打 API。
 import { expect, type Page } from '@playwright/test'
-import { Given, When, type World } from './fixtures'
-import { P } from './共用'
-import { PEOPLE, check, db } from './support/db'
-import { open, waitHydrated } from './support/ui'
+import { Given, Then, When, type World } from './fixtures'
+import { D, H, P } from './共用'
+import { PEOPLE, check, db, type PersonName } from './support/db'
+import { realDate } from './support/dates'
+import { hourText, open, waitHydrated } from './support/ui'
+import { maskPhone } from '../../shared/utils/mask'
+import { formatSlotDate } from '../../shared/utils/slot'
 
 const re = (s: string) => new RegExp(`^${s}$`)
 
@@ -17,6 +20,56 @@ async function memberPage(world: World, admin: string, member: string): Promise<
   await waitHydrated(page)
   return page
 }
+
+// ─────────────── 規則 1：查會員、看他的紀錄 ───────────────
+
+/** 會員列表上的一列：姓名、電話都遮罩了，用遮罩後的電話認（每個測試帳號的電話末碼不同） */
+const memberRow = (page: Page, member: string) => page.getByRole('row').filter({ hasText: maskPhone(PEOPLE[member as PersonName].phone) })
+
+When(re(`${P}在會員管理搜尋「(.+)」`), async ({ world }, admin: string, keyword: string) => {
+  const page = await world.use(admin)
+  await open(page, '/admin/users')
+  await page.getByRole('searchbox', { name: '姓名或電話' }).fill(keyword)
+  await page.getByRole('button', { name: '搜尋' }).click()
+  await expect(page).toHaveURL(/[?&]q=/)
+})
+
+Then(re(`搜尋結果有${P}`), async ({ world }, member: string) => {
+  await expect(memberRow(world.page, member)).toHaveCount(1)
+})
+
+When(re(`${P}點${P}`), async ({ world }, _admin: string, member: string) => {
+  await memberRow(world.page, member).getByRole('button', { name: '查看' }).click()
+  await expect(world.page.getByRole('heading', { name: member, exact: true })).toBeVisible()
+})
+
+/** 切到「預約」「付款」「退款」分頁，回傳唯一的那一筆；分頁上的數字也要是 1 */
+async function onlyRecord(page: Page, tab: '預約' | '付款' | '退款') {
+  await page.getByRole('tab', { name: `${tab} 1`, exact: true }).click()
+  const panel = page.getByRole('tabpanel', { name: `${tab} 1`, exact: true })
+  await expect(panel.getByRole('listitem')).toHaveCount(1)
+  return panel.getByRole('listitem')
+}
+
+Then(re(`${P}看到${P}的預約「(.+)」${D} ${H}「(.+)」、一筆 \\$(\\d+) 的付款，未付款次數是 (\\d)`), async ({ world }, _admin: string, member: string, venue: string, date: string, hour: string, status: string, amount: string, unpaid: string) => {
+  const page = world.page
+  const slot = `${formatSlotDate(realDate(date, world.anchor))} ${hourText(Number(hour))}`
+  const booking = await onlyRecord(page, '預約')
+  for (const text of [venue, slot, status]) await expect(booking).toContainText(text)
+  const payment = await onlyRecord(page, '付款')
+  const p = check(await db.from('payments').select('receipt_no').eq('booking_id', world.lastBooking(member as PersonName)).single(), '查付款')
+  for (const text of [`$${amount}`, venue, slot, '已付款', p.receipt_no!]) await expect(payment).toContainText(text)
+  await expect(page.getByRole('tab', { name: '退款 0', exact: true })).toBeVisible()
+  await expect(page.locator('dl').filter({ hasText: '本月未付款' })).toContainText(`${unpaid} 次（`)
+})
+
+Then(re(`${P}看到${P}一筆 \\$(\\d+) 的退款「(.+)」，帳號顯示「(.+)」`), async ({ world }, _admin: string, member: string, amount: string, status: string, account: string) => {
+  const refund = await onlyRecord(world.page, '退款')
+  const r = check(await db.from('refunds').select('refund_receipt_no').eq('booking_id', world.lastBooking(member as PersonName)).single(), '查退款')
+  for (const text of [`$${amount}`, status, account, r.refund_receipt_no!]) await expect(refund).toContainText(text)
+  // 完整帳號不能出現在畫面上
+  await expect(world.page.getByText('123456789012')).toHaveCount(0)
+})
 
 const suspendNotice = (page: Page) => page.getByTestId('suspend-notice')
 

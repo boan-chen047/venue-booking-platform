@@ -6,7 +6,7 @@
 // q 打收據編號（R 開頭）就不管期間，直接找那張收據；打姓名（或只打編號的數字）是在期間裡用程式比對，不放進資料庫查詢條件。
 // 「已收款」跟報表的「收款」用同一支函式算（receivedBetween），同一段期間的數字會一樣。
 import type { AdminPaymentStatus, AdminPayments } from '#shared/types/admin'
-import { isAbandonedPayment, lateReturnAdminStatus } from '#shared/utils/latePayment'
+import { adminPaymentStatus } from '#shared/utils/adminPayment'
 import { matchesKeyword } from '#shared/utils/keyword'
 import { maskName } from '#shared/utils/mask'
 import { parsePeriod, paymentMethodText, periodRange, receiptKeyword } from '#shared/utils/period'
@@ -16,21 +16,6 @@ type Item = AdminPayments['items'][number]
 const STATUSES: AdminPaymentStatus[] = ['pending', 'paid', 'failed', 'refunded', 'anomaly', 'confirm_timeout', 'late_checking', 'late_unconfirmed', 'mismatch_refund', 'duplicate', 'unresolved', 'abandoned']
 const MAX_ROWS = 1000
 const ALERT: AdminPaymentStatus[] = ['anomaly', 'confirm_timeout', 'unresolved']
-
-/** 一筆付款在後台的狀態 */
-function adminStatus(p: { status: string, anomaly: string | null, extra_reason: string | null, returned_at: string | null, query_count: number, reconcile_count: number | null }, bookingStatus: string): AdminPaymentStatus {
-  // 先被標失敗、補查才發現扣了款而且金額不符的也算（Codex 第 3 輪）
-  if ((p.status === 'pending' || p.status === 'failed') && p.anomaly === 'amount_mismatch') return 'anomaly'
-  if (p.anomaly === 'unresolved' && (p.status === 'pending' || p.status === 'failed')) return 'unresolved'
-  if (p.status === 'paid' && p.extra_reason === 'amount_mismatch') return 'mismatch_refund'
-  if (p.status === 'paid' && p.extra_reason === 'duplicate') return 'duplicate'
-  // 有被導回（綠界說付款成功）、付款還是待付款、預約已經失效或取消的，依查詢次數分成確認中／未查到付款／付款確認逾時
-  const late = lateReturnAdminStatus(bookingStatus, p)
-  if (late) return late
-  // 沒被導回、對帳查完、預約不再等這筆：放棄付款（12/22）
-  if (isAbandonedPayment(bookingStatus, p)) return 'abandoned'
-  return p.status as AdminPaymentStatus
-}
 
 export default defineEventHandler(async (event): Promise<AdminPayments> => {
   await requireAdmin(event)
@@ -65,7 +50,7 @@ export default defineEventHandler(async (event): Promise<AdminPayments> => {
   const toRow = (p: Row): { item: Item, names: string[] } => {
     const b = p.booking!
     const deleted = !b.user?.name || !!b.user.deleted_at
-    const shown = adminStatus(p, b.status)
+    const shown = adminPaymentStatus(p, b.status)
     // 金額不符：綠界給的金額不是正數時實收記成空的（實收不明），一樣算金額不符
     const mismatch = p.received_amount !== null || p.anomaly === 'amount_mismatch'
     return {

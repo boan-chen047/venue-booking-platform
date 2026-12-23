@@ -232,6 +232,41 @@ export interface AdminUserDetail {
   /** 刪除申請中、已經過了預定刪除日，但還有退款沒完成，個資還沒清（A2 規則 4） */
   deletion_on_hold: boolean
   is_line_friend: boolean
+  records: AdminUserRecords
+}
+
+/** 會員資料的預約、付款、退款明細（D4 規則 1，12/23）。新的在前，各最多 50 筆；total 是全部幾筆 */
+export interface AdminUserRecords {
+  bookings: { total: number, items: AdminUserBooking[] }
+  payments: { total: number, items: AdminUserPayment[] }
+  refunds: { total: number, items: AdminUserRefund[] }
+}
+interface AdminUserSlot { venue: string, date: string, start_hour: number, hours: number }
+export interface AdminUserBooking extends AdminUserSlot {
+  id: number
+  /** 送出時間 */
+  time: string
+  amount: number
+  status: BookingStatus
+}
+export interface AdminUserPayment extends AdminUserSlot {
+  id: number
+  /** 付款時間；還沒付款是建立時間 */
+  time: string
+  receipt_no: string | null
+  /** 綠界實際收到的金額；沒有就是要付的金額 */
+  amount: number
+  status: AdminPaymentStatus
+}
+export interface AdminUserRefund extends AdminUserSlot {
+  id: number
+  /** 退款成功的是轉帳成功的時間，其他是申請時間 */
+  time: string
+  refund_receipt_no: string | null
+  bank: string
+  account_masked: string
+  amount: number
+  status: RefundStatus
 }
 
 /** GET /api/admin/announcements：還沒結束的照首頁順序在前，已結束的在後 */

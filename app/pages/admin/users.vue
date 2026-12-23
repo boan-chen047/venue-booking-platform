@@ -2,6 +2,7 @@
 // 後台・會員管理（設計稿 docs/設計稿/後台_會員管理.html、功能清單 D4）。
 // 左邊是會員列表（姓名、電話遮罩），點一位在右邊看完整資料。看哪一位、查詢條件都記在網址上。
 // 查詢用後台共用的查詢列（12/22）：加入日期（預設全部）、狀態、姓名或電話。
+// 會員資料下面是預約、付款、退款明細（12/23，MemberRecords）。
 // 右邊可以停權（要填原因）、解除停權、提前解除禁約（12/21，D4）；兩種禁約都能提前解除，解除時未付款次數歸零。
 import type { AdminUserDetail, AdminUserState, AdminUsers } from '#shared/types/admin'
 
@@ -108,7 +109,7 @@ async function act(path: 'suspend' | 'unsuspend' | 'lift-ban', body?: Record<str
 
 <template>
   <div>
-    <PageHead title="會員管理" description="查詢顧客，查看停權、禁約和未付款次數。">
+    <PageHead title="會員管理" description="查詢顧客，查看預約、付款、退款和未付款次數，也可以停權、解除禁約。">
       <QueryBar :period="{ value: data?.period, allowAll: true }" :selects="stateSelect" :search="{ placeholder: '姓名或電話' }" />
     </PageHead>
 
@@ -187,6 +188,8 @@ async function act(path: 'suspend' | 'unsuspend' | 'lift-ban', body?: Record<str
       <AppPanel v-else body="white">
         <p class="text-muted-foreground">在列表按「查看」，這裡會顯示那位會員的完整資料。</p>
       </AppPanel>
+      <!-- key：換一位會員就回到第一個分頁、收起來 -->
+      <MemberRecords v-if="detail" :key="detail.id" :records="detail.records" class="mt-6" />
       </div>
     </div>
   </div>

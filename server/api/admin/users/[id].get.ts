@@ -1,4 +1,5 @@
 // GET /api/admin/users/{id}：一位會員的完整資料（04 API 表 D4）。這裡才看得到完整電話。
+// 12/23 加預約、付款、退款明細（records，server/utils/memberRecords.ts）。
 import type { AdminUserDetail } from '#shared/types/admin'
 import { currentUnpaidCount } from '#shared/utils/unpaid'
 import { todayTaipei } from '#shared/utils/slot'
@@ -10,15 +11,13 @@ export default defineEventHandler(async (event): Promise<AdminUserDetail> => {
   if (!Number.isInteger(id) || id <= 0) throw notFound()
   const db = useDb()
 
-  const [user, bookings] = await Promise.all([
+  const [user, records] = await Promise.all([
     db.from('users')
       .select('id, name, phone, role, unpaid_count, unpaid_month, suspended_at, suspend_reason, banned_until, ban_reason, deleted_at, deletion_requested_at, created_at, is_line_friend')
       .eq('id', id).maybeSingle(),
-    // head: true 只要筆數，不把資料讀回來
-    db.from('bookings').select('id', { count: 'exact', head: true }).eq('user_id', id),
+    memberRecords(id),
   ])
   if (user.error) dbError('admin.users.get', user.error)
-  if (bookings.error) dbError('admin.users.bookings', bookings.error)
   const u = user.data
   if (!u) throw notFound()
 
@@ -38,7 +37,7 @@ export default defineEventHandler(async (event): Promise<AdminUserDetail> => {
     role: u.role === 'admin' ? 'admin' : 'customer',
     state,
     joined_at: new Date(u.created_at).toISOString(),
-    booking_count: bookings.count ?? 0,
+    booking_count: records.bookings.total,
     unpaid_count: currentUnpaidCount(u, new Date(now)), // 這個月的次數（015：資料庫記的可能是上個月的）
     banned_until: banned ? new Date(u.banned_until!).toISOString() : null,
     // 11/26 以前的禁約原因是空的，都是未付款
@@ -49,6 +48,7 @@ export default defineEventHandler(async (event): Promise<AdminUserDetail> => {
     deletion_date: deletion,
     deletion_on_hold: onHold,
     is_line_friend: u.is_line_friend,
+    records,
   }
 })
 
