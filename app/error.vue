@@ -6,13 +6,14 @@ import type { NuxtError } from '#app'
 const props = defineProps<{ error: NuxtError }>()
 const { login } = useMe()
 
-const kind = computed(() => (props.error.statusCode === 404 ? 'missing' : props.error.statusCode === 401 ? 'login' : 'broken'))
+const kind = computed(() => (props.error.statusCode === 404 ? 'missing' : props.error.statusCode === 401 ? 'login' : props.error.statusCode === 429 ? 'busy' : 'broken'))
 const HINT = {
   missing: '網址可能打錯了，或這個內容已經不在了。',
   login: '請重新登入，登入後會回到這一頁。',
+  busy: '短時間內讀取太多次，暫停一下就會自動恢復。你的預約和付款資料沒有不見。',
   broken: '網站或網路暫時有問題，你的預約和付款資料沒有不見。請稍後再試一次。',
 }
-const FALLBACK = { missing: '找不到這一頁', login: '登入已經過期', broken: '暫時讀不到資料' }
+const FALLBACK = { missing: '找不到這一頁', login: '登入已經過期', busy: '操作太頻繁，請等一分鐘再試', broken: '暫時讀不到資料' }
 // 只顯示我們自己寫的中文說明
 const title = computed(() => (/[\u4e00-\u9fff]/.test(props.error.message) ? props.error.message : FALLBACK[kind.value]))
 useHead({ title })
@@ -28,7 +29,7 @@ const reload = () => window.location.reload()
       <p class="text-muted-foreground">{{ HINT[kind] }}</p>
       <div class="flex flex-wrap gap-3">
         <ActionButton v-if="kind === 'login'" kind="primary" @click="login()">重新登入</ActionButton>
-        <ActionButton v-else-if="kind === 'broken'" kind="primary" @click="reload">重新讀取</ActionButton>
+        <ActionButton v-else-if="kind === 'broken' || kind === 'busy'" kind="primary" @click="reload">重新讀取</ActionButton>
         <ActionButton :kind="kind === 'missing' ? 'primary' : 'ghost'" @click="clearError({ redirect: '/' })">回首頁</ActionButton>
       </div>
     </main>

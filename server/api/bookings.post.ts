@@ -30,6 +30,8 @@ function fail(code: string, extra: Record<string, unknown> = {}): never {
 export default defineEventHandler(async (event): Promise<CreateBookingResult> => {
   // 「顧客」權限：要登入，而且已完成第一次登入（沒登入 401、還沒填完資料 403）
   const member = await requireMember(event)
+  // 確認是誰之後才計次：每個帳號每分鐘 6 次（02 流程圖 6）
+  limitBooking(event, member)
   const userId = member.id
 
   const body = (await readBody<Partial<CreateBookingBody>>(event)) ?? {}

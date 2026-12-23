@@ -211,7 +211,12 @@ async function trySubmit() {
   catch (e: unknown) {
     // 後端回的錯誤代碼在 data.data.code（04 第三章的錯誤代碼表），這裡換成給顧客看的話
     // reason：SUSPENDED 時是停權原因；SLOT_NOT_BOOKABLE 時 'closed' 表示暫停開放
-    const info = (e as { data?: { data?: { code?: string, hour?: number, banned_until?: string, ban_reason?: string, reason?: string } } }).data?.data
+    const info = (e as { data?: { data?: { code?: string, hour?: number, banned_until?: string, ban_reason?: string, reason?: string, retry_after?: number } } }).data?.data
+    // 送出太頻繁（每分鐘 6 次）：時段沒有變，選好的留著，等一下直接再送
+    if (info?.code === 'RATE_LIMITED') {
+      problem.value = `送出太頻繁，請等 ${info.retry_after ?? 60} 秒後再送出。選好的時段還在。`
+      return
+    }
     const start = picked.start
     switch (info?.code) {
       case 'SLOT_TAKEN':

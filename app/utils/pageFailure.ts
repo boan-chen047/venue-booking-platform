@@ -9,6 +9,7 @@ export interface PageFailure { statusCode: number, message: string, fatal: true 
  */
 export function pageFailure(error: { statusCode?: number } | null | undefined, notFound: string): PageFailure {
   const status = error ? error.statusCode ?? 0 : 404
+  if (status === 429) return { statusCode: 429, message: '操作太頻繁，請等一分鐘再試', fatal: true }
   if (status === 401) return { statusCode: 401, message: '登入已經過期', fatal: true }
   // 編號打錯（400）、不是自己的（403、404）都當成找不到，不說明是哪一種
   if ([400, 403, 404].includes(status)) return { statusCode: 404, message: notFound, fatal: true }

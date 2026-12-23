@@ -17,7 +17,11 @@ describe('pageFailure', () => {
     expect(pageFailure({ statusCode: 401 }, '找不到這筆預約')).toMatchObject({ statusCode: 401, message: '登入已經過期' })
   })
 
-  it.each([500, 502, 503, 429, undefined])('伺服器或網路出錯（%s）：暫時讀不到，不說找不到', (statusCode) => {
+  it('操作太頻繁：請等一下，不說找不到', () => {
+    expect(pageFailure({ statusCode: 429 }, '找不到這筆預約')).toMatchObject({ statusCode: 429, message: '操作太頻繁，請等一分鐘再試' })
+  })
+
+  it.each([500, 502, 503, undefined])('伺服器或網路出錯（%s）：暫時讀不到，不說找不到', (statusCode) => {
     expect(pageFailure({ statusCode }, '找不到這筆預約')).toMatchObject({ statusCode: 503, message: '暫時讀不到資料' })
   })
 })
