@@ -25,18 +25,31 @@
 
 ## 使用這個網站
 
+畫面裡的姓名、電話、帳號和金額都是示範資料。點圖可以放大。
+
 ### 顧客怎麼預約
 
-<p>
-<img src="docs/images/畫面_場地頁.webp" width="280" alt="場地頁：照片、開放時間、設備和價格">
-<img src="docs/images/畫面_選時段.webp" width="280" alt="選時段頁：選日期和連續 1 到 3 小時的時段">
-</p>
-
-1. **找場地：** 在首頁選日期、時間和類型，點場地可以看照片、設備和注意事項。那個時間已經被訂走的，按「看其他時段」找同一個場地的空檔。這一步不用登入。
-2. **選時段：** 選同一個場地連續 1～3 小時，用 LINE 登入後送出。第一次登入要填姓名和手機號碼。
-3. **付款：** 時段會保留 15 分鐘，在時間內線上付款，預約就成立，並拿到付款收據。
-4. **查看或取消：** 成立的預約在「我的預約」，每一筆都可以各自按「取消預約」；還沒付的款項和退款進度在「付／退款」。
-5. **收提醒：** 加入 LINE 官方帳號好友後，場次前一天晚上 9 點會收到提醒。LINE 聊天室下方的選單可以直接打開首頁和「我的預約」。
+<table>
+<tr>
+<td width="33%" valign="top"><b>1. 找場地</b><br>在首頁選日期、時間和類型，點場地看照片、設備和價格。不用登入<br><br><img src="docs/images/畫面_場地頁.webp" width="250" alt="1. 找場地的畫面"></td>
+<td width="33%" valign="top"><b>2. 選時段</b><br>同一個場地連續 1～3 小時。已經被訂走的，按「看其他時段」找空檔<br><br><img src="docs/images/畫面_選時段.webp" width="250" alt="2. 選時段的畫面"></td>
+<td width="33%" valign="top"><b>3. 登入</b><br>用 LINE 登入。第一次要同意隱私權說明，填姓名和手機號碼<br><br><img src="docs/images/畫面_第一次登入.webp" width="250" alt="3. 登入的畫面"></td>
+</tr>
+<tr>
+<td width="33%" valign="top"><b>4. 付款</b><br>時段保留 15 分鐘，在時間內線上付款，預約就成立<br><br><img src="docs/images/畫面_付款結果.webp" width="250" alt="4. 付款的畫面"></td>
+<td width="33%" valign="top"><b>5. 拿收據</b><br>付款成功就有收據，可以列印<br><br><img src="docs/images/畫面_付款收據.webp" width="250" alt="5. 拿收據的畫面"></td>
+<td width="33%" valign="top"><b>6. 查看預約</b><br>成立的預約都在「我的預約」，每一筆可以各自取消<br><br><img src="docs/images/畫面_我的預約.webp" width="250" alt="6. 查看預約的畫面"></td>
+</tr>
+<tr>
+<td width="33%" valign="top"><b>7. 取消與退款</b><br>填退款帳戶後送出，系統自動轉帳，全額退款<br><br><img src="docs/images/畫面_取消預約.webp" width="250" alt="7. 取消與退款的畫面"></td>
+<td width="33%" valign="top"><b>8. 付／退款</b><br>還沒付的款項可以繼續付，退款進度也在這裡<br><br><img src="docs/images/畫面_付退款.webp" width="250" alt="8. 付／退款的畫面"></td>
+<td width="33%" valign="top"><b>9. 退款收據</b><br>退款完成後可以查看和列印<br><br><img src="docs/images/畫面_退款收據.webp" width="250" alt="9. 退款收據的畫面"></td>
+</tr>
+<tr>
+<td width="33%" valign="top"><b>10. 個人資料</b><br>修改姓名和電話、加入 LINE 好友、刪除帳號<br><br><img src="docs/images/畫面_個人資料.webp" width="250" alt="10. 個人資料的畫面"></td>
+<td width="33%" valign="top"><b>11. LINE 提醒與選單</b><br>加入好友後，場次前一天晚上 9 點會收到提醒；聊天室下方的選單可以直接打開首頁和「我的預約」<br><br><img src="docs/images/LINE圖文選單.png" width="250" alt="LINE 聊天室下方的選單"></td>
+</tr>
+</table>
 
 ### 預約規則
 
@@ -53,17 +66,29 @@
 
 ### 場館人員可以做什麼
 
-用管理者的 LINE 帳號登入後，從後台可以：
+用管理者的 LINE 帳號登入後，就能使用後台的 9 個頁面：
 
-| 後台頁面 | 能做什麼 |
-|---|---|
-| 預約總覽 | 看每天各場地的預約，依場地、狀態或顧客姓名找 |
-| 場地設定 | 新增、修改、停用場地，調整價格和開放時間，上傳照片，設定暫停開放的時段 |
-| 公告 | 發布首頁公告，設定顯示期間和順序 |
-| 付款記錄、退款記錄 | 查每一筆款項，需要處理的會特別標示 |
-| 報表 | 看每日、每月、每年的收款、退款、熱門時段和場地使用率 |
-| 會員管理 | 查會員資料和他的預約、付款、退款，停權或解除限制 |
-| 操作紀錄、排程紀錄 | 看誰改過什麼；看每天的資料備份和 LINE 提醒有沒有成功 |
+<table>
+<tr>
+<td width="50%" valign="top"><b>預約總覽</b><br>看每天各場地的預約，依場地、狀態或顧客姓名找<br><br><img src="docs/images/畫面_後台_預約總覽.webp" width="420" alt="預約總覽的畫面"></td>
+<td width="50%" valign="top"><b>場地設定</b><br>新增、修改、停用場地，調整價格和開放時間，上傳照片，設定暫停開放的時段<br><br><img src="docs/images/畫面_後台_場地設定.webp" width="420" alt="場地設定的畫面"></td>
+</tr>
+<tr>
+<td width="50%" valign="top"><b>公告</b><br>發布首頁公告，設定顯示期間和順序<br><br><img src="docs/images/畫面_後台_公告.webp" width="420" alt="公告的畫面"></td>
+<td width="50%" valign="top"><b>付款記錄</b><br>查每一筆付款，金額不符等需要處理的標紅色<br><br><img src="docs/images/畫面_後台_付款記錄.webp" width="420" alt="付款記錄的畫面"></td>
+</tr>
+<tr>
+<td width="50%" valign="top"><b>退款記錄</b><br>需要處理的退款集中在「要處理」，其他的可以依日期查<br><br><img src="docs/images/畫面_後台_退款記錄.webp" width="420" alt="退款記錄的畫面"></td>
+<td width="50%" valign="top"><b>報表</b><br>每日、每月、每年的收款、退款、熱門時段和場地使用率<br><br><img src="docs/images/畫面_後台_報表.webp" width="420" alt="報表的畫面"></td>
+</tr>
+<tr>
+<td width="50%" valign="top"><b>會員管理</b><br>查會員資料和他的預約、付款、退款，停權或解除限制<br><br><img src="docs/images/畫面_後台_會員管理.webp" width="420" alt="會員管理的畫面"></td>
+<td width="50%" valign="top"><b>操作紀錄</b><br>看哪位管理者在什麼時候改了什麼<br><br><img src="docs/images/畫面_後台_操作紀錄.webp" width="420" alt="操作紀錄的畫面"></td>
+</tr>
+<tr>
+<td width="50%" valign="top"><b>排程紀錄</b><br>看每天的資料備份和 LINE 提醒有沒有成功<br><br><img src="docs/images/畫面_後台_排程紀錄.webp" width="420" alt="排程紀錄的畫面"></td>
+</tr>
+</table>
 
 釋放逾時的時段、轉帳退款、累計未付款次數、LINE 提醒和每天備份，系統都會自動處理。
 
