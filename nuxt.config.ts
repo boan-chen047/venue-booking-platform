@@ -1,6 +1,12 @@
 // https://nuxt.com/docs/api/configuration/nuxt-config
 import tailwindcss from '@tailwindcss/vite'
 
+// 字型照 Stitch 設計稿（12/06 改版，使用者決定「照那四張」）：
+//   Mulish：標題、價格、大數字；Instrument Sans：內文、按鈕；Source Code Pro：時間、編號；
+//   Noto Sans TC：中文（上面三種只有英數字，中文都落到這套）。
+// Google Fonts 會把中文切成很多小檔、只下載畫面上用到的字；display=swap 先用系統字顯示、下載好再換。
+const FONTS = 'https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&family=Mulish:wght@700;800;900&family=Noto+Sans+TC:wght@400;500;700;900&family=Source+Code+Pro:wght@600&display=swap'
+
 export default defineNuxtConfig({
   compatibilityDate: '2025-07-15',
   devtools: { enabled: true },
@@ -27,15 +33,14 @@ export default defineNuxtConfig({
       link: [
         { rel: 'preconnect', href: 'https://fonts.googleapis.com' },
         { rel: 'preconnect', href: 'https://fonts.gstatic.com', crossorigin: '' },
-        // 字型照 Stitch 設計稿（12/06 改版，使用者決定「照那四張」）：
-        //   Mulish：標題、價格、大數字；Instrument Sans：內文、按鈕；Source Code Pro：時間、編號；
-        //   Noto Sans TC：中文（上面三種只有英數字，中文都落到這套）。
-        // 為什麼不再只切品牌字：設計稿整站中文都用 Noto Sans TC，使用者要跟設計稿一樣。
-        // Google Fonts 會把中文切成很多小檔、只下載畫面上用到的字；display=swap 先用系統字顯示、下載好再換，不會擋住畫面。
-        {
-          rel: 'stylesheet',
-          href: 'https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&family=Mulish:wght@700;800;900&family=Noto+Sans+TC:wght@400;500;700;900&family=Source+Code+Pro:wght@600&display=swap',
-        },
+      ],
+      // 字型的樣式檔用程式加進頁面，不直接寫 <link rel="stylesheet">：直接寫的話，瀏覽器要等它下載完才顯示頁面，
+      // Google 那邊慢 45 秒，顧客就看著空白 45 秒（12/23 SIT 發現）。加進來的不會擋，先用系統字顯示。
+      script: [
+        { innerHTML: `(function(){var l=document.createElement('link');l.rel='stylesheet';l.href='${FONTS}';document.head.appendChild(l)})()` },
+      ],
+      noscript: [
+        { innerHTML: `<link rel="stylesheet" href="${FONTS}">` },
       ],
     },
   },
@@ -44,12 +49,14 @@ export default defineNuxtConfig({
   //   X-Frame-Options、frame-ancestors：不讓別的網站用 iframe 把我們的頁面嵌進去，在上面蓋假按鈕騙人按「確認取消並退款」（點擊劫持）。
   //     兩個都設：舊瀏覽器只認 X-Frame-Options，新的看 CSP。
   //   Referrer-Policy：連到外部網站時只送網域，不送完整網址（網址裡有預約編號）。
+  //   X-Content-Type-Options：瀏覽器照伺服器說的檔案類型處理，不要自己猜（12/23 SIT 補）。
   routeRules: {
     '/**': {
       headers: {
         'X-Frame-Options': 'DENY',
         'Content-Security-Policy': 'frame-ancestors \'none\'',
         'Referrer-Policy': 'strict-origin-when-cross-origin',
+        'X-Content-Type-Options': 'nosniff',
       },
     },
   },
