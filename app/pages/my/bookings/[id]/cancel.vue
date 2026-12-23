@@ -56,7 +56,7 @@ const MESSAGES: Record<string, string> = {
 const sending = ref(false)
 const sendError = ref<string | null>(null)
 // 登入過期：畫面上的登入狀態改成訪客，錯誤下面放「重新登入」，登入完回到這一頁（12/03 檢查 R5-03）
-const { auth, login } = useMe()
+const { auth, login, refresh: refreshMe } = useMe()
 const loginExpired = ref(false)
 
 async function submit() {
@@ -76,7 +76,8 @@ async function submit() {
         ? `/venues/${b.venue.id}/book?date=${b.date}&hour=${b.start_hour}&hours=${b.hours}`
         : `/my/bookings/${id}`
     // 下一頁（明細、退款結果）跟這頁共用同一份預約資料，不先重新讀，下一頁會顯示取消前的狀態（11/27 BDD 發現）
-    await refreshNuxtData(bookingKey(id))
+    // 會員狀態也重讀：第 5 次取消待付款會被禁約，頂端的提示要馬上出現（12/23 專案檢查）。讀不到就算了，取消已經成功
+    await Promise.all([refreshNuxtData(bookingKey(id)), refreshMe().catch(() => {})])
     await navigateTo(next, { replace: true })
   }
   catch (e: unknown) {

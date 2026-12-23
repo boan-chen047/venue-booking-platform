@@ -12,7 +12,7 @@ definePageMeta({ bottomBar: true })
 
 const route = useRoute()
 const id = Number(route.params.id)
-const { auth, me, login } = useMe()
+const { auth, me, login, refresh: refreshMe } = useMe()
 // 已經建立、正要去付款的預約編號：從綠界按「上一頁」回來時，帶顧客到這筆的明細繼續付款（時段已經保留了）
 let createdId: number | null = null
 const { goPay } = usePayment({
@@ -250,6 +250,8 @@ async function trySubmit() {
     await Promise.all([
       refresh(),
       $fetch<VenueDetail>(`/api/venues/${id}`).then((v) => { venue.value = v }).catch(() => {}),
+      // 開著這頁時才被停權、禁約的：頂端的提示跟著出現（12/23 專案檢查）
+      ...(info?.code === 'BANNED' || info?.code === 'SUSPENDED' ? [refreshMe().catch(() => {})] : []),
     ])
     if (info?.code === 'UNAUTHENTICATED') {
       // 等回應的時候過了當天最後一場的截止、或場地縮短開放時間，重新讀回來可能換成別天：

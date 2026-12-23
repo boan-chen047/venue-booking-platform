@@ -318,6 +318,12 @@ Then(re(`${P}還是被禁約到 ${D}`), async ({ world }, who: string, date: str
   expect(Date.parse(u.banned_until!)).toBe(taipeiTime(realDate(date, world.anchor), 12).getTime())
 })
 
+// 取消成功後是站內換頁，沒有重新載入：提示要自己出現（12/23 專案檢查）
+Then(re(`不用重新整理，${P}在頁面上方看到「(.+)」`), async ({ world }, who: string, text: string) => {
+  const page = (await world.actor(who)).page
+  await expect(page.getByText(text).filter({ visible: true })).toBeVisible()
+})
+
 Then(re(`${P}看到「目前不能預約」和「一天內取消太多次」，到期日是 3 天後`), async ({ world }, who: string) => {
   const page = (await world.actor(who)).page
   const until = new Date(Date.now() + 3 * 86400e3).toLocaleDateString('zh-TW', { timeZone: 'Asia/Taipei', year: 'numeric', month: '2-digit', day: '2-digit' })

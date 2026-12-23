@@ -118,6 +118,25 @@ When(re(`${P}提前解除${P}的禁約`), async ({ world }, admin: string, membe
   await expect(page.getByRole('button', { name: '提前解除禁約' })).toHaveCount(0)
 })
 
+When(re(`${P}從${P}的資料換到${P}，按「提前解除禁約」，還沒確認就按上一頁`), async ({ world }, admin: string, first: string, second: string) => {
+  const page = await world.use(admin)
+  const firstUrl = `/admin/users?id=${world.userId(first)}&q=${encodeURIComponent(second)}`
+  await open(page, firstUrl)
+  await expect(page.getByRole('heading', { name: first, exact: true })).toBeVisible()
+  await waitHydrated(page)
+  await memberRow(page, second).getByRole('button', { name: '查看' }).click()
+  await expect(page.getByRole('heading', { name: second, exact: true })).toBeVisible()
+  await page.getByRole('button', { name: '提前解除禁約' }).click()
+  await expect(page.getByTestId('confirm-dialog')).toContainText(second)
+  await page.goBack()
+  await expect(page).toHaveURL(new RegExp(`[?&]id=${world.userId(first)}(&|$)`))
+})
+
+Then(re(`確認視窗關掉了，畫面是${P}的資料`), async ({ world }, member: string) => {
+  await expect(world.page.getByTestId('confirm-dialog')).toHaveCount(0)
+  await expect(world.page.getByRole('heading', { name: member, exact: true })).toBeVisible()
+})
+
 Given(re('另一位管理者「(李主任)」'), async ({ world }, who: string) => {
   const p = PEOPLE[who as '李主任']
   const row = check(await db.from('users').insert({

@@ -6,6 +6,7 @@ import { realDate } from './support/dates'
 import { dateOptions, distinctRanges, venueRange } from '../../shared/utils/slot'
 import { check, db } from './support/db'
 import { card, chooseSlot, open } from './support/ui'
+import { failReads } from './P1_頁面'
 
 const re = (s: string) => new RegExp(`^${s}$`)
 
@@ -93,4 +94,24 @@ Then(re(`日期最遠只能選到 ${D}，選不到 ${D}`), async ({ world }, las
   // 用正式資料庫裡啟用場地的開放時間算（原本寫死 09:00～21:00，晚上 20:45 之後才不列今天）
   const venues = check(await db.from('venues').select('open_hour, close_hour').eq('is_active', true), '查場地開放時間')
   expect(values).toHaveLength(dateOptions(new Date(), distinctRanges(venues.map(venueRange))).length)
+})
+
+// ─────────────── 自動更新失敗（12/23） ───────────────
+
+/** 篩選列下面的類型小標籤 */
+const typeChips = (page: Page) => page.getByRole('group', { name: '依場地類型快速篩選' }).getByRole('button')
+/** 小標籤的類型名稱。選中的那個後面有場地數「（5）」，會隨查詢結果變，不比 */
+const chipTypes = async (page: Page) => (await typeChips(page).allTextContents()).map(t => t.trim().replace(/（\d+）$/, ''))
+let chipsBefore: string[] = []
+
+When('首頁自動更新時，伺服器讀不到場地', async ({ world }) => {
+  await expect(card(world.page, 'A 羽球場')).toBeVisible() // 選的條件查完了再記
+  chipsBefore = await chipTypes(world.page)
+  expect(chipsBefore.length).toBeGreaterThan(2) // 「全部場地」和至少兩種類型
+  await failReads(world.page, '/api/venues')
+})
+
+Then(re('場地類型的選項沒有變少，選的還是「(.+)」'), async ({ world }, type: string) => {
+  expect(await chipTypes(world.page)).toEqual(chipsBefore)
+  await expect(typeChips(world.page).filter({ hasText: type })).toHaveAttribute('aria-pressed', 'true')
 })

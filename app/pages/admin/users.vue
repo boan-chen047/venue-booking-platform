@@ -71,12 +71,14 @@ const reason = ref('')
 const busy = ref(false)
 const failure = ref('')
 const liftOpen = ref(false)
-// 換人時把填到一半的收起來
-watch(selectedId, () => {
+// 換人時把填到一半的、開著的確認視窗都收起來，不會做到別人身上（12/23 專案檢查）。
+// 換網址到新的資料讀回來之間，畫面還是上一位，這時打開的也要收，所以兩個都看
+watch([selectedId, () => detail.value?.id], () => {
   suspending.value = false
   reason.value = ''
-  failure.value = ''
+  liftOpen.value = false
 })
+watch(selectedId, () => { failure.value = '' })
 
 const FAILURE: Record<string, string> = {
   CANNOT_SUSPEND_ADMIN: '不能停權管理者。',
@@ -87,19 +89,24 @@ const FAILURE: Record<string, string> = {
 
 async function act(path: 'suspend' | 'unsuspend' | 'lift-ban', body?: Record<string, unknown>) {
   if (busy.value || !detail.value) return
+  // 等回應的時候可能換到另一位：不收另一位填到一半的，沒成功時說清楚是誰
+  const { id, name } = detail.value
+  const stillHere = () => detail.value?.id === id
   busy.value = true
   failure.value = ''
   try {
-    await $fetch(`/api/admin/users/${detail.value.id}/${path}`, { method: 'POST', body })
-    suspending.value = false
-    reason.value = ''
-    liftOpen.value = false
+    await $fetch(`/api/admin/users/${id}/${path}`, { method: 'POST', body })
+    if (stillHere()) {
+      suspending.value = false
+      reason.value = ''
+      liftOpen.value = false
+    }
     await Promise.all([refreshDetail(), refreshList()])
   }
   catch (e) {
     const code = (e as { data?: { data?: { code?: string } } }).data?.data?.code ?? ''
-    failure.value = FAILURE[code] ?? '沒有成功，請稍後再試一次。'
-    liftOpen.value = false
+    failure.value = `${stillHere() ? '' : `剛才對${name}的操作沒有成功：`}${FAILURE[code] ?? '沒有成功，請稍後再試一次。'}`
+    if (stillHere()) liftOpen.value = false
   }
   finally {
     busy.value = false

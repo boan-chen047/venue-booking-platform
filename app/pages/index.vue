@@ -45,7 +45,10 @@ const last = shallowRef({ data: data.value, query: applied.value })
 watch(data, (v) => { if (v) last.value = { data: v, query: applied.value } })
 const cards = computed(() => data.value ?? (last.value.query === applied.value ? last.value.data : null))
 // 所有啟用場地的開放時間（各場地可以不同），時段選單只列至少一個場地有開的整點
-const ranges = computed(() => data.value?.ranges ?? [DEFAULT_RANGE])
+// 場地類型和開放時間跟查詢條件無關，讀取失敗時一律用上一次讀到的：不然類型的選項會消失、選好的時間可能被改掉（12/23 專案檢查）
+const base = computed(() => data.value ?? last.value.data)
+const types = computed(() => base.value?.types ?? [])
+const ranges = computed(() => base.value?.ranges ?? [DEFAULT_RANGE])
 
 // 選擇器的條件，從後端回的時段開始
 const toFilters = (q: VenueQuery = {}): Filters => {
@@ -122,7 +125,7 @@ useIntervalFn(() => { if (visibility.value === 'visible') { reloadAnnouncements(
 watch(visibility, (v) => { if (v === 'visible') { reloadAnnouncements(); reloadStats() } })
 
 // 場地類型的快速切換（設計稿的類型小標籤）：跟篩選欄位的「場地類型」是同一個條件，點了馬上查
-const typeChips = computed(() => ['', ...(data.value?.types ?? [])])
+const typeChips = computed(() => ['', ...types.value])
 function pickType(t: string) {
   if (filters.value.type !== t) filters.value = { ...filters.value, type: t }
 }
@@ -166,7 +169,7 @@ function pickType(t: string) {
       <div class="grid gap-4 rounded-lg border border-border bg-card p-4 shadow-panel md:p-6">
         <!-- 電腦版：直接排一排 -->
         <div class="hidden lg:block">
-          <FilterFields v-model="filters" :types="data?.types ?? []" :dates="dates" :ranges="ranges" aria-label="篩選場地" />
+          <FilterFields v-model="filters" :types="types" :dates="dates" :ranges="ranges" aria-label="篩選場地" />
         </div>
 
         <!-- 手機、平板：目前條件＋「篩選」按鈕。
@@ -197,7 +200,7 @@ function pickType(t: string) {
             <SheetDescription class="sr-only">選好條件後按套用</SheetDescription>
             <!-- -mx／px、-my／py：留出欄位外框的焦點光暈，捲動區不會把它切掉 -->
             <div class="-mx-1 -my-1 min-h-0 flex-1 overflow-y-auto px-1 py-1">
-              <FilterFields v-model="draft" :types="data?.types ?? []" :dates="dates" :ranges="ranges" layout="sheet" />
+              <FilterFields v-model="draft" :types="types" :dates="dates" :ranges="ranges" layout="sheet" />
             </div>
             <button type="button" class="mt-4 h-12 w-full flex-none cursor-pointer rounded-md bg-primary text-[16px] font-semibold text-primary-foreground" @click="applySheet">套用</button>
           </SheetContent>
@@ -214,7 +217,7 @@ function pickType(t: string) {
             :class="filters.type === t ? 'bg-primary text-primary-foreground' : 'border border-border bg-card text-foreground hover:border-primary'"
             @click="pickType(t)"
           >
-            {{ t || '全部場地' }}<template v-if="filters.type === t && data">（{{ data.venues.length }}）</template>
+            {{ t || '全部場地' }}<template v-if="filters.type === t && cards">（{{ cards.venues.length }}）</template>
           </button>
         </div>
       </div>
