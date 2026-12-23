@@ -146,12 +146,14 @@ export class World {
 
 /**
  * 外部服務的畫面換成測試替身（替身頁只在測試的瀏覽器裡，不會真的連過去）：
+ *   Google 字型：回空的樣式檔，用系統字（12/23 Google 慢了 45 秒，讓不相干的情境逾時）
  *   LINE 登入頁：記下我們帶過去的資料，放一個「取消」照 LINE 的格式帶 error 回來
  *   綠界付款頁：記下表單欄位，顯示「綠界付款頁（測試替身）」
  */
 async function stubOutsideServices(a: Actor): Promise<void> {
   // 我們的 /api/auth/line 用 302 轉去 LINE。Playwright 不會攔截轉址的下一站，所以在這裡先拿到轉址的目的地，
   // 改用一般的換頁過去，LINE 的替身才攔得到。Set-Cookie（state、nonce）照原樣交給瀏覽器
+  await a.context.route('https://fonts.googleapis.com/**', route => route.fulfill({ contentType: 'text/css', body: '' }))
   await a.context.route(url => url.pathname === '/api/auth/line', async (route) => {
     a.loginRedirects.push(new URL(route.request().url()).searchParams.get('redirect') ?? '/')
     const r = await route.fetch({ maxRedirects: 0 })

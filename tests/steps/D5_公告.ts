@@ -160,5 +160,6 @@ Then(re(`${P}的公告列表由前到後是((?:「[^」]+」)+)`), async ({ worl
   const titles = [...list.matchAll(/「([^」]+)」/g)].map(m => m[1]!)
   const page = await announcementsPage(world, admin)
   const items = page.getByRole('list', { name: '還沒結束的公告，照首頁的順序' }).getByRole('heading', { level: 3 })
-  await expect(items).toHaveText(titles)
+  // 跟首頁一樣：正式資料庫裡可能有真的公告排在後面，只看最前面這幾則（12/23 SIT：真的發了兩則公告，這裡就失敗）
+  await expect.poll(async () => (await items.allTextContents()).slice(0, titles.length).map(t => t.trim())).toEqual(titles)
 })
