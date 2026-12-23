@@ -8,6 +8,7 @@ import type { BookingListItem, ExtraPaymentItem } from '#shared/types/booking'
 import type { RefundStatus } from '#shared/types/status'
 import { displayStatus } from '#shared/utils/bookingSection'
 import { hasLateReturnChecking } from '#shared/utils/latePayment'
+import { canCancelPaid } from '#shared/utils/slot'
 
 const PAY_WINDOW_MS = 13 * 60e3 // 送出後 13 分鐘內才能進綠界（跟預約明細、資料庫函式 start_payment 同一個數字）
 const MAX_ROWS = 1000 // Supabase 一次查詢最多回 1000 筆；超過要改成分批讀
@@ -41,6 +42,7 @@ export async function listMyBookings(userId: number, now: Date = new Date()): Pr
       expires_at: new Date(b.expires_at).toISOString(),
       can_pay: shown === 'pending' && now.getTime() < Date.parse(b.created_at) + PAY_WINDOW_MS,
       pay_before: new Date(Date.parse(b.created_at) + PAY_WINDOW_MS).toISOString(),
+      can_cancel: shown === 'paid' && canCancelPaid(b.date, b.start_hour, now),
       refund_failure: shown === 'cancelling' && latest?.status === 'failed' ? latest.failure_reason : null,
       // 已失效、付款結果還在向綠界確認（看資料庫的原始狀態，規則在 shared/utils/latePayment.ts）。
       // 已經退完款的取消不算：舊分頁又刷了一次的那筆入帳後是重複付款、另外列；退完的紀錄留在退款區，

@@ -115,3 +115,18 @@ Then(re('場地類型的選項沒有變少，選的還是「(.+)」'), async ({ 
   expect(await chipTypes(world.page)).toEqual(chipsBefore)
   await expect(typeChips(world.page).filter({ hasText: type })).toHaveAttribute('aria-pressed', 'true')
 })
+
+// ─────────────── 被訂走的卡片：看其他時段（12/23） ───────────────
+
+When(re(`${P}按「(.+)」的「看其他時段」`), async ({ world }, who: string, venue: string) => {
+  const page = (await world.actor(who)).page
+  await card(page, venue).getByRole('link', { name: '看其他時段' }).click()
+})
+
+Then(re(`${P}在「(.+)」${D} 的選時段畫面`), async ({ world }, who: string, venue: string, date: string) => {
+  const page = (await world.actor(who)).page
+  await expect(page).toHaveURL(new RegExp(`/venues/${world.venueId(venue)}/book[?]date=${realDate(date, world.anchor)}`))
+  await expect(page.getByRole('heading', { level: 1, name: '選時段' })).toBeVisible()
+  // 站內換頁後 Nuxt 會把畫面捲回最上面；手機的首頁捲得比較下面，沒等它捲完就點時段會點空（真人不會這麼快）
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0)
+})

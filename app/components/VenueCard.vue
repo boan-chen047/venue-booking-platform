@@ -2,8 +2,8 @@
 // 場地卡片（04 第六章（三）、02 首頁場地卡片）：頁面只要把場地資料一筆筆丟進來。
 // 樣式照 Stitch 設計稿 12/06：照片左上角放狀態標籤，下面類型、人數、場地名，底部一條線隔開價格和按鈕；你的保留用主色粗框。
 // 依狀態決定要不要顯示剩餘時間、放哪個按鈕（規則不變）：
-//   空閒 → 「預約」；你的保留 → 剩餘時間＋「繼續付款」；保留中 → 剩餘時間；已預約、暫停開放、非開放時段 → 沒有按鈕、照片變灰
-//   設計稿在保留中、已預約的卡片多畫了「查看其他時段」按鈕：規格（B1）是沒有按鈕，照規格不加
+//   空閒 → 「預約」；你的保留 → 剩餘時間＋「繼續付款」；保留中 → 剩餘時間；已預約、暫停開放、非開放時段 → 照片變灰
+//   不能訂的都放「看其他時段」，直接進選時段頁（12/23 使用者要求）：卡片只看選的那 1 小時，沒有按鈕會以為整個場地都訂不到
 import type { VenueCardData } from '#shared/types/venue'
 import type { Slot } from '#shared/utils/slot'
 
@@ -21,6 +21,7 @@ const bookTo = computed(() => ({
   path: `/venues/${props.venue.id}`,
   query: { date: props.timeSlot.date, hour: props.timeSlot.hour, hours: props.timeSlot.hours },
 }))
+const othersTo = computed(() => ({ path: `/venues/${props.venue.id}/book`, query: { date: props.timeSlot.date } }))
 </script>
 
 <template>
@@ -51,6 +52,7 @@ const bookTo = computed(() => ({
       <PriceTag :amount="venue.price_per_hour" />
       <ActionButton v-if="status === 'free'" kind="book" :to="bookTo">預約</ActionButton>
       <ActionButton v-else-if="status === 'mine'" kind="primary" to="/my/payments?tab=pay">繼續付款</ActionButton>
+      <ActionButton v-else kind="ghost" :to="othersTo">看其他時段</ActionButton>
     </footer>
   </article>
 </template>

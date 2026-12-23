@@ -7,7 +7,7 @@ import { billingAction, billingChip, billingGroupOf, listPageOf, receiptBackTo, 
 function item(id: number, status: BookingStatus, extra: Partial<BookingListItem> = {}): BookingListItem {
   return {
     id, venue: { id: 1, name: 'A 羽球場', type: '羽球場' }, date: '2026-12-10', start_hour: 18, hours: 1, amount: 300,
-    status, expires_at: '2026-12-06T10:15:00.000Z', can_pay: false, refund_failure: null, late_payment_checking: false, refund_amount: null, refund_done: false, refunded_at: null, pay_before: '2026-12-06T10:13:00.000Z', ...extra,
+    status, expires_at: '2026-12-06T10:15:00.000Z', can_pay: false, can_cancel: false, refund_failure: null, late_payment_checking: false, refund_amount: null, refund_done: false, refunded_at: null, pay_before: '2026-12-06T10:13:00.000Z', ...extra,
   }
 }
 

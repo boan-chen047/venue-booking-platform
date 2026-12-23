@@ -224,7 +224,7 @@ When(re(`${P}點這筆預約`), async ({ world }, who: string) => {
   const page = (await world.actor(who)).page
   // 「打開「已完成」再點」的寫法前面沒有指定哪一筆，就點第一筆
   const target = world.item ?? items(page).first()
-  await target.getByRole('link').click()
+  await target.getByRole('link').first().click() // 第一個連結是整筆，後面的是「取消預約」
   await expect(page.getByRole('heading', { level: 1, name: '預約明細' })).toBeVisible()
 })
 
@@ -239,6 +239,26 @@ Then(re(`${P}在這筆預約的明細，沒有任何操作按鈕`), async ({ wor
   await expect(a.page).toHaveURL(new RegExp(`/my/bookings/${world.lastBooking(a.name)}$`))
   // 明細的內容區（不含頁首、頁尾）沒有按鈕
   await expect(a.page.getByRole('main').getByRole('button')).toHaveCount(0)
+})
+
+// ─────────────── 列表上直接取消（12/23）───────────────
+
+const itemOf = (page: Page, venue: string) => items(page).filter({ hasText: venue })
+const cancelLink = (page: Page, venue: string) => itemOf(page, venue).getByRole('link', { name: /^取消預約/ })
+
+When(re(`${P}按「(.+)」那一筆的「取消預約」`), async ({ world }, who: string, venue: string) => {
+  await cancelLink((await world.actor(who)).page, venue).click()
+})
+
+Then(re(`${P}在「(.+)」那一筆的取消畫面`), async ({ world }, who: string, venue: string) => {
+  const page = (await world.actor(who)).page
+  await expect(page.getByRole('heading', { level: 1, name: '取消並退款' })).toBeVisible()
+  await expect(page.getByRole('main')).toContainText(venue)
+})
+
+Then(re('「(.+)」那一筆沒有「取消預約」'), async ({ world }, venue: string) => {
+  await expect(itemOf(world.page, venue)).toHaveCount(1)
+  await expect(cancelLink(world.page, venue)).toHaveCount(0)
 })
 
 // ─────────────── B1：首頁卡片的「繼續付款」（12/07 起連到付／退款）───────────────

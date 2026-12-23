@@ -103,6 +103,8 @@ export interface BookingListItem {
   can_pay: boolean
   /** 最晚幾點前要按「前往付款」（送出後 13 分鐘）。頁面開著跨過這一刻要自己換按鈕（12/07 審查） */
   pay_before: string
+  /** 已付款、開場前 15 分鐘以前：列表上直接放「取消預約」（12/23） */
+  can_cancel: boolean
   /** 取消中、最新一筆退款失敗時的原因（invalid_account、retry_limit），列表上提醒顧客修改帳戶；其他是 null */
   refund_failure: string | null
   /** 跟預約明細的 late_payment_checking 一樣：已失效、付款結果還在向綠界確認，列表上提醒顧客 */

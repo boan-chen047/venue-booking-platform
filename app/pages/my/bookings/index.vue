@@ -2,7 +2,7 @@
 // 我的預約（設計稿 docs/設計稿/我的預約.html、功能清單 B3）。
 // 12/07 使用者改：只放成立的預約。「正在進行」＝已付款、場次還沒結束；「已完成」＝已付款、沒有退款、場次結束了。
 // 待付款、付款確認中、取消、退款都在「付／退款」（/my/payments）；沒付款就結束的哪裡都不列。
-// 可以依場地、月份篩選（兩區各只有一種狀態，不用狀態篩選）；點一筆進預約明細，取消在預約明細操作。
+// 可以依場地、月份篩選（兩區各只有一種狀態，不用狀態篩選）；點一筆進預約明細；還能取消的，列表上直接有「取消預約」（12/23，每一張訂單各自取消）。
 //
 // 目前看哪一區、篩選條件、第幾頁都放在網址（?section=done&venue_id=…）：
 // 重新整理、按上一頁、把網址傳給自己另一台裝置，看到的都是同一個畫面。
@@ -92,11 +92,14 @@ function dateParts(date: string) {
       <button type="button" class="ml-2 inline-flex min-h-11 cursor-pointer items-center font-bold text-primary underline" @click="refresh()">重新讀取</button>
     </NoticeBox>
     <ul v-if="data?.items.length" class="grid gap-3.5" :aria-label="section === 'active' ? '正在進行的預約' : '已完成的預約'">
-      <li v-for="b in data.items" :key="b.id">
+      <li
+        v-for="b in data.items"
+        :key="b.id"
+        class="flex flex-col rounded-2xl border border-border bg-card shadow-sm transition-[border-color,box-shadow] hover:border-primary hover:shadow-panel md:flex-row md:items-center"
+      >
         <NuxtLink
           :to="`/my/bookings/${b.id}`"
-          class="item grid items-center gap-x-[18px] gap-y-3 rounded-2xl border border-border bg-card px-[18px] py-4 text-foreground no-underline shadow-sm
-                 transition-[border-color,box-shadow] hover:border-primary hover:shadow-panel
+          class="item grid min-w-0 flex-1 items-center gap-x-[18px] gap-y-3 rounded-2xl px-[18px] py-4 text-foreground no-underline
                  focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-ring"
         >
           <div class="rounded-md border border-border bg-soft py-2 text-center leading-[1.15]">
@@ -110,11 +113,18 @@ function dateParts(date: string) {
             <p class="text-[13.5px] text-muted-foreground">{{ formatHour(b.start_hour) }}–{{ formatHour(b.start_hour + b.hours) }}・${{ b.amount.toLocaleString('en-US') }}</p>
           </div>
 
-          <!-- 右邊：狀態（已付款／已完成）。整張卡片就是連到明細的連結 -->
+          <!-- 右邊：狀態（已付款／已完成）。這一塊都是連到明細的連結 -->
           <div class="right flex gap-2.5">
             <StatusChip :status="b.status" size="sm" />
           </div>
         </NuxtLink>
+        <!-- 每一張訂單各自取消（12/23）。報讀軟體念得出是哪一筆 -->
+        <div v-if="b.can_cancel" class="px-[18px] pb-4 md:py-4 md:pl-0">
+          <ActionButton
+            kind="ghost" class="w-full md:w-[var(--btn-w)]" :to="`/my/bookings/${b.id}/cancel`"
+            :aria-label="`取消預約 ${b.venue.name} ${dateParts(b.date).month} ${dateParts(b.date).day} 日 ${formatHour(b.start_hour)}`"
+          >取消預約</ActionButton>
+        </div>
       </li>
     </ul>
 
