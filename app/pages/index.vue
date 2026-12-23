@@ -14,10 +14,21 @@ const { data: announcements } = await useFetch('/api/announcements', { default: 
 
 // 大標旁的「今日場況」（真實數字，12/06 使用者決定）。跟公告一樣每分鐘重讀；讀不到就不顯示，不影響找場地
 const { data: stats } = await useFetch<TodayStats>('/api/stats/today')
+let statsRound = 0
 async function reloadStats() {
-  try { stats.value = await $fetch<TodayStats>('/api/stats/today') }
+  const round = ++statsRound
+  try {
+    const s = await $fetch<TodayStats>('/api/stats/today')
+    if (round === statsRound) stats.value = s // 登出前發的、比較晚回來的舊結果不要
+  }
   catch { /* 讀不到就留著原本的 */ }
 }
+// 「我今天的場次」只算自己的：在首頁登出時馬上歸零，再重讀一次
+const { me } = useMe()
+watch(() => me.value?.id, () => {
+  if (stats.value) stats.value = { ...stats.value, booked_count: 0 }
+  reloadStats()
+})
 // 公告有顯示期間：停在首頁時每分鐘重讀一次（到期的拿掉、新開始的加上），切回這個分頁時也馬上重讀。
 // 自己用 $fetch 讀、成功才換掉：useFetch 的 refresh 失敗會把資料清空，網路一斷公告就整條不見
 // 每一次重讀都編號，只採用比上一次換上去的還新的結果：比較早發、比較晚回來的舊結果不能把已經到期的公告又加回去；
@@ -150,7 +161,7 @@ function pickType(t: string) {
         <!-- 今日場況：都是資料庫算的真實數字（GET /api/stats/today）；近 30 天沒有預約就不顯示熱門時段 -->
         <div v-if="stats" class="flex shrink-0 items-center gap-6 self-start rounded-lg bg-card p-6 text-foreground shadow-panel lg:self-auto">
           <p class="grid">
-            <span class="text-[13px] font-semibold text-muted-foreground">今天的場次</span>
+            <span class="text-[13px] font-semibold text-muted-foreground">我今天的場次</span>
             <span class="font-num text-[30px] leading-10 font-extrabold text-primary tabular-nums md:text-[36px] md:leading-[48px]">{{ stats.booked_count }} 場</span>
           </p>
           <template v-if="stats.peak">

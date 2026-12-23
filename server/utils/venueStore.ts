@@ -73,11 +73,11 @@ export function venueRangeState(hours: Map<number, OccupiedSlot> | undefined, st
 /** 算「已成立」的預約狀態：已付款、付款確認中（錢已付、等通知）。資料庫裡打完的場次還是 paid，沒有 done（done 只是畫面上的顯示） */
 const ESTABLISHED = ['paid', 'payment_confirming']
 
-/** 某一天已成立的預約有幾筆（首頁「今日已預約」） */
-export async function countEstablishedBookings(date: string): Promise<number> {
+/** 這個人某一天已成立的預約有幾筆（首頁「我今天的場次」） */
+export async function countMyBookings(userId: number, date: string): Promise<number> {
   const { count, error } = await useDb().from('bookings').select('id', { count: 'exact', head: true })
-    .eq('date', date).in('status', ESTABLISHED)
-  if (error) dbError('countEstablishedBookings', error)
+    .eq('user_id', userId).eq('date', date).in('status', ESTABLISHED)
+  if (error) dbError('countMyBookings', error)
   return count ?? 0
 }
 

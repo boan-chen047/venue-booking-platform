@@ -19,6 +19,16 @@ When(re(`${P}打開首頁，選 ${D} ${H}(?:、場地類型「(.+)」)?(?:、可
   })
 })
 
+Then(re('首頁的「我今天的場次」是 (\\d+) 場'), async ({ world }, n: string) => {
+  const stat = world.page.locator('p', { has: world.page.getByText('我今天的場次', { exact: true }) })
+  await expect(stat).toContainText(`${n} 場`)
+})
+
+When(re(`${P}登出`), async ({ world }, who: string) => {
+  const page = await world.use(who)
+  await page.getByRole('banner').getByRole('button', { name: '登出' }).click()
+})
+
 When(re(`${P}打開首頁`), async ({ world }, who: string) => {
   await open(await world.use(who), '/')
 })
