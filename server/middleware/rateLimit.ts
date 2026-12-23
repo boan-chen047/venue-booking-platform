@@ -40,8 +40,7 @@ export default defineEventHandler(async (event) => {
 
   // 登入憑證有簽章，不用查資料庫就知道是哪個帳號
   const session = await readSession(event)
-  // x-forwarded-for 在 Vercel 上由平台寫入，外面的人改不了；在別的地方誰都能自己填，不能用
-  const ip = process.env.VERCEL ? getRequestHeader(event, 'x-forwarded-for')?.split(',')[0]?.trim() : event.node.req.socket?.remoteAddress
+  const ip = clientIp(getRequestHeader(event, 'x-forwarded-for'), event.node.req.socket?.remoteAddress, import.meta.preset)
   const key = clientKey(session?.userId ?? null, ip)
   event.node.req.headers[COUNTED] = TOKEN
   if (!key) return

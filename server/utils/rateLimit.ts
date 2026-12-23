@@ -60,6 +60,16 @@ function network(ip: string): string {
   return `${all.slice(0, 4).map(h => Number.parseInt(h, 16).toString(16)).join(':')}::/64`
 }
 
+/**
+ * 訪客的網路位址。在 Vercel 上要看 x-forwarded-for：由平台寫入，外面的人改不了，連線本身的位址拿不到。
+ * 在別的地方那個標頭誰都能自己填，只能用連線的位址。
+ * 平台用建置時決定的 import.meta.preset 判斷：環境變數 VERCEL 要在 Vercel 後台另外打開才有，
+ * 12/23 上線時就是靠它判斷，讀不到位址、訪客完全沒有限制。
+ */
+export function clientIp(forwardedFor: string | undefined, socketAddress: string | undefined, platform: string | undefined): string | undefined {
+  return platform?.startsWith('vercel') ? forwardedFor?.split(',')[0]?.trim() || undefined : socketAddress
+}
+
 /** 用誰來計算次數：有登入用帳號，沒登入用網路位址；都沒有（伺服器自己呼叫自己）回 null，不計算 */
 export function clientKey(userId: number | null, ip: string | undefined): string | null {
   if (userId !== null) return `user:${userId}`

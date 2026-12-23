@@ -2,7 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import * as rateLimit from '../../../../server/utils/rateLimit'
 
-interface FakeEvent { path: string, method: string, headers: Record<string, string>, node: { req: { headers: Record<string, string> } }, out: Record<string, string> }
+interface FakeEvent { path: string, method: string, headers: Record<string, string>, node: { req: { headers: Record<string, string>, socket?: { remoteAddress: string } } }, out: Record<string, string> }
 type Handler = (event: FakeEvent) => Promise<void>
 
 let handler: Handler
@@ -11,8 +11,8 @@ let role: 'customer' | 'admin'
 let authReads: number
 
 function request(path: string, headers: Record<string, string> = {}): FakeEvent {
-  const h = { 'x-forwarded-for': '1.2.3.4', ...headers }
-  return { path, method: 'GET', headers: h, node: { req: { headers: h } }, out: {} }
+  const h = { ...headers }
+  return { path, method: 'GET', headers: h, node: { req: { headers: h, socket: { remoteAddress: '1.2.3.4' } } }, out: {} }
 }
 /** 打 n 次，回傳最後一次的錯誤（沒被擋是 null） */
 async function send(n: number, make: () => FakeEvent) {
@@ -28,7 +28,6 @@ beforeEach(async () => {
   session = null
   role = 'customer'
   authReads = 0
-  vi.stubEnv('VERCEL', '1')
   vi.stubGlobal('defineEventHandler', (h: unknown) => h)
   vi.stubGlobal('createError', (o: { message?: string }) => Object.assign(new Error(o.message), o))
   vi.stubGlobal('getRequestHeader', (e: FakeEvent, n: string) => e.node.req.headers[n])
@@ -108,16 +107,5 @@ describe('請求次數上限', () => {
   it('RATE_LIMIT=off（壓力測試用）時不限制', async () => {
     vi.stubEnv('RATE_LIMIT', 'off')
     expect((await send(400, () => request('/api/venues'))).error).toBeNull()
-  })
-
-  it('不在 Vercel 上時不相信 x-forwarded-for（誰都能自己填）', async () => {
-    vi.stubEnv('VERCEL', '')
-    let i = 0
-    const make = () => {
-      const e = request('/api/venues', { 'x-forwarded-for': `9.9.9.${i++}` })
-      Object.assign(e.node.req, { socket: { remoteAddress: '127.0.0.1' } })
-      return e
-    }
-    expect((await send(301, make)).error).toMatchObject({ statusCode: 429 })
   })
 })

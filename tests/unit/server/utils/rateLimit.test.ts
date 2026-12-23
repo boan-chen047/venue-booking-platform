@@ -1,6 +1,6 @@
 // 請求次數上限（02「防止濫用」：登入後每個帳號每分鐘 60 次、沒登入每個網路位址 300 次、送出預約 6 次，超過擋 1 分鐘後自動解除）
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { BOOKING_LIMIT, GENERAL_LIMIT, GUEST_LIMIT, clientKey, createLimiter, limitBooking } from '../../../../server/utils/rateLimit'
+import { BOOKING_LIMIT, GENERAL_LIMIT, GUEST_LIMIT, clientIp, clientKey, createLimiter, limitBooking } from '../../../../server/utils/rateLimit'
 
 const T0 = 1_800_000_000_000
 
@@ -45,6 +45,19 @@ describe('createLimiter', () => {
     expect(hit.size()).toBe(1)
     for (let i = 0; i < 500; i++) hit(`n${i}`, T0 + 60_001)
     expect(hit.size()).toBeLessThanOrEqual(100)
+  })
+})
+
+describe('clientIp 訪客的網路位址', () => {
+  it('在 Vercel 上看平台寫入的 x-forwarded-for，不需要環境變數', () => {
+    expect(clientIp('1.2.3.4', undefined, 'vercel')).toBe('1.2.3.4')
+    expect(clientIp('1.2.3.4, 5.6.7.8', '127.0.0.1', 'vercel')).toBe('1.2.3.4')
+    expect(clientIp(undefined, undefined, 'vercel')).toBeUndefined()
+  })
+
+  it('在別的地方不相信標頭（誰都能自己填），用連線的位址', () => {
+    expect(clientIp('9.9.9.9', '127.0.0.1', 'node-server')).toBe('127.0.0.1')
+    expect(clientIp('9.9.9.9', '127.0.0.1', undefined)).toBe('127.0.0.1')
   })
 })
 
