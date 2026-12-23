@@ -48,8 +48,8 @@ afterEach(() => {
 })
 
 describe('請求次數上限', () => {
-  it('60 次以內放行，第 61 次回 429、Retry-After 和要等幾秒', async () => {
-    expect((await send(rateLimit.GENERAL_LIMIT, () => request('/api/venues'))).error).toBeNull()
+  it('訪客 300 次以內放行，第 301 次回 429、Retry-After 和要等幾秒', async () => {
+    expect((await send(rateLimit.GUEST_LIMIT, () => request('/api/venues'))).error).toBeNull()
     const { event, error } = await send(1, () => request('/api/venues'))
     expect(error).toMatchObject({ statusCode: 429, statusMessage: 'RATE_LIMITED', data: { code: 'RATE_LIMITED', scope: 'general', retry_after: 60 } })
     expect(error!.message).toBe('操作太頻繁，請等 60 秒後再試')
@@ -58,28 +58,28 @@ describe('請求次數上限', () => {
 
   it('打不同的頁面和 API 合在一起算', async () => {
     let i = 0
-    expect((await send(61, () => request(i++ % 2 ? '/venues/1' : '/api/stats/today'))).error).toMatchObject({ statusCode: 429 })
+    expect((await send(301, () => request(i++ % 2 ? '/venues/1' : '/api/stats/today'))).error).toMatchObject({ statusCode: 429 })
   })
 
   it('產生頁面時內部呼叫的 API 不再計次', async () => {
     const page = request('/')
     await handler(page)
     // 框架會把外面那個請求的標頭原樣帶給內部的呼叫
-    expect((await send(200, () => ({ ...request('/api/venues'), node: { req: { headers: { ...page.node.req.headers } } } }))).error).toBeNull()
+    expect((await send(400, () => ({ ...request('/api/venues'), node: { req: { headers: { ...page.node.req.headers } } } }))).error).toBeNull()
   })
 
   it('外面的人自己帶內部標記沒有用', async () => {
-    expect((await send(61, () => request('/api/venues', { 'x-rate-counted': 'guess' }))).error).toMatchObject({ statusCode: 429 })
+    expect((await send(301, () => request('/api/venues', { 'x-rate-counted': 'guess' }))).error).toMatchObject({ statusCode: 429 })
   })
 
   it('綠界、LINE 的通知、排程、登入流程不限制', async () => {
     for (const p of ['/api/webhooks/ecpay', '/api/webhooks/ecpay/return', '/api/webhooks/line', '/api/cron/confirm-refunds', '/api/auth/line', '/api/auth/line/callback?code=x', '/api/auth/logout']) {
-      expect((await send(70, () => request(p))).error, p).toBeNull()
+      expect((await send(320, () => request(p))).error, p).toBeNull()
     }
   })
 
   it('只有列出來的網址不限制，相似的照樣計次', async () => {
-    expect((await send(61, () => request('/api/auth/../venues'))).error).toMatchObject({ statusCode: 429 })
+    expect((await send(301, () => request('/api/auth/../venues'))).error).toMatchObject({ statusCode: 429 })
   })
 
   it('有登入的用帳號計算：同一個網路的別人不受影響', async () => {
@@ -107,7 +107,7 @@ describe('請求次數上限', () => {
 
   it('RATE_LIMIT=off（壓力測試用）時不限制', async () => {
     vi.stubEnv('RATE_LIMIT', 'off')
-    expect((await send(100, () => request('/api/venues'))).error).toBeNull()
+    expect((await send(400, () => request('/api/venues'))).error).toBeNull()
   })
 
   it('不在 Vercel 上時不相信 x-forwarded-for（誰都能自己填）', async () => {
@@ -118,6 +118,6 @@ describe('請求次數上限', () => {
       Object.assign(e.node.req, { socket: { remoteAddress: '127.0.0.1' } })
       return e
     }
-    expect((await send(61, make)).error).toMatchObject({ statusCode: 429 })
+    expect((await send(301, make)).error).toMatchObject({ statusCode: 429 })
   })
 })

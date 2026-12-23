@@ -7,8 +7,13 @@ import { isIPv6 } from 'node:net'
 import type { H3Event } from 'h3'
 import type { AuthUser } from './currentUser'
 
-/** 一般操作：每分鐘幾次 */
+/** 一般操作，有登入：每個帳號每分鐘幾次 */
 export const GENERAL_LIMIT = 60
+/**
+ * 一般操作，沒登入：每個網路位址每分鐘幾次（12/23 需求方決定，原本也是 60）。
+ * 同一個 Wi-Fi 的人共用一個位址，首頁光開著一分鐘就約 22 次，60 次只夠 2 個人同時看。
+ */
+export const GUEST_LIMIT = 300
 /** 送出預約：每分鐘幾次 */
 export const BOOKING_LIMIT = 6
 const WINDOW_MS = 60_000

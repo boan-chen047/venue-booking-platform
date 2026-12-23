@@ -1,4 +1,4 @@
-// 每一個從外面進來的請求（頁面、API）都先經過這裡計次，每分鐘超過 60 次就擋 1 分鐘（02「防止濫用」）。
+// 每一個從外面進來的請求（頁面、API）都先經過這裡計次，超過上限就擋 1 分鐘（02「防止濫用」）。
 // 圖片、程式檔由 Vercel 的 CDN 直接送出，不會到這裡。送出預約另外有自己的上限（limitBooking）。
 import { randomUUID } from 'node:crypto'
 
@@ -18,7 +18,8 @@ const FREE = new Set([
 const COUNTED = 'x-rate-counted'
 const TOKEN = randomUUID()
 
-const hit = createLimiter(GENERAL_LIMIT)
+const memberHit = createLimiter(GENERAL_LIMIT)
+const guestHit = createLimiter(GUEST_LIMIT)
 /** 被擋的帳號是不是管理者：1 分鐘內只查一次資料庫 */
 const admins = new Map<string, { admin: boolean, until: number }>()
 
@@ -45,7 +46,7 @@ export default defineEventHandler(async (event) => {
   event.node.req.headers[COUNTED] = TOKEN
   if (!key) return
 
-  const wait = hit(key)
+  const wait = session ? memberHit(key) : guestHit(key)
   if (!wait) return
   // 管理者不限制。超過了才查身分，平常不多花一次查詢
   if (session && await isAdmin(event, key)) return

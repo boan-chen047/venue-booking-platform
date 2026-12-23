@@ -1,6 +1,6 @@
-// 請求次數上限（02「防止濫用」：一般操作每分鐘 60 次、送出預約每分鐘 6 次，超過擋 1 分鐘後自動解除）
+// 請求次數上限（02「防止濫用」：登入後每個帳號每分鐘 60 次、沒登入每個網路位址 300 次、送出預約 6 次，超過擋 1 分鐘後自動解除）
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { BOOKING_LIMIT, GENERAL_LIMIT, clientKey, createLimiter, limitBooking } from '../../../../server/utils/rateLimit'
+import { BOOKING_LIMIT, GENERAL_LIMIT, GUEST_LIMIT, clientKey, createLimiter, limitBooking } from '../../../../server/utils/rateLimit'
 
 const T0 = 1_800_000_000_000
 
@@ -8,8 +8,8 @@ const T0 = 1_800_000_000_000
 const burst = (hit: (key: string, now: number) => number, n: number, now = T0, key = 'a') => Array.from({ length: n }, () => hit(key, now))
 
 describe('createLimiter', () => {
-  it('上限照規格：一般 60 次、送出預約 6 次', () => {
-    expect([GENERAL_LIMIT, BOOKING_LIMIT]).toEqual([60, 6])
+  it('上限照規格：登入後 60 次、訪客 300 次、送出預約 6 次', () => {
+    expect([GENERAL_LIMIT, GUEST_LIMIT, BOOKING_LIMIT]).toEqual([60, 300, 6])
   })
 
   it('上限以內都放行，第 61 次開始擋', () => {
