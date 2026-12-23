@@ -45,12 +45,21 @@
 
 ## 套用到 Supabase
 
-需要 Supabase CLI，第一次要先連結專案：
+需要 Supabase CLI，第一次要先連結專案。`<專案編號>` 是 Supabase 網址裡的那一串，開發時填自己的專案；正式資料庫是 `dblimiqbzxnfmuzfyamd`，只有要更新正式環境時才連。
 
 ```bash
-supabase link --project-ref dblimiqbzxnfmuzfyamd
+supabase link --project-ref <專案編號>
 supabase db push --include-seed
 ```
+
+**用自己的專案時，套用完要多做一步：** 有 4 個排程會呼叫正式網站的網址（網址寫在 migration 裡）。到自己專案的 SQL Editor 執行下面這段，把它們關掉；其他排程只動自己的資料庫，可以留著。
+
+```sql
+select cron.unschedule(jobname) from cron.job
+where jobname in ('confirm-refunds', 'query-payments', 'daily-backup', 'daily-backup-catch-up');
+```
+
+如果要架另一個正式網站，改成用自己的網址重新建立這 4 個排程，並在 Vercel 的 `CRON_SECRET` 和 Supabase Vault 的 `cron_secret` 放同一把密鑰。
 
 - `db push` 會依序套用還沒套過的 migration，不能跳過中間某一支。
 - `--include-seed` 只有第一次會真的執行範例資料；之後改了 `seed.sql`，CLI 只會更新紀錄、不會重跑，要自己到 Supabase 後台的 SQL Editor 執行新增的那幾段。
