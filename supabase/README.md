@@ -37,12 +37,12 @@
 | `20261222000027_reminder_attempts.sql` | 前一天 LINE 提醒（E2）：`line_reminders.attempts` 的上限從 3 改成 4（第一次＋重試 3 次） | ✅ 12/22 |
 | `20261222000028_account_open_items_fix.sql` | 刪除帳號前「還沒處理完的項目」修正兩個錯（A2）：退款失敗過、後來成功的不再擋住刪除和 30 天後的清空；重複付款還沒填退款帳戶的要擋下。只重新定義 `account_open_items`，資料不動，不用配合部署。資料庫測試 14 條（`tests/db/account_deletion.test.ts`） | ✅ 12/22 |
 | `20261222000029_enable_cron_backup_catchup.sql` | 每日備份漏跑時補做（E4）：新增排程 `daily-backup-catch-up`，每天台灣 00:10、00:30、06:10、06:30 再呼叫一次 `/api/cron/backup`，已經備份成功的跳過。原本 00:00 的排程不動 | ✅ 12/22 |
-| `20261223000030_enable_cron_cleanup_logs.sql` | 清理排程的執行紀錄：每天台灣 04:00 刪掉 14 天以前的 `cron.job_run_details`。不清的話約一年會用滿免費方案的 500 MB。不碰預約、付款、操作紀錄，跟部署先後無關 | ⬜ 還沒套用 |
+| `20261223000030_enable_cron_reminders.sql` | 打開正式排程第 5 批：前一天的 LINE 提醒（E2）。`send-reminders` 每天 21:00 推播，21:10、21:30 補跑；`retry-reminders` 每分鐘重試沒送成功的 | ✅ 12/23（用 `supabase db push`） |
 | `seed.sql` | 範例資料：10 個場地（12/01 從 6 個補到 10 個）、2 個開發用帳號、3 則公告。只在資料庫還沒有場地時才新增；正式資料庫的 4 個新場地 12/01 用 SQL 另外補了（見正式資料快照） | ✅ |
 
-正式資料庫的 pg_cron 現在有 7 個排程：`confirm-refunds`（每分鐘查退款）、`expire-bookings`（每分鐘釋放逾時的待付款）、`query-payments`（每 5 分鐘查付款）、`reset-unpaid`（每月 1 日歸零未付款次數）、`daily-backup`（每天 00:00 備份）、`daily-backup-catch-up`（每天 00:10、00:30、06:10、06:30 補做沒成功的備份）、`purge-deleted-accounts`（每天 00:05 清空刪除滿 30 天的帳號）。前四個 11/29 打開（第 12～14 支），備份 12/10 打開（第 23 支），清空帳號 12/21 打開（第 24 支），備份補做 12/22 打開（第 29 支）。
+正式資料庫的 pg_cron 現在有 9 個排程：`confirm-refunds`（每分鐘查退款）、`expire-bookings`（每分鐘釋放逾時的待付款）、`query-payments`（每 5 分鐘查付款）、`reset-unpaid`（每月 1 日歸零未付款次數）、`daily-backup`（每天 00:00 備份）、`daily-backup-catch-up`（每天 00:10、00:30、06:10、06:30 補做沒成功的備份）、`purge-deleted-accounts`（每天 00:05 清空刪除滿 30 天的帳號）、`send-reminders`（每天 21:00 推播隔天的場次，21:10、21:30 補跑）、`retry-reminders`（每分鐘重試沒送成功的提醒）。前四個 11/29 打開（第 12～14 支），備份 12/10 打開（第 23 支），清空帳號 12/21 打開（第 24 支），備份補做 12/22 打開（第 29 支），LINE 提醒 12/23 打開（第 30 支）。
 
-`待套用/` 放還不能套用的 SQL，現在有一份 `第5批_LINE提醒.sql`：每天 21:00 推播（21:10、21:30 補跑）、每分鐘重試的排程。網站已經部署，等 Vercel 設好推播金鑰就能打開，檔案開頭寫了條件；打開時搬到 `migrations/`。
+`待套用/` 放還沒套用的 SQL，現在有一份 `第6批_清理排程紀錄.sql`：每天 04:00 刪掉 14 天以前的排程執行紀錄（`cron.job_run_details`），不清的話約一年會用滿免費方案的 500 MB。等需求方同意就能套用；套用時搬到 `migrations/`。
 
 ## 套用到 Supabase
 
@@ -53,14 +53,14 @@ supabase link --project-ref <專案編號>
 supabase db push --include-seed
 ```
 
-**用自己的專案時，套用完要多做一步：** 有 4 個排程會呼叫正式網站的網址（網址寫在 migration 裡）。到自己專案的 SQL Editor 執行下面這段，把它們關掉；其他排程只動自己的資料庫，可以留著。
+**用自己的專案時，套用完要多做一步：** 有 6 個排程會呼叫正式網站的網址（網址寫在 migration 裡）。到自己專案的 SQL Editor 執行下面這段，把它們關掉；其他排程只動自己的資料庫，可以留著。
 
 ```sql
 select cron.unschedule(jobname) from cron.job
-where jobname in ('confirm-refunds', 'query-payments', 'daily-backup', 'daily-backup-catch-up');
+where jobname in ('confirm-refunds', 'query-payments', 'daily-backup', 'daily-backup-catch-up', 'send-reminders', 'retry-reminders');
 ```
 
-如果要架另一個正式網站，改成用自己的網址重新建立這 4 個排程，並在 Vercel 的 `CRON_SECRET` 和 Supabase Vault 的 `cron_secret` 放同一把密鑰。
+如果要架另一個正式網站，改成用自己的網址重新建立這 6 個排程，並在 Vercel 的 `CRON_SECRET` 和 Supabase Vault 的 `cron_secret` 放同一把密鑰。
 
 - `db push` 會依序套用還沒套過的 migration，不能跳過中間某一支。
 - `--include-seed` 只有第一次會真的執行範例資料；之後改了 `seed.sql`，CLI 只會更新紀錄、不會重跑，要自己到 Supabase 後台的 SQL Editor 執行新增的那幾段。
