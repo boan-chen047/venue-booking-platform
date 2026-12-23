@@ -14,7 +14,7 @@
 | 系統怎麼設計 | [系統設計](docs/04_系統設計.md)、[決策紀錄](docs/決策紀錄.md) |
 | 做到哪裡 | [每週進度](docs/目前進度.md#時程)、[各功能進度](docs/目前進度.md#各功能進度)、[已知問題](docs/目前進度.md#已知問題) |
 | 怎麼在自己的電腦開發 | [在自己的電腦跑起來](#在自己的電腦跑起來)、[開發指南](docs/開發指南.md)、[資料庫](supabase/README.md) |
-| 怎麼測試 | [功能情境](features/README.md)、[自動檢查結果](https://github.com/boan-chen047/venue-booking-platform/actions) |
+| 怎麼測試 | [功能情境](features/README.md)、[SIT 測試計畫](docs/SIT測試計畫.md)、[自動檢查結果](https://github.com/boan-chen047/venue-booking-platform/actions) |
 | 其他文件 | [文件目錄](docs/README.md) |
 
 ![首頁：選日期、時間和場地類型，直接看到哪些場地空著](docs/images/畫面_首頁.webp)
