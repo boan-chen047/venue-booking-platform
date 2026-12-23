@@ -150,7 +150,7 @@ function pickType(t: string) {
         <!-- 今日場況：都是資料庫算的真實數字（GET /api/stats/today）；近 30 天沒有預約就不顯示熱門時段 -->
         <div v-if="stats" class="flex shrink-0 items-center gap-6 self-start rounded-lg bg-card p-6 text-foreground shadow-panel lg:self-auto">
           <p class="grid">
-            <span class="text-[13px] font-semibold text-muted-foreground">今日已預約</span>
+            <span class="text-[13px] font-semibold text-muted-foreground">今天的場次</span>
             <span class="font-num text-[30px] leading-10 font-extrabold text-primary tabular-nums md:text-[36px] md:leading-[48px]">{{ stats.booked_count }} 場</span>
           </p>
           <template v-if="stats.peak">
